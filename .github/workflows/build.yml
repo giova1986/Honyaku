@@ -20,6 +20,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Certificate of the Honyaku key in the HONYAKU_KEYSTORE secret
+  HONYAKU_CERT_SHA256: fc874bb12366212f77e228bbb221cf500b071c9e6baa6fab53813c1c70333906
+
 jobs:
   build:
     name: Build & Test App
@@ -82,6 +86,19 @@ jobs:
 
       - name: Build app
         run: ./gradlew assembleRelease -Pdist=ci
+
+      # Shows in the log which key signed the APK, and stops a build signed with any other key from looking usable
+      - name: Check the signing key
+        env:
+          HONYAKU_KEYSTORE: ${{ secrets.HONYAKU_KEYSTORE }}
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          certs=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-arm64-v8a-release.apk)
+          echo "$certs"
+          if [ -n "$HONYAKU_KEYSTORE" ] && ! echo "$certs" | grep -qi "SHA-256 digest: $HONYAKU_CERT_SHA256"; then
+            echo "::error::The APK is not signed with the Honyaku key, so it won't install over the previous one"
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
