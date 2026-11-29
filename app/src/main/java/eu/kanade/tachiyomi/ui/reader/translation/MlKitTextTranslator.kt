@@ -7,6 +7,7 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import java.io.Closeable
@@ -66,11 +67,10 @@ class MlKitTextTranslator : Closeable {
     }
 
     private fun recognize(bitmap: Bitmap, source: TranslationSource): List<Line> {
-        val recognizer = recognizers.getOrPut(source) { TextRecognition.getClient(source.recognizerOptions()) }
         val lines = mutableListOf<Line>()
         var blockId = 0
         forEachTile(bitmap) { top, tile ->
-            val text = Tasks.await(recognizer.process(InputImage.fromBitmap(tile, 0)))
+            val text = process(tile, source)
             text.textBlocks.forEach { block ->
                 blockId++
                 block.lines.mapNotNullTo(lines) { line ->
@@ -81,6 +81,27 @@ class MlKitTextTranslator : Closeable {
             }
         }
         return lines
+    }
+
+    /**
+     * The text ML Kit reads in [tile]. A recognizer that failed is made again for the next try, as one that broke,
+     * such as when its native part failed to start, would otherwise fail every page after.
+     */
+    private fun process(tile: Bitmap, source: TranslationSource): Text {
+        // ML Kit only reads 8 bits per channel, and newer Android versions decode some pages with more
+        val image = if (tile.config == Bitmap.Config.ARGB_8888) tile else tile.copy(Bitmap.Config.ARGB_8888, false)
+        try {
+            val recognizer = recognizers.getOrPut(source) { TextRecognition.getClient(source.recognizerOptions()) }
+            return try {
+                Tasks.await(recognizer.process(InputImage.fromBitmap(image, 0)))
+            } catch (e: Exception) {
+                recognizers.remove(source, recognizer)
+                recognizer.close()
+                throw e
+            }
+        } finally {
+            if (image !== tile) image.recycle()
+        }
     }
 
     private fun group(lines: List<Line>, regions: List<TextRegion>, source: TranslationSource): List<TranslatedText> {

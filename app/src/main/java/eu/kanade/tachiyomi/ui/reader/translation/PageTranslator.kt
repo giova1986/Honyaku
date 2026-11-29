@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import eu.kanade.tachiyomi.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,8 +81,11 @@ class PageTranslator(
     private fun record(what: String, error: Throwable) {
         val causes = generateSequence(error) { it.cause }.take(MAX_CAUSES)
             .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" }
+        // Where the deepest cause was thrown, as an error such as a NullPointerException says little on its own
+        val origin = generateSequence(error) { it.cause }.take(MAX_CAUSES).last().stackTrace
+            .take(MAX_FRAMES).joinToString("\n") { "  at $it" }
         synchronized(errors) {
-            errors.addFirst("${LocalTime.now().withNano(0)} $what: $causes")
+            errors.addFirst("${LocalTime.now().withNano(0)} $what: $causes\n$origin")
             while (errors.size > MAX_ERRORS) errors.removeLast()
         }
     }
@@ -138,7 +142,9 @@ class PageTranslator(
             } finally {
                 bitmap.recycle()
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Also an Error such as a native library of ML Kit not loading, as the page must still show
+            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to translate page" }
             record("Page", e)
             mutableProblems.tryEmit(TranslationProblem.Failed(e.message ?: e.javaClass.simpleName))
@@ -421,6 +427,7 @@ class PageTranslator(
         const val MIN_BUBBLE_OVERLAP = 0.6f
         const val MAX_ERRORS = 20
         const val MAX_CAUSES = 4
+        const val MAX_FRAMES = 8
         const val ONLINE_READ_TIMEOUT_SECONDS = 120L
         const val ONLINE_CALL_TIMEOUT_SECONDS = 180L
         const val RETRY_AFTER_FAILURE_MILLIS = 30_000L

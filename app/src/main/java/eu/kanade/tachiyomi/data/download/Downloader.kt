@@ -421,15 +421,21 @@ class Downloader(
         val pages = tmpDir.listFiles().orEmpty()
             .filter { file -> file.isFile && ImageUtil.isImage(file.name) { file.openInputStream() } }
             .sortedBy { it.name }
-        withContext(Dispatchers.IO) {
-            val glossaries = SeriesGlossaries(readerPreferences)
-            PageTranslator(context, networkHelper.client, glossaries).use { translator ->
-                pages.forEach { page ->
-                    ensureActive()
-                    val image = Buffer().apply { page.openInputStream().source().use { writeAll(it) } }
-                    translator.translatePage(image, settings, download.chapter)
+        try {
+            withContext(Dispatchers.IO) {
+                val glossaries = SeriesGlossaries(readerPreferences)
+                PageTranslator(context, networkHelper.client, glossaries).use { translator ->
+                    pages.forEach { page ->
+                        ensureActive()
+                        val image = Buffer().apply { page.openInputStream().source().use { writeAll(it) } }
+                        translator.translatePage(image, settings, download.chapter)
+                    }
                 }
             }
+        } catch (e: Throwable) {
+            // The chapter is downloaded already, and the reader translates what's left
+            if (e is CancellationException) throw e
+            logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
         }
     }
 
