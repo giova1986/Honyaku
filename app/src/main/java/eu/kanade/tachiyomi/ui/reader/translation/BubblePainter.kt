@@ -18,7 +18,8 @@ import kotlin.math.sqrt
 
 /**
  * Paints translations over a page: the original text is covered with the colour around it and the translation is
- * lettered in [typeface], shaped to the speech bubble when one was found.
+ * lettered in [typeface], shaped to the speech bubble when one was found. Sound effects are lettered with an outline
+ * over the art, as scanlators do, since covering them would cover the drawing.
  */
 class BubblePainter(private val typeface: Typeface) {
 
@@ -28,6 +29,10 @@ class BubblePainter(private val typeface: Typeface) {
         val backgrounds = shapes.map { backgroundOf(bitmap, it) }
         val canvas = Canvas(bitmap)
         translations.forEachIndexed { index, translation ->
+            if (translation.soundEffect) {
+                letterSoundEffect(canvas, shapes[index].text, translation.text)
+                return@forEachIndexed
+            }
             val shape = shapes[index]
             val background = backgrounds[index]
             erase(canvas, shape, background)
@@ -120,6 +125,25 @@ class BubblePainter(private val typeface: Typeface) {
         canvas.restore()
     }
 
+    private fun letterSoundEffect(canvas: Canvas, area: RectF, text: String) {
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = this@BubblePainter.typeface
+            strokeJoin = Paint.Join.ROUND
+        }
+        val layout = fitText(text, paint, area, oval = false)
+        canvas.save()
+        canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
+        // The layout draws with the paint it was made with, so the outline goes first and the fill over it
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = paint.textSize * SOUND_EFFECT_OUTLINE
+        paint.color = Color.WHITE
+        layout.draw(canvas)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.BLACK
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
     /**
      * [text] in the largest size that fits [area], an oval one when [oval], without breaking a word.
      */
@@ -199,5 +223,6 @@ class BubblePainter(private val typeface: Typeface) {
         const val CORNER_RATIO = 0.2f
         const val MAX_SAMPLES = 2000f
         const val OVAL_PASSES = 2
+        const val SOUND_EFFECT_OUTLINE = 0.18f
     }
 }

@@ -6,6 +6,8 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property to the ML Kit translate language code of the language pages are translated to.
  * @property detectBubbles whether text is grouped by the speech bubbles a model finds, rather than by ML Kit alone.
  * @property mangaOcr whether Japanese text the bubble detector finds is read by manga-ocr rather than ML Kit.
+ * @property keepHonorifics whether language models keep honorifics such as -san as they are.
+ * @property soundEffects whether Gemini also translates the sound effects drawn into the art.
  */
 data class TranslationSettings(
     val enabled: Boolean,
@@ -14,9 +16,23 @@ data class TranslationSettings(
     val to: String,
     val detectBubbles: Boolean,
     val mangaOcr: Boolean,
+    val keepHonorifics: Boolean,
+    val soundEffects: Boolean,
     val geminiApiKey: String,
     val geminiModel: String,
     val openRouterApiKey: String,
     val openRouterModel: String,
     val deeplApiKey: String,
 )
+
+/**
+ * How a language model is told to handle honorifics, in English like the rest of the prompt.
+ */
+internal fun TranslationSettings.honorificsRule(): String {
+    return if (keepHonorifics) {
+        "Keep honorifics such as -san, -kun, -chan, -sama, -senpai, -sensei, -nim, hyung, oppa, unnie and noona " +
+            "as they are, attached to the name. "
+    } else {
+        "Don't keep honorifics such as -san or -nim: carry what they say through word choice, titles or tone. "
+    }
+}

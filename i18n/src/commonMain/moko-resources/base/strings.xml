@@ -550,6 +550,13 @@
     <string name="pref_translation_glossary_help">One per line, as original = translation, for example ルフィ = Luffy. Gemini adds the names it finds. Saving translates this series\' pages again.</string>
     <string name="pref_translation_correct">Correct this page</string>
     <string name="pref_translation_correct_summary">Change the translation of a bubble on the page you\'re reading. To compare with the original, tap the globe in the menu.</string>
+    <string name="pref_keep_honorifics">Keep honorifics</string>
+    <string name="pref_keep_honorifics_summary">Leaves -san, -kun, -nim and the like attached to names, as scanlations do.</string>
+    <string name="pref_translate_sfx">Translate sound effects</string>
+    <string name="pref_translate_sfx_summary">Gemini letters them over the art with an outline, as scanlators do.</string>
+    <string name="pref_translation_sound_effect">Sound effect</string>
+    <string name="pref_translation_note">Translator\'s note: %1$s</string>
+    <string name="pref_translation_retranslate">Translate again</string>
     <string name="pref_translation_correct_none">This page hasn\'t been translated yet.</string>
     <string name="pref_translation_errors">Recent errors</string>
     <string name="pref_translation_errors_summary">The full text of the latest translation errors, to copy and send.</string>

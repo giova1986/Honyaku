@@ -285,6 +285,12 @@ class ReaderPreferences(
     /** Off by default, as its models are a download of about 120 MB. */
     val mangaOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_manga_ocr", false)
 
+    /** Whether honorifics such as -san or -nim stay as they are, as many readers of scanlations expect. */
+    val keepHonorifics: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_keep_honorifics", true)
+
+    /** Whether the sound effects drawn into the art are translated too, by the engines that see the page. */
+    val translateSoundEffects: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx", false)
+
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
@@ -325,6 +331,8 @@ class ReaderPreferences(
         to = translateTo.get(),
         detectBubbles = detectBubbles.get(),
         mangaOcr = mangaOcr.get(),
+        keepHonorifics = keepHonorifics.get(),
+        soundEffects = translateSoundEffects.get(),
         geminiApiKey = geminiApiKey.get(),
         geminiModel = geminiModel.get(),
         openRouterApiKey = openRouterApiKey.get(),

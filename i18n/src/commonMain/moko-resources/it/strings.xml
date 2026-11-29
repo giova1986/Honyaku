@@ -433,6 +433,13 @@
     <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Gemini aggiunge da solo i nomi che trova. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
     <string name="pref_translation_correct">Correggi questa pagina</string>
     <string name="pref_translation_correct_summary">Cambia la traduzione di un balloon nella pagina che stai leggendo. Per confrontarla con l\'originale tocca il mappamondo nel menu.</string>
+    <string name="pref_keep_honorifics">Mantieni gli onorifici</string>
+    <string name="pref_keep_honorifics_summary">Lascia -san, -kun, -nim e simili attaccati ai nomi, come negli scanlation.</string>
+    <string name="pref_translate_sfx">Traduci gli effetti sonori</string>
+    <string name="pref_translate_sfx_summary">Gemini li scrive sopra il disegno con un contorno, come fanno gli scanlator.</string>
+    <string name="pref_translation_sound_effect">Effetto sonoro</string>
+    <string name="pref_translation_note">Nota del traduttore: %1$s</string>
+    <string name="pref_translation_retranslate">Traduci di nuovo</string>
     <string name="pref_translation_correct_none">Questa pagina non è ancora stata tradotta.</string>
     <string name="pref_translation_errors">Errori recenti</string>
     <string name="pref_translation_errors_summary">Il testo completo degli ultimi errori di traduzione, da copiare e inviare.</string>
