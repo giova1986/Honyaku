@@ -253,7 +253,11 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             adapter.items.getOrNull(pager.currentItem) is ChapterTransition
         this.chapters = chapters
         // The cover stands alone unless shifted
-        val pairsFrom = if (!pairsPages) null else if (simplePaged.dualPageShift) 0 else 1
+        val pairsFrom = when {
+            !pairsPages -> null
+            simplePaged.dualPageShift -> 0
+            else -> 1
+        }
         adapter.setChapters(chapters, forceTransition, pairsFrom)
 
         // Layout the pager once a chapter is being set
