@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,7 @@ import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.foryou.ForYouTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.library.LibraryTab
@@ -53,6 +55,9 @@ import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.NavigatorDisplay
 import mihon.core.navigation.rememberNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Home
+import mihon.icons.materialsymbols.roundedfilled.Home
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
@@ -68,6 +73,19 @@ sealed interface TopLevelRoute : NavKey {
 
     @Composable
     fun options(isSelected: Boolean): TabOptions
+
+    @Serializable
+    data object ForYou : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = stringResource(MR.strings.label_home),
+                icon = rememberVectorPainter(
+                    if (isSelected) MaterialSymbols.RoundedFilled.Home else MaterialSymbols.Rounded.Home,
+                ),
+            )
+        }
+    }
 
     @Serializable
     data object Library : TopLevelRoute {
@@ -134,7 +152,7 @@ sealed interface TopLevelRoute : NavKey {
 
 @Composable
 fun HomeScreen() {
-    val tabNavigator = rememberNavigator(TopLevelRoute.Library)
+    val tabNavigator = rememberNavigator(TopLevelRoute.ForYou)
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
@@ -182,6 +200,10 @@ fun HomeScreen() {
             popTransitionSpec = { spec },
             predictivePopTransitionSpec = { spec },
             entryProvider = entryProvider {
+                entry<TopLevelRoute.ForYou> {
+                    ForYouTab()
+                }
+
                 entry<TopLevelRoute.Library> {
                     LibraryTab()
                 }
@@ -346,10 +368,11 @@ private val spec = materialFadeThroughIn(
     durationMillis = TabFadeDuration,
 ) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
 
+// History stays reachable from the Home "Continue reading" rail.
 private val TABS: List<TopLevelRoute> = listOf(
-    TopLevelRoute.Library,
+    TopLevelRoute.ForYou,
     TopLevelRoute.Updates,
-    TopLevelRoute.History,
     TopLevelRoute.Browse,
+    TopLevelRoute.Library,
     TopLevelRoute.More,
 )

@@ -451,6 +451,16 @@
     <string name="pref_translation_errors">Errori recenti</string>
     <string name="pref_translation_errors_summary">Il testo completo degli ultimi errori di traduzione, da copiare e inviare.</string>
     <string name="pref_translation_errors_none">Nessun errore da quando hai aperto il lettore.</string>
+    <string name="label_home">Home</string>
+    <string name="label_continue_reading">Continua a leggere</string>
+    <string name="label_new_chapters_for_you">Nuovi capitoli per te</string>
+    <string name="label_ready_offline">Pronti offline</string>
+    <string name="label_not_started">Ti aspettano in libreria</string>
+    <string name="label_translated">Tradotto</string>
+    <string name="action_continue_chapter">Continua · Cap. %1$s</string>
+    <string name="action_series_details">Scheda</string>
+    <string name="action_see_all">Vedi tutti</string>
+    <string name="home_empty">Cerca una serie in Sfoglia e aggiungila alla libreria: la ritroverai qui.</string>
     <string name="pref_category_theme">Tema</string>
     <string name="action_sort_date_added">Data di aggiunta</string>
     <string name="channel_progress">Progresso</string>

@@ -563,6 +563,16 @@
     <string name="pref_translation_errors">Recent errors</string>
     <string name="pref_translation_errors_summary">The full text of the latest translation errors, to copy and send.</string>
     <string name="pref_translation_errors_none">No errors since the reader was opened.</string>
+    <string name="label_home">Home</string>
+    <string name="label_continue_reading">Continue reading</string>
+    <string name="label_new_chapters_for_you">New chapters for you</string>
+    <string name="label_ready_offline">Ready offline</string>
+    <string name="label_not_started">Waiting in your library</string>
+    <string name="label_translated">Translated</string>
+    <string name="action_continue_chapter">Continue · Ch. %1$s</string>
+    <string name="action_series_details">Details</string>
+    <string name="action_see_all">See all</string>
+    <string name="home_empty">Find a series in Browse and add it to your library: it will show up here.</string>
     <string name="pref_category_reading">Reading</string>
     <string name="pref_webtoon_side_padding">Side padding</string>
     <string name="pref_webtoon_auto_scroll">Auto scroll</string>
