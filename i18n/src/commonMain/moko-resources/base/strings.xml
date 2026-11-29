@@ -572,6 +572,7 @@
     <string name="action_continue_chapter">Continue · Ch. %1$s</string>
     <string name="action_series_details">Details</string>
     <string name="action_see_all">See all</string>
+    <string name="action_download_next_chapters">Download the next %1$d</string>
     <string name="home_empty">Find a series in Browse and add it to your library: it will show up here.</string>
     <string name="pref_category_reading">Reading</string>
     <string name="pref_webtoon_side_padding">Side padding</string>

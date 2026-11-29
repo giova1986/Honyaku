@@ -460,6 +460,7 @@
     <string name="action_continue_chapter">Continua · Cap. %1$s</string>
     <string name="action_series_details">Scheda</string>
     <string name="action_see_all">Vedi tutti</string>
+    <string name="action_download_next_chapters">Scarica i prossimi %1$d</string>
     <string name="home_empty">Cerca una serie in Sfoglia e aggiungila alla libreria: la ritroverai qui.</string>
     <string name="pref_category_theme">Tema</string>
     <string name="action_sort_date_added">Data di aggiunta</string>
