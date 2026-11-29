@@ -115,6 +115,24 @@ private fun ColumnScope.PagerViewerSettings(viewModel: ReaderSettingsViewModel) 
         pref = viewModel.preferences.navigateToPan,
     )
 
+    val dualPageView by viewModel.preferences.dualPageView.collectAsState()
+    SettingsChipRow(MR.strings.pref_dual_page_view) {
+        ReaderPreferences.DualPageView.entries.forEach {
+            FilterChip(
+                selected = it == dualPageView,
+                onClick = { viewModel.preferences.dualPageView.set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
+        }
+    }
+
+    if (dualPageView != ReaderPreferences.DualPageView.NEVER) {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_dual_page_shift),
+            pref = viewModel.preferences.dualPageShift,
+        )
+    }
+
     val dualPageSplitPaged by viewModel.preferences.dualPageSplitPaged.collectAsState()
     CheckboxItem(
         label = stringResource(MR.strings.pref_dual_page_split),

@@ -155,6 +155,8 @@ class ReaderPreferences(
         DualPageView.NEVER,
     )
 
+    val dualPageShift: Preference<Boolean> = preferenceStore.getBoolean("pref_dual_page_shift", false)
+
     // endregion
 
     // region Color filter
