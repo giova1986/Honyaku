@@ -457,6 +457,7 @@
     <string name="label_ready_offline">Pronti offline</string>
     <string name="label_not_started">Ti aspettano in libreria</string>
     <string name="label_translated">Tradotto</string>
+    <string name="label_original">Originale</string>
     <string name="action_continue_chapter">Continua · Cap. %1$s</string>
     <string name="action_series_details">Scheda</string>
     <string name="action_see_all">Vedi tutti</string>

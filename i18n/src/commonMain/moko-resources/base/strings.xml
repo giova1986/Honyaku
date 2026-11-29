@@ -569,6 +569,7 @@
     <string name="label_ready_offline">Ready offline</string>
     <string name="label_not_started">Waiting in your library</string>
     <string name="label_translated">Translated</string>
+    <string name="label_original">Original</string>
     <string name="action_continue_chapter">Continue · Ch. %1$s</string>
     <string name="action_series_details">Details</string>
     <string name="action_see_all">See all</string>
