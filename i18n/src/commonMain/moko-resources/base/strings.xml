@@ -563,6 +563,7 @@
     <string name="pref_translation_errors_none">No errors since the reader was opened.</string>
     <string name="pref_category_reading">Reading</string>
     <string name="pref_webtoon_side_padding">Side padding</string>
+    <string name="pref_webtoon_auto_scroll">Auto scroll</string>
     <string name="pref_hide_threshold">Sensitivity for hiding menu on scroll</string>
     <string name="pref_highest">Highest</string>
     <string name="pref_high">High</string>

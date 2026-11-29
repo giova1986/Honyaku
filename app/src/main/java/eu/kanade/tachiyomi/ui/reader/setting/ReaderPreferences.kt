@@ -103,6 +103,9 @@ class ReaderPreferences(
 
     val webtoonSidePadding: Preference<Int> = preferenceStore.getInt("webtoon_side_padding", WEBTOON_PADDING_MIN)
 
+    /** How fast long strips scroll on their own, 0 being off. */
+    val webtoonAutoScrollSpeed: Preference<Int> = preferenceStore.getInt("pref_webtoon_auto_scroll_speed", 0)
+
     val readerHideThreshold: Preference<ReaderHideThreshold> = preferenceStore.getEnum(
         "reader_hide_threshold",
         ReaderHideThreshold.LOW,
