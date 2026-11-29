@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -45,6 +46,9 @@ fun LibraryContent(
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
+    recentReads: List<HistoryWithRelations>,
+    translatedMangaIds: Set<Long>,
+    onClickRecentRead: (HistoryWithRelations) -> Unit,
 ) {
     Column(
         modifier = Modifier.padding(
@@ -57,6 +61,14 @@ fun LibraryContent(
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
+
+        if (recentReads.isNotEmpty() && searchQuery.isNullOrEmpty() && selection.isEmpty()) {
+            ContinueReadingRow(
+                recentReads = recentReads,
+                translatedMangaIds = translatedMangaIds,
+                onClick = onClickRecentRead,
+            )
+        }
 
         if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
             LaunchedEffect(categories) {
