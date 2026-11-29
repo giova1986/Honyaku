@@ -26,8 +26,13 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import java.io.Closeable
 import java.io.File
+import java.io.InterruptedIOException
 import java.time.LocalTime
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Translates the text of pages with the engine the settings pick, painting each translation over its text on a
@@ -41,10 +46,16 @@ class PageTranslator(
 ) : Closeable {
 
     private val directory = File(context.filesDir, "translation")
+
+    // A language model reading a whole page often takes longer than the 30 seconds sources get to answer
+    private val onlineClient = client.newBuilder()
+        .readTimeout(ONLINE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(ONLINE_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
     private val mlKit = MlKitTextTranslator()
-    private val gemini = GeminiTextTranslator(client)
-    private val openRouter = OpenRouterTextTranslator(client)
-    private val deepL = DeepLTextTranslator(client)
+    private val gemini = GeminiTextTranslator(onlineClient)
+    private val openRouter = OpenRouterTextTranslator(onlineClient)
+    private val deepL = DeepLTextTranslator(onlineClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
     private val painter = BubblePainter(
@@ -77,6 +88,9 @@ class PageTranslator(
 
     /** Bumped when translated pages change without the settings changing, so the viewers show them again. */
     val revision = MutableStateFlow(0)
+
+    private val retries = Executors.newSingleThreadScheduledExecutor()
+    private val retryScheduled = AtomicBoolean(false)
 
     /** The saved translation of each page of a chapter that was last shown, for it to be corrected. */
     private val shown = ConcurrentHashMap<Pair<Long, Int>, String>()
@@ -159,6 +173,7 @@ class PageTranslator(
     }
 
     override fun close() {
+        retries.shutdownNow()
         mlKit.close()
         detector.close()
         mangaOcr.close()
@@ -180,7 +195,15 @@ class PageTranslator(
             return mlKit.translate(texts, settings, glossary) to true
         }
         return try {
-            translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
+            try {
+                translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
+            } catch (e: Exception) {
+                // A timeout, a server error or a garbled answer usually goes away when asked again
+                if (e is RateLimitedException || !isTransient(e)) throw e
+                logcat(LogPriority.WARN, e) { "${settings.engine} failed, asking again" }
+                record("${settings.engine.name} (retried)", e)
+                translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
+            }
         } catch (e: Exception) {
             // Out of free quota or offline, the page is still worth translating on the device
             logcat(LogPriority.WARN, e) { "${settings.engine} failed, translating with ML Kit" }
@@ -191,7 +214,40 @@ class PageTranslator(
                 TranslationProblem.OnlineFailed(settings.engine, e.message ?: e.javaClass.simpleName)
             }
             mutableProblems.tryEmit(problem)
+            if (e is RateLimitedException || isTransient(e)) {
+                retryLater(if (e is RateLimitedException) e.retryAfterMillis else RETRY_AFTER_FAILURE_MILLIS)
+            }
             mlKit.translate(texts, settings, glossary) to false
+        }
+    }
+
+    /**
+     * Whether [e] is a timeout, a server error, a stop midway or an answer that isn't the JSON asked for, rather
+     * than something asking again won't fix, such as a wrong key.
+     */
+    private fun isTransient(e: Exception): Boolean {
+        return e is InterruptedIOException ||
+            e is IllegalArgumentException ||
+            e.message.orEmpty().let { it.startsWith("Stopped") || SERVER_ERROR.containsMatchIn(it) }
+    }
+
+    /**
+     * Has the viewers load their pages again after [millis], so a page shown untranslated, or translated on the
+     * device, because the online engine failed for a while is asked for again instead of staying that way.
+     */
+    private fun retryLater(millis: Long) {
+        if (!retryScheduled.compareAndSet(false, true)) return
+        try {
+            retries.schedule(
+                {
+                    retryScheduled.set(false)
+                    revision.update { it + 1 }
+                },
+                millis.coerceAtLeast(RETRY_AFTER_FAILURE_MILLIS),
+                TimeUnit.MILLISECONDS,
+            )
+        } catch (_: RejectedExecutionException) {
+            retryScheduled.set(false)
         }
     }
 
@@ -365,6 +421,10 @@ class PageTranslator(
         const val MIN_BUBBLE_OVERLAP = 0.6f
         const val MAX_ERRORS = 20
         const val MAX_CAUSES = 4
+        const val ONLINE_READ_TIMEOUT_SECONDS = 120L
+        const val ONLINE_CALL_TIMEOUT_SECONDS = 180L
+        const val RETRY_AFTER_FAILURE_MILLIS = 30_000L
+        val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
         const val PAINTING = "p2"
