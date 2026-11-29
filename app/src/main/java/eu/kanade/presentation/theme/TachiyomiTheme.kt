@@ -65,6 +65,8 @@ private fun BaseTachiyomiTheme(
                 isAmoled = isAmoled,
             )
         },
+        typography = HonyakuTypography,
+        shapes = HonyakuShapes,
         content = content,
     )
 }
