@@ -65,7 +65,17 @@ class GeminiTextTranslator(
                     top + tile.height * yMax / BOX_SCALE,
                 )
                 val text = bubble.translation.trim()
-                if (bounds.isEmpty || text.isEmpty()) null else TranslatedText(bounds, text, bubble.original.trim())
+                if (bounds.isEmpty || text.isEmpty()) {
+                    null
+                } else {
+                    TranslatedText(
+                        bounds = bounds,
+                        text = text,
+                        original = bubble.original.trim(),
+                        soundEffect = bubble.kind == KIND_SOUND_EFFECT,
+                        note = bubble.note.trim(),
+                    )
+                }
             }
             if (lines != null) {
                 synchronized(lines) {
@@ -151,11 +161,20 @@ class GeminiTextTranslator(
         return buildString {
             append("This is a page of a manga or comic, mostly written in $from. ")
             append("Find every speech bubble, thought bubble, caption and narration box that holds text, ")
-            append("leaving out sound effects drawn into the art, watermarks, site names and scanlator credits. ")
+            append("in reading order, leaving out watermarks, site names and scanlator credits")
+            if (settings.soundEffects) {
+                append(". Also find the sound effects drawn into the art, with kind \"$KIND_SOUND_EFFECT\" and a ")
+                append("short $to sound effect or action word as translation; give the others kind \"text\". ")
+            } else {
+                append(" and sound effects drawn into the art. ")
+            }
             append("For each, give box_2d as [ymin, xmin, ymax, xmax] scaled to 0-1000, tightly around its text, ")
             append("the original text, and a natural $to translation that reads like a professional ")
-            append("localization: keep character names, honorifics and tone consistent with the story so far. ")
+            append("localization: keep character names and tone consistent with the story so far. ")
+            append(settings.honorificsRule())
             append("Keep translations about as long as the original so they fit the bubble. ")
+            append("Only when the translation loses a pun, a play on words, a cultural reference or a meaning the ")
+            append("reader should know, give a one-sentence translator's note in $to as note; else leave it empty. ")
             append("Also list in names every character, place or other proper name on the page, with how you ")
             append("translated it.")
             if (glossary.terms.isNotEmpty()) {
@@ -213,6 +232,8 @@ class GeminiTextTranslator(
         @SerialName("box_2d") val box: List<Int>,
         val original: String = "",
         val translation: String = "",
+        val kind: String = "",
+        val note: String = "",
     )
 
     private companion object {
@@ -228,6 +249,7 @@ class GeminiTextTranslator(
         const val MAX_UPLOAD_SIZE = 1536
         const val UPLOAD_QUALITY = 85
         const val MAX_CONTEXT_LINES = 80
+        const val KIND_SOUND_EFFECT = "sfx"
 
         val RESPONSE_SCHEMA = buildJsonObject {
             put("type", "OBJECT")
@@ -243,6 +265,14 @@ class GeminiTextTranslator(
                             }
                             putJsonObject("original") { put("type", "STRING") }
                             putJsonObject("translation") { put("type", "STRING") }
+                            putJsonObject("kind") {
+                                put("type", "STRING")
+                                putJsonArray("enum") {
+                                    add("text")
+                                    add(KIND_SOUND_EFFECT)
+                                }
+                            }
+                            putJsonObject("note") { put("type", "STRING") }
                         }
                         putJsonArray("required") {
                             add("box_2d")

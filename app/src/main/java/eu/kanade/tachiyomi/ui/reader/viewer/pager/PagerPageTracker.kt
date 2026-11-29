@@ -115,7 +115,8 @@ class PagerPageTracker(
     private fun onReaderPageSelected(page: ReaderPage, allowPreload: Boolean, forward: Boolean) {
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
-        activity.onPageSelected(page)
+        // Reaching a pair reads both of its pages, so the last one of a chapter marks it read
+        activity.onPageSelected(items.partners[page] ?: page)
 
         // Notify holder of page change
         onPageHolderSelected(page, forward)

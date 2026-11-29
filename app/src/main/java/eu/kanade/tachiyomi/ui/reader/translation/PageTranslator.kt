@@ -171,6 +171,16 @@ class PageTranslator(
     }
 
     /**
+     * Has the page at [pageIndex] of [chapterId] translated again when shown, such as after a poor translation.
+     */
+    fun retranslate(chapterId: Long, pageIndex: Int) {
+        val name = shown[chapterId to pageIndex] ?: return
+        File(pages, "$name.json").delete()
+        File(pages, "$name.jpg").delete()
+        revision.update { it + 1 }
+    }
+
+    /**
      * Drops the translated pages of [mangaId], so they're translated again with its changed glossary.
      */
     fun forget(mangaId: Long) {
@@ -335,6 +345,8 @@ class PageTranslator(
         val original: String = "",
         val lines: List<List<Int>> = emptyList(),
         val bubble: List<Int>? = null,
+        val soundEffect: Boolean = false,
+        val note: String = "",
     ) {
         fun toTranslatedText(): TranslatedText {
             val bounds = rectOf(bounds)
@@ -344,6 +356,8 @@ class PageTranslator(
                 original = original,
                 lines = lines.map(::rectOf).ifEmpty { listOf(bounds) },
                 bubble = bubble?.let(::rectOf),
+                soundEffect = soundEffect,
+                note = note,
             )
         }
 
@@ -354,6 +368,8 @@ class PageTranslator(
                 original = translation.original,
                 lines = translation.lines.map(::valuesOf),
                 bubble = translation.bubble?.let(::valuesOf),
+                soundEffect = translation.soundEffect,
+                note = translation.note,
             )
 
             private fun valuesOf(rect: Rect) = listOf(rect.left, rect.top, rect.right, rect.bottom)
@@ -369,8 +385,8 @@ class PageTranslator(
     private fun TranslationSettings.pageKey(): String {
         val engineKey = when (engine) {
             TranslationEngine.ML_KIT -> "mlkit-$mangaOcr"
-            TranslationEngine.GEMINI -> "gemini-${geminiModel.trim()}"
-            TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr"
+            TranslationEngine.GEMINI -> "gemini-${geminiModel.trim()}-$keepHonorifics-$soundEffects"
+            TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.DEEPL -> "deepl-$mangaOcr"
         }
         return "$PAINTING-${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -413,6 +429,7 @@ class PageTranslator(
     private fun inBubbles(translations: List<TranslatedText>, regions: List<TextRegion>): List<TranslatedText> {
         val bubbles = regions.filter { it.isBubble }
         return translations.map { translation ->
+            if (translation.soundEffect) return@map translation
             val bubble = bubbles
                 .maxByOrNull { overlap(translation.bounds, it.bounds) }
                 ?.takeIf { overlap(translation.bounds, it.bounds) >= MIN_BUBBLE_OVERLAP }

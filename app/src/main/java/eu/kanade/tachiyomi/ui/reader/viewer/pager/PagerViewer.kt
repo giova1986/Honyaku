@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.ColorFilter
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams
@@ -23,6 +24,7 @@ import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.GeneralSettings
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.LocalPageColorFilter
@@ -90,7 +92,21 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             },
         )
 
+    /**
+     * Whether pages are shown two at a time, side by side. The reader is recreated when the screen turns.
+     */
+    val pairsPages: Boolean
+        get() = this !is VerticalPagerViewer && when (simplePaged.dualPageView) {
+            ReaderPreferences.DualPageView.NEVER -> false
+            ReaderPreferences.DualPageView.ALWAYS -> true
+            ReaderPreferences.DualPageView.WIDE ->
+                activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        }
+
     private val pagerItems = PagerItems(isReversed = this is R2LPagerViewer)
+
+    /** The chapters last set, set again when pages change from one to two at a time. */
+    private var chapters: ViewerChapters? = null
 
     /**
      * Adapter of the pager.
@@ -151,6 +167,9 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             }
         }
         settingsViewModel.simplePaged.collectChanges(scope) { old, new ->
+            if (old != null && (old.dualPageView != new.dualPageView || old.dualPageShift != new.dualPageShift)) {
+                chapters?.let(::setChaptersInternal)
+            }
             if (old != null) {
                 refreshAdapter()
             }
@@ -232,7 +251,14 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
 
         val forceTransition = general.alwaysShowChapterTransition ||
             adapter.items.getOrNull(pager.currentItem) is ChapterTransition
-        adapter.setChapters(chapters, forceTransition)
+        this.chapters = chapters
+        // The cover stands alone unless shifted
+        val pairsFrom = when {
+            !pairsPages -> null
+            simplePaged.dualPageShift -> 0
+            else -> 1
+        }
+        adapter.setChapters(chapters, forceTransition, pairsFrom)
 
         // Layout the pager once a chapter is being set
         if (pager.isGone) {
@@ -251,7 +277,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      * Tells this viewer to move to the given [page].
      */
     override fun moveToPage(page: ReaderPage) {
-        val position = adapter.items.indexOf(page)
+        val position = adapter.items.indexOf(pagerItems.leadOf(page) ?: page)
         if (position != -1) {
             val currentPosition = pager.currentItem
             pager.setCurrentItem(position, true)

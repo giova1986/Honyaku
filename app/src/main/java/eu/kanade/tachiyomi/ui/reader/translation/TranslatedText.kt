@@ -8,6 +8,9 @@ import kotlin.math.min
 /**
  * The translation of the [original] text found within [bounds] of a page, as [lines] there, in the speech [bubble]
  * holding it when one was found.
+ *
+ * @property soundEffect whether it is a sound effect drawn into the art, lettered over the art instead of covering it.
+ * @property note what the translation can't carry, such as a pun or a cultural reference, for the reader to look up.
  */
 data class TranslatedText(
     val bounds: Rect,
@@ -15,6 +18,8 @@ data class TranslatedText(
     val original: String = "",
     val lines: List<Rect> = listOf(bounds),
     val bubble: Rect? = null,
+    val soundEffect: Boolean = false,
+    val note: String = "",
 )
 
 /**

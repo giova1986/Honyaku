@@ -3,6 +3,7 @@ package eu.kanade.presentation.reader.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
@@ -116,7 +118,22 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     val seriesPreference = remember(manga?.id) { manga?.let { viewModel.preferences.seriesTranslationEngine(it.id) } }
     val seriesEngine = seriesPreference?.collectAsState()?.value
     seriesPreference?.let { SeriesEngineRow(it, seriesEngine.orEmpty()) }
-    EngineOptions(viewModel, TranslationEngine.entries.find { it.name == seriesEngine } ?: engine)
+    val activeEngine = TranslationEngine.entries.find { it.name == seriesEngine } ?: engine
+    EngineOptions(viewModel, activeEngine)
+    if (activeEngine == TranslationEngine.GEMINI || activeEngine == TranslationEngine.OPENROUTER) {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_keep_honorifics),
+            pref = viewModel.preferences.keepHonorifics,
+        )
+        Summary(stringResource(MR.strings.pref_keep_honorifics_summary))
+    }
+    if (activeEngine == TranslationEngine.GEMINI) {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_translate_sfx),
+            pref = viewModel.preferences.translateSoundEffects,
+        )
+        Summary(stringResource(MR.strings.pref_translate_sfx_summary))
+    }
 
     SettingsChipRow(MR.strings.pref_translate_from) {
         TranslationSource.entries.forEach { source ->
@@ -251,8 +268,21 @@ private fun CorrectPageItem(viewModel: ReaderSettingsViewModel) {
                         OutlinedTextField(
                             value = drafts[index].value,
                             onValueChange = { drafts[index].value = it },
+                            label = if (translation.soundEffect) {
+                                { Text(stringResource(MR.strings.pref_translation_sound_effect)) }
+                            } else {
+                                null
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (translation.note.isNotBlank()) {
+                            Text(
+                                text = stringResource(MR.strings.pref_translation_note, translation.note),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontStyle = FontStyle.Italic,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -273,8 +303,20 @@ private fun CorrectPageItem(viewModel: ReaderSettingsViewModel) {
             }
         },
         dismissButton = {
-            TextButton(onClick = { editing = null }) {
-                Text(stringResource(MR.strings.action_cancel))
+            Row {
+                TextButton(
+                    onClick = {
+                        val (chapterId, index) = page ?: return@TextButton
+                        scope.launch(Dispatchers.IO) { viewModel.pageTranslator.retranslate(chapterId, index) }
+                        editing = null
+                    },
+                    enabled = translations.isNotEmpty(),
+                ) {
+                    Text(stringResource(MR.strings.pref_translation_retranslate))
+                }
+                TextButton(onClick = { editing = null }) {
+                    Text(stringResource(MR.strings.action_cancel))
+                }
             }
         },
     )

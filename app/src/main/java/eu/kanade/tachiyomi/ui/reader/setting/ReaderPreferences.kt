@@ -103,6 +103,9 @@ class ReaderPreferences(
 
     val webtoonSidePadding: Preference<Int> = preferenceStore.getInt("webtoon_side_padding", WEBTOON_PADDING_MIN)
 
+    /** How fast long strips scroll on their own, 0 being off. */
+    val webtoonAutoScrollSpeed: Preference<Int> = preferenceStore.getInt("pref_webtoon_auto_scroll_speed", 0)
+
     val readerHideThreshold: Preference<ReaderHideThreshold> = preferenceStore.getEnum(
         "reader_hide_threshold",
         ReaderHideThreshold.LOW,
@@ -151,6 +154,8 @@ class ReaderPreferences(
         "pref_dual_page_view",
         DualPageView.NEVER,
     )
+
+    val dualPageShift: Preference<Boolean> = preferenceStore.getBoolean("pref_dual_page_shift", false)
 
     // endregion
 
@@ -285,6 +290,12 @@ class ReaderPreferences(
     /** Off by default, as its models are a download of about 120 MB. */
     val mangaOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_manga_ocr", false)
 
+    /** Whether honorifics such as -san or -nim stay as they are, as many readers of scanlations expect. */
+    val keepHonorifics: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_keep_honorifics", true)
+
+    /** Whether the sound effects drawn into the art are translated too, by the engines that see the page. */
+    val translateSoundEffects: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx", false)
+
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
@@ -310,6 +321,11 @@ class ReaderPreferences(
         return preferenceStore.getString("pref_translation_engine_$mangaId", "")
     }
 
+    /** The group whose chapters a series is read in when several groups have the same one, or empty. */
+    fun preferredScanlator(mangaId: Long): Preference<String> {
+        return preferenceStore.getString("pref_preferred_scanlator_$mangaId", "")
+    }
+
     /** The glossary of a series, as lines of `original = translation`. */
     fun translationGlossary(mangaId: Long): Preference<String> {
         return preferenceStore.getString("pref_translation_glossary_$mangaId", "")
@@ -325,6 +341,8 @@ class ReaderPreferences(
         to = translateTo.get(),
         detectBubbles = detectBubbles.get(),
         mangaOcr = mangaOcr.get(),
+        keepHonorifics = keepHonorifics.get(),
+        soundEffects = translateSoundEffects.get(),
         geminiApiKey = geminiApiKey.get(),
         geminiModel = geminiModel.get(),
         openRouterApiKey = openRouterApiKey.get(),

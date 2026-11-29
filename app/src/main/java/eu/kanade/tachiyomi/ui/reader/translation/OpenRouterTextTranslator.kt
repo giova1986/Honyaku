@@ -90,7 +90,8 @@ class OpenRouterTextTranslator(private val client: OkHttpClient) {
             append("fix obvious reading mistakes. Answer only with a JSON object: \"translations\", an array with ")
             append("the natural $to translation of each bubble in the same order, about as long as the original, ")
             append("and \"names\", an array of {\"original\", \"translation\"} for every character, place or other ")
-            append("proper name. Keep names, honorifics and tone consistent with the story so far.")
+            append("proper name. Keep names and tone consistent with the story so far. ")
+            append(settings.honorificsRule())
             if (glossary.terms.isNotEmpty()) {
                 append("\n\nAlways translate these names and terms as given, as original = translation:\n")
                 append(glossary.format())

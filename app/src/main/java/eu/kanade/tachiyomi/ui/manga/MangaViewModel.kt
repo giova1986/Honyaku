@@ -120,7 +120,7 @@ class MangaViewModel(
     private val sourcePreferences: SourcePreferences,
     private val libraryPreferences: LibraryPreferences,
     trackPreferences: TrackPreferences,
-    readerPreferences: ReaderPreferences,
+    private val readerPreferences: ReaderPreferences,
     private val trackerManager: TrackerManager,
     private val trackChapter: TrackChapter,
     private val downloadManager: DownloadManager,
@@ -1089,7 +1089,10 @@ class MangaViewModel(
         dialog.value = Dialog.Migrate(target = manga, current = duplicate)
     }
 
-    fun setExcludedScanlators(excludedScanlators: Set<String>) {
+    val preferredScanlator = readerPreferences.preferredScanlator(mangaId)
+
+    fun setScanlators(excludedScanlators: Set<String>, preferredScanlator: String) {
+        this.preferredScanlator.set(preferredScanlator)
         viewModelScope.launch {
             setExcludedScanlators.await(mangaId, excludedScanlators)
         }

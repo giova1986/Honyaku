@@ -168,12 +168,16 @@ class ReaderSettingsViewModel(
         preferences.dualPageInvertPaged,
         preferences.dualPageRotateToFit,
         preferences.dualPageRotateToFitInvert,
+        preferences.dualPageView,
+        preferences.dualPageShift,
     ) {
         SimplePagedSettings(
             dualPageSplit = dualPageSplitPaged.get(),
             dualPageInvert = dualPageInvertPaged.get(),
             dualPageRotateToFit = dualPageRotateToFit.get(),
             dualPageRotateToFitInvert = dualPageRotateToFitInvert.get(),
+            dualPageView = dualPageView.get(),
+            dualPageShift = dualPageShift.get(),
         )
     }
 

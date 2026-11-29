@@ -29,6 +29,10 @@ import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.collectChanges
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
 import java.util.Collections
@@ -99,6 +103,8 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      * Adapter of the recycler view.
      */
     private val adapter = WebtoonAdapter(this, webtoonItems)
+
+    private val autoScroller = WebtoonAutoScroller(recycler)
 
     private val tracker = WebtoonPageTracker(
         activity,
@@ -190,6 +196,15 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
             }
         }
 
+        readerPreferences.webtoonAutoScrollSpeed.changes()
+            .onEach { autoScroller.speed = it }
+            .launchIn(scope)
+        activity.viewModel.state
+            .map { it.menuVisible }
+            .distinctUntilChanged()
+            .onEach { autoScroller.menuVisible = it }
+            .launchIn(scope)
+
         frame.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         frame.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         frame.addView(recycler)
@@ -223,6 +238,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        autoScroller.stop()
     }
 
     /**

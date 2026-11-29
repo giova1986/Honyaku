@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -22,13 +23,15 @@ import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 
 /**
- * View of the ViewPager that contains a page of a chapter.
+ * View of the ViewPager that contains a page of a chapter, and its [partner] next to it when pages are shown two at
+ * a time.
  */
 @SuppressLint("ViewConstructor")
 class PagerPageHolder(
     readerThemedContext: Context,
     val viewer: PagerViewer,
     val page: ReaderPage,
+    private val partner: ReaderPage?,
 ) : ReaderPageImageView(readerThemedContext), ViewPagerAdapter.PositionableView {
 
     /**
@@ -53,6 +56,8 @@ class PagerPageHolder(
      * Job for loading the page and processing changes to the page's status.
      */
     private var loadJob: Job? = null
+
+    private val pages = listOfNotNull(page, partner)
 
     init {
         pageColorFilter = viewer.pageColorFilter
@@ -87,21 +92,25 @@ class PagerPageHolder(
         val loader = page.chapter.pageLoader ?: return
 
         supervisorScope {
-            launch(Dispatchers.IO) {
-                loader.loadPage(page)
+            pages.forEach {
+                launch(Dispatchers.IO) {
+                    loader.loadPage(it)
+                }
             }
-            page.statusFlow.collectLatest { state ->
-                when (state) {
-                    Page.State.Queue -> setQueued()
-                    Page.State.LoadPage -> setLoading()
-                    Page.State.DownloadImage -> {
+            combine(pages.map { it.statusFlow }) { it.toList() }.collectLatest { states ->
+                val downloading = pages.getOrNull(states.indexOf(Page.State.DownloadImage))
+                val error = states.firstNotNullOfOrNull { it as? Page.State.Error }
+                when {
+                    error != null -> setError(error.error, pages[states.indexOf(error)])
+                    states.all { it == Page.State.Ready } -> setImage()
+                    downloading != null -> {
                         setDownloading()
-                        page.progressFlow.collectLatest { value ->
+                        downloading.progressFlow.collectLatest { value ->
                             progressIndicator?.setProgress(value)
                         }
                     }
-                    Page.State.Ready -> setImage()
-                    is Page.State.Error -> setError(state.error)
+                    Page.State.LoadPage in states -> setLoading()
+                    else -> setQueued()
                 }
             }
         }
@@ -140,19 +149,33 @@ class PagerPageHolder(
     private suspend fun setImage() {
         progressIndicator?.setProgress(0)
 
-        val streamFn = page.stream ?: return
+        val streamFns = pages.map { it.stream ?: return }
 
         try {
-            val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
+            val buffers = withContext(Dispatchers.IO) {
+                streamFns.map { streamFn -> streamFn().use { Buffer().readFrom(it) } }
+            }
             // Splitting, merging and sampling the background decode the image, which is CPU work
             val (source, isAnimated, background) = withContext(Dispatchers.Default) {
-                val processed = viewer.simplePaged.processPagedImage(item, buffer, viewer is L2RPagerViewer) {
-                    viewer.onPageSplit(item, it)
+                // Each page is translated on its own, so it's found in the cache whether shown alone or paired
+                val translated = pages.zip(buffers) { page, buffer ->
+                    val processed = if (viewer.pairsPages) {
+                        buffer
+                    } else {
+                        viewer.simplePaged.processPagedImage(page, buffer, viewer is L2RPagerViewer) {
+                            viewer.onPageSplit(page, it)
+                        }
+                    }
+                    // Translating waits on ML Kit's own threads
+                    withContext(Dispatchers.IO) {
+                        val chapter = page.chapter.chapter
+                        viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page.index)
+                    }
                 }
-                // Translating waits on ML Kit's own threads
-                val source = withContext(Dispatchers.IO) {
-                    val chapter = page.chapter.chapter
-                    viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page.index)
+                val source = when {
+                    translated.size == 1 -> translated.single()
+                    viewer is R2LPagerViewer -> ImageUtil.mergeSideBySide(translated[1], translated[0])
+                    else -> ImageUtil.mergeSideBySide(translated[0], translated[1])
                 }
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 val background = if (!isAnimated && viewer.general.automaticBackground) {
@@ -190,9 +213,9 @@ class PagerPageHolder(
     /**
      * Called when the page has an error.
      */
-    private fun setError(error: Throwable?) {
+    private fun setError(error: Throwable?, failedPage: ReaderPage = page) {
         progressIndicator?.hide()
-        showErrorLayout(error)
+        showErrorLayout(error, failedPage)
     }
 
     override fun onImageLoaded() {
@@ -216,13 +239,13 @@ class PagerPageHolder(
         viewer.activity.hideMenu()
     }
 
-    private fun showErrorLayout(error: Throwable?) {
+    private fun showErrorLayout(error: Throwable?, failedPage: ReaderPage) {
         val errorLayout = errorLayout ?: ReaderPageErrorView(context).also {
             addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             errorLayout = it
         }
         errorLayout.bind(
-            page = page,
+            page = failedPage,
             error = error,
             sourceId = viewer.activity.viewModel.manga?.source,
             onButtonPressChange = { pressed -> viewer.pager.setGestureDetectorEnabled(!pressed) },
