@@ -435,6 +435,7 @@
     <string name="pref_translation_correct">Correggi questa pagina</string>
     <string name="pref_translation_correct_summary">Cambia la traduzione di un balloon nella pagina che stai leggendo. Per confrontarla con l\'originale tocca il mappamondo nel menu.</string>
     <string name="pref_dual_page_shift">Affianca la copertina alla pagina seguente</string>
+    <string name="preferred_scanlator">Gruppo preferito</string>
     <string name="pref_dual_page_view">Doppia pagina</string>
     <string name="dual_page_view_never">Mai</string>
     <string name="dual_page_view_always">Sempre</string>

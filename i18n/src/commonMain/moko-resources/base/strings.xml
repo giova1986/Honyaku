@@ -551,6 +551,7 @@
     <string name="pref_translation_correct">Correct this page</string>
     <string name="pref_translation_correct_summary">Change the translation of a bubble on the page you\'re reading. To compare with the original, tap the globe in the menu.</string>
     <string name="pref_dual_page_shift">Pair the cover with the next page</string>
+    <string name="preferred_scanlator">Preferred group</string>
     <string name="pref_keep_honorifics">Keep honorifics</string>
     <string name="pref_keep_honorifics_summary">Leaves -san, -kun, -nim and the like attached to names, as scanlations do.</string>
     <string name="pref_translate_sfx">Translate sound effects</string>

@@ -12,12 +12,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,23 +30,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CheckBoxOutlineBlank
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.roundedfilled.DisabledByDefault
+import mihon.icons.materialsymbols.roundedfilled.Favorite
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
+/**
+ * Picks the scanlators whose chapters are hidden, and the one whose chapters are read when several have the same
+ * chapter. [onConfirm] gets the excluded scanlators and the preferred one, or an empty string for none.
+ */
 @Composable
 fun ScanlatorFilterDialog(
     availableScanlators: Set<String>,
     excludedScanlators: Set<String>,
+    preferredScanlator: String,
     onDismissRequest: () -> Unit,
-    onConfirm: (Set<String>) -> Unit,
+    onConfirm: (Set<String>, String) -> Unit,
 ) {
     val sortedAvailableScanlators = remember(availableScanlators) {
         availableScanlators.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })
     }
     val mutableExcludedScanlators = remember(excludedScanlators) { excludedScanlators.toMutableStateList() }
+    var preferred by remember(preferredScanlator) { mutableStateOf(preferredScanlator) }
     AlertDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(text = stringResource(MR.strings.exclude_scanlators)) },
@@ -65,6 +77,7 @@ fun ScanlatorFilterDialog(
                                             mutableExcludedScanlators.remove(scanlator)
                                         } else {
                                             mutableExcludedScanlators.add(scanlator)
+                                            if (preferred == scanlator) preferred = ""
                                         }
                                     }
                                     .minimumInteractiveComponentSize()
@@ -88,8 +101,31 @@ fun ScanlatorFilterDialog(
                                 Text(
                                     text = scanlator,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(start = 24.dp),
+                                    modifier = Modifier
+                                        .padding(start = 24.dp)
+                                        .weight(1f),
                                 )
+                                val isPreferred = preferred == scanlator
+                                IconButton(
+                                    onClick = {
+                                        preferred = if (isPreferred) "" else scanlator
+                                        mutableExcludedScanlators.remove(scanlator)
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPreferred) {
+                                            MaterialSymbols.RoundedFilled.Favorite
+                                        } else {
+                                            MaterialSymbols.Rounded.Favorite
+                                        },
+                                        tint = if (isPreferred) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            LocalContentColor.current
+                                        },
+                                        contentDescription = stringResource(MR.strings.preferred_scanlator),
+                                    )
+                                }
                             }
                         }
                     }
@@ -108,12 +144,17 @@ fun ScanlatorFilterDialog(
                 }
             } else {
                 FlowRow {
-                    if (mutableExcludedScanlators.isEmpty()) {
+                    if (mutableExcludedScanlators.isEmpty() && preferred.isEmpty()) {
                         TextButton(onClick = { mutableExcludedScanlators.addAll(availableScanlators) }) {
                             Text(text = stringResource(MR.strings.action_select_all))
                         }
                     } else {
-                        TextButton(onClick = mutableExcludedScanlators::clear) {
+                        TextButton(
+                            onClick = {
+                                mutableExcludedScanlators.clear()
+                                preferred = ""
+                            },
+                        ) {
                             Text(text = stringResource(MR.strings.action_reset))
                         }
                     }
@@ -123,7 +164,7 @@ fun ScanlatorFilterDialog(
                     }
                     TextButton(
                         onClick = {
-                            onConfirm(mutableExcludedScanlators.toSet())
+                            onConfirm(mutableExcludedScanlators.toSet(), preferred)
                             onDismissRequest()
                         },
                     ) {

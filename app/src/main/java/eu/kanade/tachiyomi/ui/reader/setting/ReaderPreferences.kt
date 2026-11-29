@@ -321,6 +321,11 @@ class ReaderPreferences(
         return preferenceStore.getString("pref_translation_engine_$mangaId", "")
     }
 
+    /** The group whose chapters a series is read in when several groups have the same one, or empty. */
+    fun preferredScanlator(mangaId: Long): Preference<String> {
+        return preferenceStore.getString("pref_preferred_scanlator_$mangaId", "")
+    }
+
     /** The glossary of a series, as lines of `original = translation`. */
     fun translationGlossary(mangaId: Long): Preference<String> {
         return preferenceStore.getString("pref_translation_glossary_$mangaId", "")

@@ -63,6 +63,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
 fun MangaScreen(
@@ -286,8 +287,9 @@ fun MangaScreen(
         ScanlatorFilterDialog(
             availableScanlators = successState.availableScanlators,
             excludedScanlators = successState.excludedScanlators,
+            preferredScanlator = viewModel.preferredScanlator.collectAsState().value,
             onDismissRequest = { showScanlatorsDialog = false },
-            onConfirm = viewModel::setExcludedScanlators,
+            onConfirm = viewModel::setScanlators,
         )
     }
 }
