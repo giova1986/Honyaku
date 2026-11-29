@@ -60,11 +60,17 @@ fun MangaContinueBlock(
                         stringResource(if (hasReadChapters) MR.strings.action_resume else MR.strings.action_start)
                     }
                     hasReadChapters -> {
-                        stringResource(MR.strings.action_continue_chapter, formatChapterNumber(nextChapter.chapterNumber))
+                        stringResource(
+                            MR.strings.action_continue_chapter,
+                            formatChapterNumber(nextChapter.chapterNumber),
+                        )
                     }
                     else -> {
                         stringResource(MR.strings.action_start) + " · " +
-                            stringResource(MR.strings.display_mode_chapter, formatChapterNumber(nextChapter.chapterNumber))
+                            stringResource(
+                                MR.strings.display_mode_chapter,
+                                formatChapterNumber(nextChapter.chapterNumber),
+                            )
                     }
                 },
                 fontWeight = FontWeight.Bold,
