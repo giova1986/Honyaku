@@ -60,9 +60,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
-import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
-import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.model.LibrarySort
@@ -88,7 +86,6 @@ class LibraryViewModel(
     private val getCategories: GetCategories,
     private val getTracksPerManga: GetTracksPerManga,
     private val getNextChapters: GetNextChapters,
-    getHistory: GetHistory,
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getBookmarkedChaptersByMangaId: GetBookmarkedChaptersByMangaId,
     private val setReadStatus: SetReadStatus,
@@ -491,15 +488,6 @@ class LibraryViewModel(
             ?: getCategories.await(manga.id).mapTo(mutableSetOf()) { it.id }
     }
 
-    /** The series read most recently, one entry each, for the "Continue reading" row. */
-    val recentReads: StateFlow<List<HistoryWithRelations>> = getHistory.subscribe("")
-        .map { history -> history.distinctBy { it.mangaId }.take(RECENT_READS) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    suspend fun getResumeChapter(recent: HistoryWithRelations): Chapter? {
-        return getNextChapters.await(recent.mangaId, recent.chapterId, onlyUnread = false).firstOrNull()
-    }
-
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
         return withContext(Dispatchers.Default) {
@@ -865,5 +853,3 @@ class LibraryViewModel(
         }
     }
 }
-
-private const val RECENT_READS = 12

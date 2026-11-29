@@ -1,6 +1,5 @@
 package eu.kanade.presentation.reader.appbars
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,14 +9,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.theme.HankoRed
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
@@ -78,18 +76,11 @@ fun ReaderBottomBar(
                 .combinedClickable(onClick = onClickTranslation, onLongClick = onLongClickTranslation),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(if (translationEnabled) HankoRed else Color.Transparent, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Public,
-                    contentDescription = stringResource(MR.strings.pref_translate_pages),
-                    tint = if (translationEnabled) Color.White else LocalContentColor.current,
-                )
-            }
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Public,
+                contentDescription = stringResource(MR.strings.pref_translate_pages),
+                tint = if (translationEnabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
         }
 
         IconButton(onClick = onClickSettings) {
