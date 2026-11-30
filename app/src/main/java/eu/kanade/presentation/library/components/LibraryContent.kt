@@ -45,7 +45,7 @@ fun LibraryContent(
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
-    header: @Composable () -> Unit = {},
+    header: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.padding(
@@ -56,7 +56,6 @@ fun LibraryContent(
     ) {
         val pagerState = rememberPagerState(currentPage) { categories.size }
 
-        header()
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
@@ -112,6 +111,7 @@ fun LibraryContent(
                 },
                 onLongClickManga = onToggleRangeSelection,
                 onClickContinueReading = onContinueReadingClicked,
+                header = header,
             )
         }
 

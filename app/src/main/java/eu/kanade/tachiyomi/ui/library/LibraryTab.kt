@@ -24,7 +24,7 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryContent
-import eu.kanade.presentation.library.components.LibraryResumeCard
+import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
@@ -190,25 +190,26 @@ fun LibraryTab() {
                     getDisplayMode = { viewModel.getDisplayMode() },
                     getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                     getItemsForCategory = { state.getItemsForCategory(it) },
-                    header = {
-                        // Only series still in the library, so hidden 18+ series stay hidden
-                        val resume = lastRead?.takeIf {
+                    // Only series still in the library, so hidden 18+ series stay hidden
+                    header = lastRead
+                        ?.takeIf {
                             state.searchQuery.isNullOrEmpty() &&
                                 !state.selectionMode &&
                                 it.mangaId in state.libraryData.favoritesById
                         }
-                        if (resume != null) {
-                            LibraryResumeCard(
-                                history = resume,
-                                onClickResume = {
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(context, resume.mangaId, resume.chapterId),
-                                    )
-                                },
-                                onClickManga = { navigator.push(MangaRoute(resume.mangaId)) },
-                            )
-                        }
-                    },
+                        ?.let { resume ->
+                            @Composable {
+                                LibraryHero(
+                                    history = resume,
+                                    onClickResume = {
+                                        context.startActivity(
+                                            ReaderActivity.newIntent(context, resume.mangaId, resume.chapterId),
+                                        )
+                                    },
+                                    onClickManga = { navigator.push(MangaRoute(resume.mangaId)) },
+                                )
+                            }
+                        },
                 )
             }
         }
