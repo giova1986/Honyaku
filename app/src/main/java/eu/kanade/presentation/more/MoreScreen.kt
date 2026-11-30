@@ -269,3 +269,4 @@ private fun RowScope.SummaryFigure(value: String, label: String) {
         )
     }
 }
+
