@@ -466,6 +466,7 @@
     <string name="pref_show_adult_content_summary">Se spento, le serie +18 spariscono da Home, Libreria, Cronologia e Novità</string>
     <string name="action_show_adult_content">Mostra contenuti +18</string>
     <string name="action_hide_adult_content">Nascondi contenuti +18</string>
+    <string name="action_change">Cambia</string>
     <string name="home_empty">Cerca una serie in Sfoglia e aggiungila alla libreria: la ritroverai qui.</string>
     <string name="pref_category_theme">Tema</string>
     <string name="action_sort_date_added">Data di aggiunta</string>
