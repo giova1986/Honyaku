@@ -1008,4 +1008,5 @@
     <string name="history_this_week">Questa settimana</string>
     <string name="updates_auto_translate">Scarica e traduci da solo</string>
     <string name="updates_auto_translate_summary">I nuovi capitoli delle serie che segui arrivano già tradotti</string>
+    <string name="download_translate_summary">I capitoli arrivano già tradotti, da leggere tradotti anche senza rete</string>
 </resources>
