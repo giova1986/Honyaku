@@ -7,6 +7,9 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import logcat.LogPriority
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,16 +40,48 @@ object LocalLanguageModel {
     private val downloading = AtomicBoolean(false)
     private val readyListeners = CopyOnWriteArraySet<() -> Unit>()
 
-    @Volatile
-    private var progress = 0
+    private val mutableState = MutableStateFlow<ModelState>(ModelState.Missing)
 
-    @Volatile
-    private var downloadError: String? = null
+    /** Whether the model is on the device, for the settings to show and offer its download. */
+    val state: StateFlow<ModelState> = mutableState.asStateFlow()
 
     private var engine: Engine? = null
 
     /** The model isn't on the device yet, so the page is translated another way meanwhile. */
     class NotReadyException(message: String) : IOException(message)
+
+    sealed interface ModelState {
+        data object Missing : ModelState
+        data class Downloading(val percent: Int) : ModelState
+        data class Failed(val reason: String) : ModelState
+        data object Ready : ModelState
+    }
+
+    /**
+     * Sets [state] from what's on the device, such as when the settings open before anything translated.
+     */
+    fun refresh(context: Context) {
+        if (downloading.get()) return
+        mutableState.value = when {
+            modelFile(context).exists() -> ModelState.Ready
+            mutableState.value is ModelState.Failed -> mutableState.value
+            else -> ModelState.Missing
+        }
+    }
+
+    /**
+     * Starts downloading the model in the background unless it's there or already downloading.
+     */
+    fun download(context: Context, client: OkHttpClient) {
+        val model = modelFile(context)
+        if (model.exists()) {
+            mutableState.value = ModelState.Ready
+            return
+        }
+        if (!downloading.compareAndSet(false, true)) return
+        mutableState.value = ModelState.Downloading(0)
+        downloads.execute { downloadNow(client, model) }
+    }
 
     /**
      * Keeps the model loaded until [release], and calls [onReady] once a download finishes, so pages shown while it
@@ -101,12 +136,11 @@ object LocalLanguageModel {
     }
 
     private fun load(context: Context, client: OkHttpClient): Engine {
-        val directory = File(context.filesDir, "translation")
-        val model = File(directory, MODEL_NAME)
+        val model = modelFile(context)
         if (!model.exists()) {
-            download(client, directory, model)
-            val error = downloadError?.let { " (last try failed: $it)" }.orEmpty()
-            throw NotReadyException("Downloading the Qwen model, $progress% of 1.6 GB$error")
+            download(context, client)
+            val percent = (mutableState.value as? ModelState.Downloading)?.percent ?: 0
+            throw NotReadyException("Downloading the Qwen model, $percent% of 1.6 GB")
         }
         // The GPU is faster where it works, which not every phone's driver does
         return listOf(Backend.GPU(), Backend.CPU()).firstNotNullOfOrNull { backend ->
@@ -126,44 +160,46 @@ object LocalLanguageModel {
         } ?: throw IOException("The Qwen model could not start on this phone")
     }
 
-    private fun download(client: OkHttpClient, directory: File, model: File) {
-        if (!downloading.compareAndSet(false, true)) return
-        progress = 0
-        downloads.execute {
-            try {
-                directory.mkdirs()
-                val partial = File(directory, "$MODEL_NAME.part")
-                // Picks up where a download cut off left it, as starting 1.6 GB over each time may never finish
-                val request = Request.Builder().url(MODEL_URL)
-                    .apply { if (partial.length() > 0) header("Range", "bytes=${partial.length()}-") }
-                    .build()
-                // The app's client gives a whole call 2 minutes, far less than the model takes to download
-                val downloadClient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
-                downloadClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    val resumed = response.code == HTTP_PARTIAL_CONTENT
-                    var written = if (resumed) partial.length() else 0L
-                    val total = response.body.contentLength().let { if (it > 0) it + written else -1L }
-                    val source = response.body.source()
-                    (if (resumed) partial.appendingSink() else partial.sink()).buffer().use { sink ->
-                        while (true) {
-                            val read = source.read(sink.buffer, CHUNK_BYTES)
-                            if (read == -1L) break
-                            sink.emitCompleteSegments()
-                            written += read
-                            if (total > 0) progress = (written * 100 / total).toInt()
+    private fun modelFile(context: Context) = File(File(context.filesDir, "translation"), MODEL_NAME)
+
+    private fun downloadNow(client: OkHttpClient, model: File) {
+        try {
+            val directory = model.parentFile!!
+            directory.mkdirs()
+            val partial = File(directory, "$MODEL_NAME.part")
+            // Picks up where a download cut off left it, as starting 1.6 GB over each time may never finish
+            val request = Request.Builder().url(MODEL_URL)
+                .apply { if (partial.length() > 0) header("Range", "bytes=${partial.length()}-") }
+                .build()
+            // The app's client gives a whole call 2 minutes, far less than the model takes to download
+            val downloadClient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
+            downloadClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                val resumed = response.code == HTTP_PARTIAL_CONTENT
+                var written = if (resumed) partial.length() else 0L
+                val total = response.body.contentLength().let { if (it > 0) it + written else -1L }
+                val source = response.body.source()
+                (if (resumed) partial.appendingSink() else partial.sink()).buffer().use { sink ->
+                    while (true) {
+                        val read = source.read(sink.buffer, CHUNK_BYTES)
+                        if (read == -1L) break
+                        sink.emitCompleteSegments()
+                        written += read
+                        val percent = if (total > 0) (written * 100 / total).toInt() else 0
+                        if (mutableState.value != ModelState.Downloading(percent)) {
+                            mutableState.value = ModelState.Downloading(percent)
                         }
                     }
                 }
-                if (!partial.renameTo(model)) throw IOException("Could not save the Qwen model")
-                downloadError = null
-                readyListeners.forEach { it() }
-            } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "Qwen model download failed" }
-                downloadError = e.message ?: e.javaClass.simpleName
-            } finally {
-                downloading.set(false)
             }
+            if (!partial.renameTo(model)) throw IOException("Could not save the Qwen model")
+            mutableState.value = ModelState.Ready
+            readyListeners.forEach { it() }
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Qwen model download failed" }
+            mutableState.value = ModelState.Failed(e.message ?: e.javaClass.simpleName)
+        } finally {
+            downloading.set(false)
         }
     }
 
