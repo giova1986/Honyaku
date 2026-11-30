@@ -447,6 +447,15 @@
     <string name="pref_deepl_summary">DeepL traduce il testo letto sul telefono. La chiave si crea su deepl.com, il piano gratuito permette 500.000 caratteri al mese.</string>
     <string name="translation_engine_google">Google Traduttore (online)</string>
     <string name="pref_google_summary">Google Traduttore traduce il testo letto sul telefono, senza chiave. Non è un servizio ufficiale: dopo molte pagine Google può smettere di rispondere per un po\', e i nomi sono meno coerenti che con un modello linguistico.</string>
+    <string name="pref_downloaded_models">Modelli scaricati</string>
+    <string name="pref_downloaded_models_summary">Tocca un modello per eliminarlo e liberare spazio. Se una pagina ne ha bisogno, viene scaricato di nuovo.</string>
+    <string name="pref_downloaded_models_none">Nessun modello di traduzione scaricato.</string>
+    <string name="pref_downloaded_model_delete">Eliminare questo modello dal telefono? Viene scaricato di nuovo la prossima volta che una pagina ne ha bisogno.</string>
+    <string name="downloaded_model_qwen">Qwen 2.5 (traduzione sul telefono)</string>
+    <string name="downloaded_model_bubbles">Rilevatore di balloon</string>
+    <string name="downloaded_model_manga_ocr">manga-ocr (lettura del giapponese)</string>
+    <string name="downloaded_model_opus_mt">Offline+: da %1$s a inglese</string>
+    <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">Chiave API di DeepL</string>
     <string name="pref_series_engine">Traduttore per questa serie</string>
     <string name="pref_series_engine_default">Come nelle impostazioni</string>

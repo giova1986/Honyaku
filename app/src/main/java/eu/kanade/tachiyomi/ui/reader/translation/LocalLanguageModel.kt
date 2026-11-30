@@ -158,6 +158,20 @@ object LocalLanguageModel {
         } ?: throw IOException("The Qwen model could not start on this phone")
     }
 
+    /**
+     * Deletes the model and any part of it downloaded, unless it's downloading, closing it if it's loaded.
+     */
+    @Synchronized
+    fun delete(context: Context) {
+        if (downloading.get()) return
+        engine?.close()
+        engine = null
+        val model = modelFile(context)
+        model.delete()
+        File(model.parentFile, "$MODEL_NAME.part").delete()
+        mutableState.value = ModelState.Missing
+    }
+
     private fun modelFile(context: Context) = File(File(context.filesDir, "translation"), MODEL_NAME)
 
     /**

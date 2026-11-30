@@ -558,6 +558,15 @@
     <string name="pref_deepl_summary">DeepL translates the text read on the device. Get a key at deepl.com, the free plan allows 500,000 characters a month.</string>
     <string name="translation_engine_google">Google Translate (online)</string>
     <string name="pref_google_summary">Google Translate translates the text read on the device, with no key. It isn\'t an official service: after many pages Google may stop answering for a while, and names are less consistent than with a language model.</string>
+    <string name="pref_downloaded_models">Downloaded models</string>
+    <string name="pref_downloaded_models_summary">Tap a model to delete it and free space. It\'s downloaded again if a page needs it.</string>
+    <string name="pref_downloaded_models_none">No translation model is downloaded.</string>
+    <string name="pref_downloaded_model_delete">Delete this model from the phone? It\'s downloaded again the next time a page needs it.</string>
+    <string name="downloaded_model_qwen">Qwen 2.5 (translation on the phone)</string>
+    <string name="downloaded_model_bubbles">Bubble detector</string>
+    <string name="downloaded_model_manga_ocr">manga-ocr (reading Japanese)</string>
+    <string name="downloaded_model_opus_mt">Offline+: %1$s to English</string>
+    <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">DeepL API key</string>
     <string name="pref_series_engine">Translator for this series</string>
     <string name="pref_series_engine_default">As in settings</string>
