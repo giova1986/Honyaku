@@ -118,8 +118,25 @@ class PageTranslator(
         settings: TranslationSettings,
         chapter: Chapter?,
         pageIndex: Int? = null,
-    ): BufferedSource {
-        if (!settings.enabled || ImageUtil.isAnimatedAndSupported(image)) return image
+    ): BufferedSource = render(image, settings, chapter, pageIndex).first
+
+    /**
+     * Translates [image] of [chapter] ahead of reading, and returns whether it's now saved, so it shows translated
+     * later without asking an engine, even offline.
+     */
+    fun translateAhead(image: BufferedSource, settings: TranslationSettings, chapter: Chapter): Boolean {
+        return render(image, settings, chapter, null).second
+    }
+
+    /** [translatePage]'s page, and whether it's saved or needs no translating. */
+    private fun render(
+        image: BufferedSource,
+        settings: TranslationSettings,
+        chapter: Chapter?,
+        pageIndex: Int?,
+    ): Pair<BufferedSource, Boolean> {
+        if (!settings.enabled) return image to false
+        if (ImageUtil.isAnimatedAndSupported(image)) return image to true
         val hash = image.peek().readByteString().sha256().hex()
         val name = "${chapter?.mangaId ?: 0}-$hash-${settings.pageKey()}"
         if (chapter != null && pageIndex != null) shown[chapter.id to pageIndex] = name
@@ -128,25 +145,28 @@ class PageTranslator(
         if (saved.exists()) {
             saved.setLastModified(System.currentTimeMillis())
             texts.setLastModified(System.currentTimeMillis())
-            return Buffer().apply { saved.source().use { writeAll(it) } }
+            return Buffer().apply { saved.source().use { writeAll(it) } } to true
         }
         return try {
             val options = BitmapFactory.Options().apply { inMutable = true }
-            val bitmap = BitmapFactory.decodeStream(image.peek().inputStream(), null, options) ?: return image
+            val bitmap = BitmapFactory.decodeStream(image.peek().inputStream(), null, options) ?: return image to false
             try {
                 // A page translated before, or corrected since, is painted again without asking an engine
-                val (translations, complete) = readTexts(texts)?.let { it to true }
+                val savedTexts = readTexts(texts)
+                val (translations, complete) = savedTexts?.let { it to true }
                     ?: translate(bitmap, settings, chapter)
                 if (translations.isEmpty()) {
+                    // Remembered, so a page without text isn't sent to an engine again, which offline can't answer
+                    if (complete && savedTexts == null) writeTexts(texts, translations)
                     mutableProblems.tryEmit(TranslationProblem.NoText)
-                    return image
+                    return image to complete
                 }
                 painter.paint(bitmap, translations)
                 val translated = Buffer().also {
                     bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it.outputStream())
                 }
                 if (complete) save(translated, saved, translations, texts)
-                translated
+                translated to complete
             } finally {
                 bitmap.recycle()
             }
@@ -156,7 +176,7 @@ class PageTranslator(
             logcat(LogPriority.ERROR, e) { "Failed to translate page" }
             record("Page", e)
             mutableProblems.tryEmit(TranslationProblem.Failed(e.message ?: e.javaClass.simpleName))
-            image
+            image to false
         }
     }
 
@@ -346,7 +366,8 @@ class PageTranslator(
         partial.sink().buffer().use { it.writeAll(page.peek()) }
         partial.renameTo(file)
 
-        val saved = pages.listFiles().orEmpty().sortedByDescending(File::lastModified)
+        // Only painted pages go, as a page's texts are small and paint it again without an engine, even offline
+        val saved = pages.listFiles().orEmpty().filter { it.extension == "jpg" }.sortedByDescending(File::lastModified)
         var total = 0L
         saved.forEach {
             total += it.length()
