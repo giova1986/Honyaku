@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -177,6 +178,31 @@ object ImageUtil {
 
         val output = Buffer()
         result.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+        return output
+    }
+
+    /**
+     * [left] and [right] next to each other at the taller one's height, as two facing pages.
+     */
+    fun mergeSideBySide(left: BufferedSource, right: BufferedSource): BufferedSource {
+        val leftBitmap = BitmapFactory.decodeStream(left.inputStream())
+        val rightBitmap = BitmapFactory.decodeStream(right.inputStream())
+        val height = max(leftBitmap.height, rightBitmap.height)
+        val leftWidth = leftBitmap.width * height / leftBitmap.height
+        val rightWidth = rightBitmap.width * height / rightBitmap.height
+
+        val result = createBitmap(leftWidth + rightWidth, height)
+        result.applyCanvas {
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            drawBitmap(leftBitmap, null, Rect(0, 0, leftWidth, height), paint)
+            drawBitmap(rightBitmap, null, Rect(leftWidth, 0, leftWidth + rightWidth, height), paint)
+        }
+        leftBitmap.recycle()
+        rightBitmap.recycle()
+
+        val output = Buffer()
+        result.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+        result.recycle()
         return output
     }
 

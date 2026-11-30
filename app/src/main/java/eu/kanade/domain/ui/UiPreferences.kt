@@ -49,6 +49,11 @@ class UiPreferences(
 
     val imagesInDescription: Preference<Boolean> = preferenceStore.getBoolean("pref_render_images_description", true)
 
+    val eReaderMode: Preference<Boolean> = preferenceStore.getBoolean("ereader_mode", false)
+
+    /** Whether the e-reader mode was already offered on an e-ink device, so it is offered once. */
+    val eReaderModeOffered: Preference<Boolean> = preferenceStore.getBoolean("ereader_mode_offered", false)
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

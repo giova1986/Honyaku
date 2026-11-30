@@ -6,6 +6,9 @@ import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuShader
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuShaders
 import tachiyomi.core.common.preference.Preference
@@ -17,7 +20,7 @@ import tachiyomi.i18n.MR
 @Inject
 @SingleIn(AppScope::class)
 class ReaderPreferences(
-    preferenceStore: PreferenceStore,
+    private val preferenceStore: PreferenceStore,
 ) {
 
     // region General
@@ -100,6 +103,9 @@ class ReaderPreferences(
 
     val webtoonSidePadding: Preference<Int> = preferenceStore.getInt("webtoon_side_padding", WEBTOON_PADDING_MIN)
 
+    /** How fast long strips scroll on their own, 0 being off. */
+    val webtoonAutoScrollSpeed: Preference<Int> = preferenceStore.getInt("pref_webtoon_auto_scroll_speed", 0)
+
     val readerHideThreshold: Preference<ReaderHideThreshold> = preferenceStore.getEnum(
         "reader_hide_threshold",
         ReaderHideThreshold.LOW,
@@ -148,6 +154,8 @@ class ReaderPreferences(
         "pref_dual_page_view",
         DualPageView.NEVER,
     )
+
+    val dualPageShift: Preference<Boolean> = preferenceStore.getBoolean("pref_dual_page_shift", false)
 
     // endregion
 
@@ -262,6 +270,103 @@ class ReaderPreferences(
         WebGpuShaders::serialize,
         WebGpuShaders::deserialize,
     )
+
+    // endregion
+
+    // region Translation
+
+    val translatePages: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_pages", false)
+
+    val translateFrom: Preference<TranslationSource> = preferenceStore.getEnum(
+        "pref_translate_from",
+        TranslationSource.JAPANESE,
+    )
+
+    /** An ML Kit translate language code. */
+    val translateTo: Preference<String> = preferenceStore.getString("pref_translate_to", "it")
+
+    val detectBubbles: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_detect_bubbles", true)
+
+    /** Off by default, as its models are a download of about 120 MB. */
+    val mangaOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_manga_ocr", false)
+
+    /** Whether honorifics such as -san or -nim stay as they are, as many readers of scanlations expect. */
+    val keepHonorifics: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_keep_honorifics", true)
+
+    /** Whether the sound effects drawn into the art are translated too, by the engines that see the page. */
+    val translateSoundEffects: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx", false)
+
+    /** Whether chapters are translated once downloaded, so their pages are ready when read. */
+    val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
+
+    /** Ids of the downloaded chapters whose every page was translated ahead and saved. */
+    val translatedChapters: Preference<Set<String>> = preferenceStore.getStringSet("pref_translated_chapters")
+
+    val translationEngine: Preference<TranslationEngine> = preferenceStore.getEnum(
+        "pref_translation_engine",
+        TranslationEngine.ML_KIT,
+    )
+
+    val geminiApiKey: Preference<String> = preferenceStore.getString(Preference.privateKey("pref_gemini_api_key"))
+
+    val geminiModel: Preference<String> = preferenceStore.getString("pref_gemini_model", "gemini-3.1-flash-lite")
+
+    val openRouterApiKey: Preference<String> = preferenceStore.getString(
+        Preference.privateKey("pref_openrouter_api_key"),
+    )
+
+    val openRouterModel: Preference<String> = preferenceStore.getString("pref_openrouter_model", "")
+
+    val groqApiKey: Preference<String> = preferenceStore.getString(Preference.privateKey("pref_groq_api_key"))
+
+    val groqModel: Preference<String> = preferenceStore.getString("pref_groq_model", "llama-3.3-70b-versatile")
+
+    /** Whether the other online engines with a key are asked when the chosen one fails or reaches its limit. */
+    val translationFallback: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_fallback", true)
+
+    val deeplApiKey: Preference<String> = preferenceStore.getString(Preference.privateKey("pref_deepl_api_key"))
+
+    /** The name of the [TranslationEngine] a series is translated with, or empty for [translationEngine]. */
+    fun seriesTranslationEngine(mangaId: Long): Preference<String> {
+        return preferenceStore.getString("pref_translation_engine_$mangaId", "")
+    }
+
+    /** The group whose chapters a series is read in when several groups have the same one, or empty. */
+    fun preferredScanlator(mangaId: Long): Preference<String> {
+        return preferenceStore.getString("pref_preferred_scanlator_$mangaId", "")
+    }
+
+    /** The glossary of a series, as lines of `original = translation`. */
+    fun translationGlossary(mangaId: Long): Preference<String> {
+        return preferenceStore.getString("pref_translation_glossary_$mangaId", "")
+    }
+
+    /**
+     * The translation settings, with the engine [mangaId] is translated with when given.
+     */
+    fun translationSettings(mangaId: Long? = null) = TranslationSettings(
+        enabled = translatePages.get(),
+        engine = mangaId?.let { seriesEngineOf(it) } ?: translationEngine.get(),
+        from = translateFrom.get(),
+        to = translateTo.get(),
+        detectBubbles = detectBubbles.get(),
+        mangaOcr = mangaOcr.get(),
+        keepHonorifics = keepHonorifics.get(),
+        soundEffects = translateSoundEffects.get(),
+        geminiApiKey = geminiApiKey.get(),
+        geminiModel = geminiModel.get(),
+        openRouterApiKey = openRouterApiKey.get(),
+        openRouterModel = openRouterModel.get(),
+        groqApiKey = groqApiKey.get(),
+        groqModel = groqModel.get(),
+        deeplApiKey = deeplApiKey.get(),
+        fallback = translationFallback.get(),
+    )
+
+    fun seriesEngineOf(mangaId: Long): TranslationEngine? {
+        val name = seriesTranslationEngine(mangaId).get()
+        return TranslationEngine.entries.find { it.name == name }
+    }
 
     // endregion
 

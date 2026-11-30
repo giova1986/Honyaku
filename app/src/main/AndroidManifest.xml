@@ -234,6 +234,12 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
+        <!-- ONNX Runtime would send usage data to Microsoft at every launch, and its native part fails to start it -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

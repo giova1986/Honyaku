@@ -35,9 +35,9 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.mihon"
+        applicationId = "app.honyaku"
 
-        versionCode = 39
+        versionCode = 41
         versionName = "0.21.3"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
@@ -310,6 +310,11 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.bundles.markdown)
     implementation(libs.materialKolor)
+
+    // On-device OCR and translation of pages
+    implementation(libs.bundles.mlkit)
+    implementation(libs.onnxruntime.android)
+    implementation(libs.litertlm.android)
 
     // Logging
     implementation(libs.logcat)

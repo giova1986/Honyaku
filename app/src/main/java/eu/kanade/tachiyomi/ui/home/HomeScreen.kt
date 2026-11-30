@@ -9,6 +9,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -34,6 +35,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
+import eu.kanade.presentation.components.EReaderOfferDialog
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
@@ -139,14 +141,15 @@ fun HomeScreen() {
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
     val navigationSuiteType = if (tabletUi) {
-        NavigationSuiteType.NavigationRail
+        NavigationSuiteType.WideNavigationRailCollapsed
     } else {
-        NavigationSuiteType.NavigationBar
+        NavigationSuiteType.ShortNavigationBarCompact
     }
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
     LaunchedEffect(navigationSuiteState, tabletUi) {
         if (tabletUi) navigationSuiteState.show()
     }
+    EReaderOfferDialog()
 
     ResultEffect<ShowBottomNavEvent> {
         if (tabletUi || it.visible) {
@@ -160,8 +163,9 @@ fun HomeScreen() {
         navigationSuiteType = navigationSuiteType,
         state = navigationSuiteState,
         navigationSuiteColors = NavigationSuiteDefaults.colors(
-            navigationRailContainerColor = MaterialTheme.colorScheme
-                .surfaceColorAtElevation(3.dp),
+            wideNavigationRailColors = WideNavigationRailDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            ),
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {

@@ -20,6 +20,8 @@ import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.GeneralSettings
+import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.LocalPageColorFilter
 import eu.kanade.tachiyomi.ui.reader.viewer.LongStripSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
@@ -27,6 +29,10 @@ import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.collectChanges
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
 import java.util.Collections
@@ -79,6 +85,12 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     val simpleLongStrip: SimpleLongStripSettings
         get() = settingsViewModel.simpleLongStrip.value
 
+    val translation: TranslationSettings
+        get() = settingsViewModel.translation.value
+
+    val pageTranslator: PageTranslator
+        get() = settingsViewModel.pageTranslator
+
     /**
      * Settings shared by every viewer, like allow taps or page transitions.
      */
@@ -91,6 +103,8 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      * Adapter of the recycler view.
      */
     private val adapter = WebtoonAdapter(this, webtoonItems)
+
+    private val autoScroller = WebtoonAutoScroller(recycler)
 
     private val tracker = WebtoonPageTracker(
         activity,
@@ -167,6 +181,29 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                 frame.doubleTapZoom = new.doubleTapZoom
             }
         }
+        settingsViewModel.translation.collectChanges(scope) { old, new ->
+            // Translating takes seconds, so the pages further down are laid out and translated ahead
+            val screensAhead = if (new.enabled) TRANSLATED_SCREENS_AHEAD else 1
+            layoutManager.extraLayoutSpace = scrollDistance * screensAhead
+            if (old != null) {
+                refreshAdapter()
+            }
+        }
+        // A corrected page or a changed glossary
+        settingsViewModel.pageTranslator.revision.collectChanges(scope) { old, _ ->
+            if (old != null) {
+                refreshAdapter()
+            }
+        }
+
+        readerPreferences.webtoonAutoScrollSpeed.changes()
+            .onEach { autoScroller.speed = it }
+            .launchIn(scope)
+        activity.viewModel.state
+            .map { it.menuVisible }
+            .distinctUntilChanged()
+            .onEach { autoScroller.menuVisible = it }
+            .launchIn(scope)
 
         frame.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         frame.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -201,6 +238,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        autoScroller.stop()
     }
 
     /**
@@ -275,3 +313,4 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
 
 // Double the cache size to reduce rebinds/recycles incurred by the extra layout space on scroll direction changes
 private const val RECYCLER_VIEW_CACHE_SIZE = 4
+private const val TRANSLATED_SCREENS_AHEAD = 4

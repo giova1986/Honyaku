@@ -63,6 +63,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
 fun MangaScreen(
@@ -81,6 +82,7 @@ fun MangaScreen(
         }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val translations by viewModel.chapterTranslations.collectAsStateWithLifecycle()
 
     if (state is MangaViewModel.State.Loading) {
         LoadingScreen()
@@ -113,6 +115,7 @@ fun MangaScreen(
         onChapterClicked = { openChapter(context, it) },
         onDownloadChapter = viewModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },
         downloadProgressProvider = viewModel::getDownloadProgress,
+        translationProvider = { translations[it] },
         onAddToLibraryClicked = {
             if (successState.manga.favorite) {
                 viewModel.showRemoveFromLibraryDialog()
@@ -168,6 +171,7 @@ fun MangaScreen(
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
         onMultiDeleteClicked = viewModel::showDeleteChapterDialog,
+        onMultiTranslateClicked = viewModel::translateChapters,
         onChapterSwipe = viewModel::chapterSwipe,
         onChapterSelected = viewModel::toggleSelection,
         onAllChapterSelected = viewModel::toggleAllSelection,
@@ -286,8 +290,9 @@ fun MangaScreen(
         ScanlatorFilterDialog(
             availableScanlators = successState.availableScanlators,
             excludedScanlators = successState.excludedScanlators,
+            preferredScanlator = viewModel.preferredScanlator.collectAsState().value,
             onDismissRequest = { showScanlatorsDialog = false },
-            onConfirm = viewModel::setExcludedScanlators,
+            onConfirm = viewModel::setScanlators,
         )
     }
 }

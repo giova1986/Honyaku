@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.download
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,6 +36,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.NestedMenuItem
+import eu.kanade.presentation.download.DownloadOverview
 import eu.kanade.presentation.download.DownloadQueueList
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -215,24 +218,37 @@ fun DownloadQueueScreen() {
             )
         },
     ) { contentPadding ->
-        if (downloadList.isEmpty()) {
-            EmptyScreen(
-                stringRes = MR.strings.information_no_downloads,
-                modifier = Modifier.padding(contentPadding),
+        val downloadedChapters by viewModel.downloadedChapterCount.collectAsStateWithLifecycle()
+        val isDownloadAheadEnabled by viewModel.isDownloadAheadEnabled.collectAsStateWithLifecycle()
+        Column(modifier = Modifier.padding(top = contentPadding.calculateTopPadding())) {
+            DownloadOverview(
+                downloadedChapters = downloadedChapters,
+                downloadAheadChapters = DownloadQueueViewModel.DOWNLOAD_AHEAD_CHAPTERS,
+                isDownloadAheadEnabled = isDownloadAheadEnabled,
+                onDownloadAheadChange = viewModel::setDownloadAhead,
             )
-            return@Scaffold
-        }
+            if (downloadList.isEmpty()) {
+                EmptyScreen(
+                    stringRes = MR.strings.information_no_downloads,
+                    modifier = Modifier.weight(1f),
+                )
+                return@Column
+            }
 
-        DownloadQueueList(
-            sections = downloadList,
-            lazyListState = rememberLazyListState(),
-            contentPadding = contentPadding,
-            onReorder = viewModel::reorder,
-            onMove = viewModel::move,
-            onMoveSeries = viewModel::moveSeries,
-            onCancel = { viewModel.cancel(listOf(it)) },
-            onCancelSeries = viewModel::cancelSeries,
-            modifier = Modifier.nestedScroll(nestedScrollConnection),
-        )
+            DownloadQueueList(
+                sections = downloadList,
+                lazyListState = rememberLazyListState(),
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                onReorder = viewModel::reorder,
+                onMove = viewModel::move,
+                onMoveSeries = viewModel::moveSeries,
+                onCancel = { viewModel.cancel(listOf(it)) },
+                onCancelSeries = viewModel::cancelSeries,
+                onRetry = viewModel::retryFailed,
+                modifier = Modifier
+                    .weight(1f)
+                    .nestedScroll(nestedScrollConnection),
+            )
+        }
     }
 }

@@ -35,8 +35,8 @@ class PagerViewerAdapter(
      * next/previous chapter to allow seamless transitions and inverting the pages if the viewer
      * has R2L direction.
      */
-    fun setChapters(chapters: ViewerChapters, forceTransition: Boolean) {
-        val update = pagerItems.setChapters(chapters, forceTransition, viewer.pager.currentItem)
+    fun setChapters(chapters: ViewerChapters, forceTransition: Boolean, pairsFrom: Int?) {
+        val update = pagerItems.setChapters(chapters, forceTransition, viewer.pager.currentItem, pairsFrom)
         notifyDataSetChanged()
 
         update.position?.let { viewer.pager.setCurrentItem(it, false) }
@@ -57,7 +57,7 @@ class PagerViewerAdapter(
      */
     override fun createView(container: ViewGroup, position: Int): View {
         return when (val item = items[position]) {
-            is ReaderPage -> PagerPageHolder(readerThemedContext, viewer, item)
+            is ReaderPage -> PagerPageHolder(readerThemedContext, viewer, item, pagerItems.partners[item])
             is ChapterTransition -> PagerTransitionHolder(readerThemedContext, viewer, item)
             else -> throw NotImplementedError("Holder for ${item.javaClass} not implemented")
         }

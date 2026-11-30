@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewerSettings
+import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonAutoScroller
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
@@ -114,6 +115,24 @@ private fun ColumnScope.PagerViewerSettings(viewModel: ReaderSettingsViewModel) 
         pref = viewModel.preferences.navigateToPan,
     )
 
+    val dualPageView by viewModel.preferences.dualPageView.collectAsState()
+    SettingsChipRow(MR.strings.pref_dual_page_view) {
+        ReaderPreferences.DualPageView.entries.forEach {
+            FilterChip(
+                selected = it == dualPageView,
+                onClick = { viewModel.preferences.dualPageView.set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
+        }
+    }
+
+    if (dualPageView != ReaderPreferences.DualPageView.NEVER) {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_dual_page_shift),
+            pref = viewModel.preferences.dualPageShift,
+        )
+    }
+
     val dualPageSplitPaged by viewModel.preferences.dualPageSplitPaged.collectAsState()
     CheckboxItem(
         label = stringResource(MR.strings.pref_dual_page_split),
@@ -164,6 +183,18 @@ private fun ColumnScope.WebtoonViewerSettings(viewModel: ReaderSettingsViewModel
         valueString = numberFormat.format(webtoonSidePadding / 100f),
         onChange = {
             viewModel.preferences.webtoonSidePadding.set(it)
+        },
+        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
+
+    val autoScrollSpeed by viewModel.preferences.webtoonAutoScrollSpeed.collectAsState()
+    SliderItem(
+        value = autoScrollSpeed,
+        valueRange = 0..WebtoonAutoScroller.MAX_SPEED,
+        label = stringResource(MR.strings.pref_webtoon_auto_scroll),
+        valueString = if (autoScrollSpeed == 0) stringResource(MR.strings.off) else autoScrollSpeed.toString(),
+        onChange = {
+            viewModel.preferences.webtoonAutoScrollSpeed.set(it)
         },
         pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )

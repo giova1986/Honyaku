@@ -12,7 +12,8 @@ import eu.kanade.tachiyomi.ui.reader.viewer.viewerItems
 
 /**
  * Items of a pager, where [ViewerChapters] updates are posted, inverted when the pager [isReversed] reads right to
- * left. Wide pages split in two get an [InsertPage] for their second half.
+ * left. Wide pages split in two get an [InsertPage] for their second half. Pages shown two at a time leave out the
+ * second of each pair, which [partners] holds.
  */
 class PagerItems(private val isReversed: Boolean) {
 
@@ -34,11 +35,21 @@ class PagerItems(private val isReversed: Boolean) {
         private set
 
     /**
-     * Updates the items with the given [chapters] while the pager is at [currentPosition], and returns where it must
-     * go next.
+     * The page shown next to each page that opens a pair.
      */
-    fun setChapters(chapters: ViewerChapters, forceTransition: Boolean, currentPosition: Int): Update {
+    var partners: Map<ReaderPage, ReaderPage> = emptyMap()
+        private set
+
+    /**
+     * Updates the items with the given [chapters] while the pager is at [currentPosition], and returns where it must
+     * go next. Pages are paired from the page at [pairsFrom] on, or shown one at a time when it's null.
+     */
+    fun setChapters(chapters: ViewerChapters, forceTransition: Boolean, currentPosition: Int, pairsFrom: Int?): Update {
         var insertPageLastPage: InsertPage? = null
+        // Paired pages are never split
+        if (pairsFrom != null) {
+            preprocessed = emptyList()
+        }
 
         val currPages = chapters.currChapter.pages?.toMutableList()?.also { pages ->
             val lastPage = pages.last()
@@ -56,6 +67,7 @@ class PagerItems(private val isReversed: Boolean) {
         }
 
         val newItems = viewerItems(chapters, forceTransition, currPages)
+        partners = if (pairsFrom != null) pairPages(newItems, pairsFrom) else emptyMap()
         currentChapter = chapters.currChapter
         nextTransition = ChapterTransition.Next(chapters.currChapter, chapters.nextChapter)
 
@@ -72,8 +84,35 @@ class PagerItems(private val isReversed: Boolean) {
         // The pager only follows the pages it has laid out, so before its first layout it would stay at the same
         // position while pages are added in front, e.g. the next chapter's in right to left, and land in another
         // chapter
-        val position = items.indexOf(currentItem).takeIf { it != -1 && it != currentPosition }
+        val current = (currentItem as? ReaderPage)?.let(::leadOf) ?: currentItem
+        val position = items.indexOf(current).takeIf { it != -1 && it != currentPosition }
         return Update(position, insertPageLastPage)
+    }
+
+    /**
+     * The page whose pair holds [page], or null if [page] is an item of its own.
+     */
+    fun leadOf(page: ReaderPage): ReaderPage? = partners.entries.firstOrNull { it.value == page }?.key
+
+    /**
+     * Removes from [items] the second page of each pair and returns the pairs, the first page of each being at
+     * [pairsFrom] or an even number of pages after it.
+     */
+    private fun pairPages(items: MutableList<Any>, pairsFrom: Int): Map<ReaderPage, ReaderPage> {
+        val pairs = mutableMapOf<ReaderPage, ReaderPage>()
+        var lead: ReaderPage? = null
+        val iterator = items.iterator()
+        for (item in iterator) {
+            val page = item as? ReaderPage
+            if (page != null && lead != null && page.chapter == lead.chapter && page.index == lead.index + 1) {
+                pairs[lead] = page
+                iterator.remove()
+                lead = null
+            } else {
+                lead = page?.takeIf { it.index >= pairsFrom && (it.index - pairsFrom) % 2 == 0 }
+            }
+        }
+        return pairs
     }
 
     /**

@@ -278,8 +278,9 @@ class ReaderViewModel(
         return chaptersForReader
             .sortedWith(getChapterSort(manga, sortDescending = false))
             .run {
-                if (readerPreferences.skipDupe.get()) {
-                    removeDuplicates(selectedChapter)
+                val preferredScanlator = readerPreferences.preferredScanlator(manga.id).get()
+                if (readerPreferences.skipDupe.get() || preferredScanlator.isNotEmpty()) {
+                    removeDuplicates(selectedChapter, preferredScanlator)
                 } else {
                     this
                 }
@@ -574,8 +575,9 @@ class ReaderViewModel(
             if (!isNextChapterDownloaded) return@launch
 
             val chaptersToDownload = getNextChapters.await(manga.id, nextChapter.id).run {
-                if (readerPreferences.skipDupe.get()) {
-                    removeDuplicates(nextChapter)
+                val preferredScanlator = readerPreferences.preferredScanlator(manga.id).get()
+                if (readerPreferences.skipDupe.get() || preferredScanlator.isNotEmpty()) {
+                    removeDuplicates(nextChapter, preferredScanlator)
                 } else {
                     this
                 }
@@ -924,8 +926,8 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.PageActions(page)) }
     }
 
-    fun openSettingsDialog() {
-        mutableState.update { it.copy(dialog = Dialog.Settings) }
+    fun openSettingsDialog(initialPage: Int = 0) {
+        mutableState.update { it.copy(dialog = Dialog.Settings(initialPage)) }
     }
 
     fun closeDialog() {
@@ -1105,7 +1107,7 @@ class ReaderViewModel(
     }
 
     sealed interface Dialog {
-        data object Settings : Dialog
+        data class Settings(val initialPage: Int) : Dialog
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
         data class PageActions(val page: ReaderPage) : Dialog

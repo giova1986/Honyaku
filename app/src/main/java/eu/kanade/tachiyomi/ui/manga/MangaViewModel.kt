@@ -40,8 +40,10 @@ import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.data.cache.CoverCache
+import eu.kanade.tachiyomi.data.download.ChapterTranslation
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.download.DownloadTranslator
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -120,10 +122,11 @@ class MangaViewModel(
     private val sourcePreferences: SourcePreferences,
     private val libraryPreferences: LibraryPreferences,
     trackPreferences: TrackPreferences,
-    readerPreferences: ReaderPreferences,
+    private val readerPreferences: ReaderPreferences,
     private val trackerManager: TrackerManager,
     private val trackChapter: TrackChapter,
     private val downloadManager: DownloadManager,
+    private val downloadTranslator: DownloadTranslator,
     private val downloadCache: DownloadCache,
     private val getMangaAndChapters: GetMangaWithChapters,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
@@ -190,6 +193,10 @@ class MangaViewModel(
     private val dialog = MutableStateFlow<Dialog?>(null)
 
     private val isRefreshingData = MutableStateFlow(false)
+
+    /** How far the translation ahead of each downloaded chapter is, by chapter id. */
+    val chapterTranslations: StateFlow<Map<Long, ChapterTranslation>> = downloadTranslator.states
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val downloadStates = MutableStateFlow(emptyMap<Long, Download.State>())
 
@@ -861,6 +868,16 @@ class MangaViewModel(
     }
 
     /**
+     * Has the downloaded [chapters] translated and saved, so they read translated later, offline too.
+     */
+    fun translateChapters(chapters: List<Chapter>) {
+        val state = successState ?: return
+        downloadTranslator.translate(state.manga, chapters)
+        toggleAllSelection(false)
+        context.toast(MR.strings.chapter_translation_started)
+    }
+
+    /**
      * Deletes the given list of chapter.
      *
      * @param chapters the list of chapters to delete.
@@ -1089,7 +1106,10 @@ class MangaViewModel(
         dialog.value = Dialog.Migrate(target = manga, current = duplicate)
     }
 
-    fun setExcludedScanlators(excludedScanlators: Set<String>) {
+    val preferredScanlator = readerPreferences.preferredScanlator(mangaId)
+
+    fun setScanlators(excludedScanlators: Set<String>, preferredScanlator: String) {
+        this.preferredScanlator.set(preferredScanlator)
         viewModelScope.launch {
             setExcludedScanlators.await(mangaId, excludedScanlators)
         }

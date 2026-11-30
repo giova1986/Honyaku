@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.data.download.ChapterTranslation
 import eu.kanade.tachiyomi.data.download.model.Download
 import me.saket.swipe.SwipeableActionsBox
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -64,6 +65,7 @@ fun MangaChapterListItem(
     onDownloadClick: ((ChapterDownloadAction) -> Unit)?,
     onChapterSwipe: (LibraryPreferences.ChapterSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
+    translation: String? = null,
 ) {
     val start = getSwipeAction(
         action = chapterSwipeStartAction,
@@ -143,6 +145,14 @@ fun MangaChapterListItem(
                                 .copy(alpha = if (read) DISABLED_ALPHA else SECONDARY_ALPHA),
                         )
                     ProvideTextStyle(value = subtitleStyle) {
+                        if (translation != null) {
+                            Text(
+                                text = translation,
+                                maxLines = 1,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (date != null || readProgress != null || scanlator != null) DotSeparatorText()
+                        }
                         if (date != null) {
                             Text(
                                 text = date,
@@ -238,3 +248,14 @@ private fun swipeAction(
 }
 
 private val swipeActionThreshold = 56.dp
+
+/** What [translation] tells about a downloaded chapter translated ahead of reading. */
+@Composable
+fun chapterTranslationText(translation: ChapterTranslation): String = when (translation) {
+    ChapterTranslation.Queued -> stringResource(MR.strings.chapter_translation_queued)
+    is ChapterTranslation.Translating ->
+        stringResource(MR.strings.chapter_translation_progress, translation.page + 1, translation.pages)
+    ChapterTranslation.Translated -> stringResource(MR.strings.chapter_translated)
+    is ChapterTranslation.Incomplete ->
+        stringResource(MR.strings.chapter_translation_incomplete, translation.translated, translation.pages)
+}
