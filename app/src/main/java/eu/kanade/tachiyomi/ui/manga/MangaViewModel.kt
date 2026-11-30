@@ -868,11 +868,6 @@ class MangaViewModel(
     }
 
     /**
-     * Deletes the given list of chapter.
-     *
-     * @param chapters the list of chapters to delete.
-     */
-    /**
      * Has the downloaded [chapters] translated and saved, so they read translated later, offline too.
      */
     fun translateChapters(chapters: List<Chapter>) {
@@ -882,6 +877,11 @@ class MangaViewModel(
         context.toast(MR.strings.chapter_translation_started)
     }
 
+    /**
+     * Deletes the given list of chapter.
+     *
+     * @param chapters the list of chapters to delete.
+     */
     fun deleteChapters(chapters: List<Chapter>) {
         val state = successState ?: return
         // Outlives the screen, which the delete dialog usually closes along with
