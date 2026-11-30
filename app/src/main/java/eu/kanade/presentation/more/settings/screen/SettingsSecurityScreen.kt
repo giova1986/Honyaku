@@ -84,6 +84,11 @@ data object SettingsSecurityScreen : SearchableSettings {
                     preference = securityPreferences.hideNotificationContent,
                     title = stringResource(MR.strings.hide_notification_content),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = securityPreferences.showAdultContent,
+                    title = stringResource(MR.strings.pref_show_adult_content),
+                    subtitle = stringResource(MR.strings.pref_show_adult_content_summary),
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = securityPreferences.secureScreen,
                     entries = SecurityPreferences.SecureScreenMode.entries

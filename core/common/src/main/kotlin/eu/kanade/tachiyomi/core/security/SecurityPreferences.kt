@@ -26,6 +26,8 @@ class SecurityPreferences(
 
     val hideNotificationContent: Preference<Boolean> = preferenceStore.getBoolean("hide_notification_content", false)
 
+    val showAdultContent: Preference<Boolean> = preferenceStore.getBoolean("pref_show_adult_content", true)
+
     /**
      * For app lock. Will be set when there is a pending timed lock.
      * Otherwise, this pref should be deleted.

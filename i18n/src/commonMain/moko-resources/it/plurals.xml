@@ -110,4 +110,9 @@
         <item quantity="many">%1$d voci sono state saltate</item>
         <item quantity="other">%1$d voci sono state saltate</item>
     </plurals>
+    <plurals name="translation_glossary_size">
+        <item quantity="one">glossario con %d nome</item>
+        <item quantity="many">glossario con %d nomi</item>
+        <item quantity="other">glossario con %d nomi</item>
+    </plurals>
 </resources>

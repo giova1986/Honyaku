@@ -55,6 +55,7 @@ import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaContinueBlock
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
+import eu.kanade.presentation.manga.components.MangaTranslationRow
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -387,6 +388,13 @@ private fun MangaScreenSmallImpl(
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
+                    }
+
+                    item(
+                        key = MangaScreenItem.TRANSLATION,
+                        contentType = MangaScreenItem.TRANSLATION,
+                    ) {
+                        MangaTranslationRow(mangaId = state.manga.id)
                     }
 
                     if (nextChapter != null) {

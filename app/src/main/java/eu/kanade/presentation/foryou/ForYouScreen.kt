@@ -52,6 +52,8 @@ import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
@@ -66,6 +68,8 @@ import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
 fun ForYouScreen(
     state: ForYouViewModel.State,
     translatedMangaIds: Set<Long>,
+    isAdultContentShown: Boolean,
+    onToggleAdultContent: () -> Unit,
     onContinue: (HistoryWithRelations) -> Unit,
     onOpenManga: (Long) -> Unit,
     onOpenChapter: (mangaId: Long, chapterId: Long) -> Unit,
@@ -166,6 +170,8 @@ fun ForYouScreen(
                 }
             }
             TopActions(
+                isAdultContentShown = isAdultContentShown,
+                onToggleAdultContent = onToggleAdultContent,
                 onSearch = onSearch,
                 onDownloads = onDownloads,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -176,6 +182,8 @@ fun ForYouScreen(
 
 @Composable
 private fun TopActions(
+    isAdultContentShown: Boolean,
+    onToggleAdultContent: () -> Unit,
     onSearch: () -> Unit,
     onDownloads: () -> Unit,
     modifier: Modifier = Modifier,
@@ -194,6 +202,21 @@ private fun TopActions(
             color = Color.White,
             modifier = Modifier.weight(1f),
         )
+        IconButton(onClick = onToggleAdultContent) {
+            Icon(
+                imageVector = if (isAdultContentShown) {
+                    MaterialSymbols.RoundedFilled.Visibility
+                } else {
+                    MaterialSymbols.RoundedFilled.VisibilityOff
+                },
+                contentDescription = if (isAdultContentShown) {
+                    stringResource(MR.strings.action_hide_adult_content)
+                } else {
+                    stringResource(MR.strings.action_show_adult_content)
+                },
+                tint = Color.White,
+            )
+        }
         IconButton(onClick = onSearch) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.Search,
