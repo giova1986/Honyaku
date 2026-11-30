@@ -402,6 +402,10 @@
     <string name="label_explore">Esplora</string>
     <string name="label_source_tools">Estensioni e migrazione</string>
     <string name="label_source_tools_summary">Aggiungi sorgenti, aggiorna estensioni, sposta manga tra sorgenti</string>
+    <string name="reader_action_mode">Modalità</string>
+    <string name="reader_action_rotation">Rotazione</string>
+    <string name="reader_action_crop">Margini</string>
+    <string name="reader_action_appearance">Aspetto</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
     <string name="pref_ereader_mode">Modalità e-reader</string>
