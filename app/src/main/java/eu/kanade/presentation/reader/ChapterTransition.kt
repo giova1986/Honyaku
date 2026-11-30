@@ -1,6 +1,5 @@
 package eu.kanade.presentation.reader
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,9 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.CardColors
@@ -28,8 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -39,7 +34,6 @@ import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Info
-import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Warning
 import tachiyomi.domain.chapter.model.Chapter
@@ -73,123 +67,18 @@ fun ChapterTransition(
                 )
             }
             is ChapterTransition.Next -> {
-                NextChapterCard(
-                    finishedChapter = currChapter,
-                    nextChapter = goingToChapter,
-                    nextChapterDownloaded = goingToChapterDownloaded,
+                TransitionText(
+                    topLabel = stringResource(MR.strings.transition_finished),
+                    topChapter = currChapter,
+                    topChapterDownloaded = currChapterDownloaded,
+                    bottomLabel = stringResource(MR.strings.transition_next),
+                    bottomChapter = goingToChapter,
+                    bottomChapterDownloaded = goingToChapterDownloaded,
+                    fallbackLabel = stringResource(MR.strings.transition_no_next),
                     chapterGap = calculateChapterGap(goingToChapter, currChapter),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun NextChapterCard(
-    finishedChapter: Chapter,
-    nextChapter: Chapter?,
-    nextChapterDownloaded: Boolean,
-    chapterGap: Int,
-) {
-    Column(
-        modifier = Modifier
-            .widthIn(max = 460.dp)
-            .fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(MR.strings.transition_end_of_chapter).uppercase(),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = finishedChapter.name,
-            modifier = Modifier.padding(top = 4.dp),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Spacer(Modifier.height(VerticalSpacerSize))
-
-        if (nextChapter == null) {
-            NoChapterNotification(text = stringResource(MR.strings.transition_no_next))
-            return@Column
-        }
-
-        if (chapterGap > 0) {
-            ChapterGapWarning(gapCount = chapterGap)
-            Spacer(Modifier.height(16.dp))
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = stringResource(MR.strings.transition_up_next).uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = nextChapter.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val color = if (nextChapterDownloaded) {
-                    MaterialTheme.colorScheme.tertiary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Icon(
-                    imageVector = if (nextChapterDownloaded) {
-                        MaterialSymbols.RoundedFilled.CheckCircle
-                    } else {
-                        MaterialSymbols.Rounded.Public
-                    },
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = if (nextChapterDownloaded) {
-                        stringResource(MR.strings.transition_next_offline)
-                    } else {
-                        stringResource(MR.strings.transition_next_online)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = color,
-                )
-            }
-            nextChapter.scanlator?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(MR.strings.transition_swipe_hint),
-            modifier = Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
