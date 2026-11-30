@@ -1,28 +1,16 @@
 package eu.kanade.presentation.more
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.presentation.util.toDurationString
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -45,13 +33,10 @@ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
-import kotlin.time.DurationUnit
-import kotlin.time.toDuration
 
 @Composable
 fun MoreScreen(
     downloadQueueStateProvider: () -> DownloadQueueState,
-    summary: ReadingSummary?,
     downloadedOnly: Boolean,
     onDownloadedOnlyChange: (Boolean) -> Unit,
     incognitoMode: Boolean,
@@ -79,9 +64,6 @@ fun MoreScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
                 )
-            }
-            if (summary != null) {
-                item { ReadingSummaryCard(summary = summary, onClick = onClickStats) }
             }
             item {
                 TextPreferenceWidget(
@@ -217,56 +199,3 @@ fun MoreScreen(
         }
     }
 }
-
-/** What the user has read, at the top of the You tab. */
-data class ReadingSummary(
-    val seriesCount: Int,
-    val chaptersRead: Int,
-    val readDurationMillis: Long,
-)
-
-@Composable
-private fun ReadingSummaryCard(
-    summary: ReadingSummary,
-    onClick: () -> Unit,
-) {
-    val context = LocalContext.current
-    val none = stringResource(MR.strings.none)
-    val duration = remember(summary.readDurationMillis) {
-        summary.readDurationMillis.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = none)
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-    ) {
-        SummaryFigure(summary.seriesCount.toString(), stringResource(MR.strings.you_summary_series))
-        SummaryFigure(summary.chaptersRead.toString(), stringResource(MR.strings.you_summary_chapters))
-        SummaryFigure(duration, stringResource(MR.strings.you_summary_time))
-    }
-}
-
-@Composable
-private fun RowScope.SummaryFigure(value: String, label: String) {
-    Column(
-        modifier = Modifier.weight(1f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
