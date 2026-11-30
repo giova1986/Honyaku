@@ -2,7 +2,6 @@ package eu.kanade.presentation.foryou
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,8 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -34,16 +31,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,8 +45,6 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.ui.foryou.ForYouViewModel
-import kotlinx.coroutines.delay
-import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
@@ -71,8 +62,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
-import tachiyomi.presentation.core.util.collectAsState
-import kotlin.time.Duration.Companion.seconds
 import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
 
 @Composable
@@ -103,14 +92,14 @@ fun ForYouScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                if (state.heroes.isNotEmpty()) {
+                state.hero?.let { hero ->
                     item(key = "hero") {
-                        HeroPager(
-                            heroes = state.heroes,
+                        HeroBanner(
+                            hero = hero,
                             genres = state.heroGenres,
-                            translatedMangaIds = translatedMangaIds,
-                            onContinue = onContinue,
-                            onDetails = onOpenManga,
+                            isTranslated = hero.mangaId in translatedMangaIds,
+                            onContinue = { onContinue(hero) },
+                            onDetails = { onOpenManga(hero.mangaId) },
                         )
                     }
                 }
@@ -245,65 +234,7 @@ private fun TopActions(
     }
 }
 
-/** The series read last, full width and swipeable, so reading resumes with one tap. */
-@Composable
-private fun HeroPager(
-    heroes: List<HistoryWithRelations>,
-    genres: Map<Long, List<String>>,
-    translatedMangaIds: Set<Long>,
-    onContinue: (HistoryWithRelations) -> Unit,
-    onDetails: (Long) -> Unit,
-) {
-    val pagerState = rememberPagerState { heroes.size }
-    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
-    val context = LocalContext.current
-    // Moving pictures leave ghosts on an e-ink screen
-    val eReaderMode by remember { context.appGraph.uiPreferences.eReaderMode }.collectAsState()
-    LaunchedEffect(pagerState, heroes.size, isDragged, eReaderMode) {
-        if (heroes.size < 2 || isDragged || eReaderMode) return@LaunchedEffect
-        while (true) {
-            delay(HERO_AUTO_SCROLL)
-            pagerState.animateScrollToPage((pagerState.currentPage + 1) % heroes.size)
-        }
-    }
-    Box {
-        HorizontalPager(state = pagerState, key = { heroes[it].mangaId }) { page ->
-            val hero = heroes[page]
-            HeroBanner(
-                hero = hero,
-                genres = genres[hero.mangaId].orEmpty(),
-                isTranslated = hero.mangaId in translatedMangaIds,
-                onContinue = { onContinue(hero) },
-                onDetails = { onDetails(hero.mangaId) },
-            )
-        }
-        if (heroes.size > 1) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                repeat(heroes.size) { index ->
-                    val selected = index == pagerState.currentPage
-                    Box(
-                        modifier = Modifier
-                            .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                },
-                            ),
-                    )
-                }
-            }
-        }
-    }
-}
-
+/** The series read last, full width, so reading resumes with one tap. */
 @Composable
 private fun HeroBanner(
     hero: HistoryWithRelations,
@@ -340,7 +271,7 @@ private fun HeroBanner(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 22.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -554,5 +485,3 @@ private fun TranslatedTag(modifier: Modifier = Modifier) {
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
-
-private val HERO_AUTO_SCROLL = 6.seconds
