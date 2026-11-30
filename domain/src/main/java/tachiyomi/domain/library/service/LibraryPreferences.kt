@@ -109,7 +109,7 @@ class LibraryPreferences(
 
     // region Badges
 
-    val downloadBadge: Preference<Boolean> = preferenceStore.getBoolean("display_download_badge", true)
+    val downloadBadge: Preference<Boolean> = preferenceStore.getBoolean("display_download_badge", false)
 
     val unreadBadge: Preference<Boolean> = preferenceStore.getBoolean("display_unread_badge", true)
 

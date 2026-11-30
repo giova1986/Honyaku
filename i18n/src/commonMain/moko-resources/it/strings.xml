@@ -1022,7 +1022,4 @@
     <string name="download_ahead_title">Tieni pronti i prossimi capitoli</string>
     <string name="download_ahead_summary">Mentre leggi un capitolo scaricato, i %1$d successivi si scaricano da soli.</string>
     <string name="download_failed_retry">Download non riuscito</string>
-    <string name="library_chip_started">In corso</string>
-    <string name="library_chip_unread">Da leggere</string>
-    <string name="library_chip_downloaded">Offline</string>
 </resources>

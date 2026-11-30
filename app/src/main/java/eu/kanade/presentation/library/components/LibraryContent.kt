@@ -76,8 +76,6 @@ fun LibraryContent(
             )
         }
 
-        LibraryFilterChips()
-
         PullRefresh(
             refreshing = isRefreshing,
             enabled = selection.isEmpty(),
