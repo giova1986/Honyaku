@@ -1222,5 +1222,4 @@
     <string name="library_chip_started">In progress</string>
     <string name="library_chip_unread">Unread</string>
     <string name="library_chip_downloaded">Offline</string>
-    <string name="label_you">You</string>
 </resources>
