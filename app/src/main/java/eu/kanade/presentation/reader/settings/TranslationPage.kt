@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.translation.Glossary
+import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslatedText
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
@@ -120,7 +122,10 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     seriesPreference?.let { SeriesEngineRow(it, seriesEngine.orEmpty()) }
     val activeEngine = TranslationEngine.entries.find { it.name == seriesEngine } ?: engine
     EngineOptions(viewModel, activeEngine)
-    if (activeEngine == TranslationEngine.GEMINI || activeEngine == TranslationEngine.OPENROUTER) {
+    val languageModel = activeEngine == TranslationEngine.GEMINI ||
+        activeEngine == TranslationEngine.OPENROUTER ||
+        activeEngine == TranslationEngine.LOCAL_LLM
+    if (languageModel) {
         CheckboxItem(
             label = stringResource(MR.strings.pref_keep_honorifics),
             pref = viewModel.preferences.keepHonorifics,
@@ -377,6 +382,8 @@ private fun EngineOptions(viewModel: ReaderSettingsViewModel, engine: Translatio
                 )
             }
         }
+        TranslationEngine.OFFLINE_PLUS -> Summary(stringResource(MR.strings.pref_offline_plus_summary))
+        TranslationEngine.LOCAL_LLM -> LocalModelOptions()
         TranslationEngine.DEEPL -> {
             val apiKey by viewModel.preferences.deeplApiKey.collectAsState()
             Summary(stringResource(MR.strings.pref_deepl_summary))
@@ -386,6 +393,40 @@ private fun EngineOptions(viewModel: ReaderSettingsViewModel, engine: Translatio
                 onChange = viewModel.preferences.deeplApiKey::set,
             )
         }
+    }
+}
+
+/**
+ * What Qwen needs, with its model's download started from here rather than only by the first page translated.
+ */
+@Composable
+private fun LocalModelOptions() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { LocalLanguageModel.refresh(context) }
+    val state by LocalLanguageModel.state.collectAsState()
+    Summary(stringResource(MR.strings.pref_local_llm_summary))
+    Text(
+        text = localModelStatus(state),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { LocalLanguageModel.download(context) }
+            .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = SettingsItemsPaddings.Vertical),
+    )
+}
+
+/**
+ * The download state of the Qwen model, as the settings show it.
+ */
+@Composable
+fun localModelStatus(state: LocalLanguageModel.ModelState): String {
+    return when (state) {
+        LocalLanguageModel.ModelState.Missing -> stringResource(MR.strings.pref_local_llm_missing)
+        is LocalLanguageModel.ModelState.Downloading -> {
+            stringResource(MR.strings.pref_local_llm_downloading, state.percent)
+        }
+        is LocalLanguageModel.ModelState.Failed -> stringResource(MR.strings.pref_local_llm_failed, state.reason)
+        LocalLanguageModel.ModelState.Ready -> stringResource(MR.strings.pref_local_llm_ready)
     }
 }
 

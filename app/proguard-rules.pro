@@ -94,3 +94,8 @@
 
 # ONNX Runtime's native code looks up its Java classes and fields by name
 -keep class ai.onnxruntime.** { *; }
+
+# ML Kit's and LiteRT-LM's native code reaches their Java classes by name, which shrinking breaks
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-keep class com.google.ai.edge.litertlm.** { *; }

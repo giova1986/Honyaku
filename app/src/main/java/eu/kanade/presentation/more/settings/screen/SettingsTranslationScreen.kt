@@ -1,7 +1,9 @@
 package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -10,8 +12,10 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.reader.settings.GeminiModelList
 import eu.kanade.presentation.reader.settings.description
 import eu.kanade.presentation.reader.settings.languageName
+import eu.kanade.presentation.reader.settings.localModelStatus
 import eu.kanade.presentation.reader.settings.rememberGeminiModels
 import eu.kanade.presentation.reader.settings.rememberOpenRouterModels
+import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
 import kotlinx.serialization.Serializable
@@ -39,6 +43,8 @@ data object SettingsTranslationScreen : SearchableSettings {
         val openRouterModel by readerPref.openRouterModel.collectAsState()
         val openRouterModels = rememberOpenRouterModels()
         val deeplKey by readerPref.deeplApiKey.collectAsState()
+        LaunchedEffect(Unit) { LocalLanguageModel.refresh(context) }
+        val localModel by LocalLanguageModel.state.collectAsState()
         val ids = (models as? GeminiModelList.Loaded)?.ids.orEmpty()
         val targets = remember {
             TranslateLanguage.getAllLanguages().sortedBy(::languageName).associateWith(::languageName)
@@ -127,6 +133,25 @@ data object SettingsTranslationScreen : SearchableSettings {
                             title = stringResource(MR.strings.pref_openrouter_model),
                         )
                     },
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_offline_plus),
+                visible = engine == TranslationEngine.OFFLINE_PLUS,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_offline_plus_summary)),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_local_llm),
+                visible = engine == TranslationEngine.LOCAL_LLM,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_local_llm_summary)),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.pref_local_llm_model),
+                        subtitle = localModelStatus(localModel),
+                        onClick = { LocalLanguageModel.download(context) },
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

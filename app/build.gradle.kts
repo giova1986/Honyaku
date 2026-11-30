@@ -37,7 +37,7 @@ android {
     defaultConfig {
         applicationId = "app.honyaku"
 
-        versionCode = 39
+        versionCode = 40
         versionName = "0.21.3"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
@@ -314,6 +314,7 @@ dependencies {
     // On-device OCR and translation of pages
     implementation(libs.bundles.mlkit)
     implementation(libs.onnxruntime.android)
+    implementation(libs.litertlm.android)
 
     // Logging
     implementation(libs.logcat)

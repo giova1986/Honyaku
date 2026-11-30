@@ -52,14 +52,17 @@ import eu.kanade.presentation.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.manga.components.MangaActionRow
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
 import eu.kanade.presentation.manga.components.MangaChapterListItem
+import eu.kanade.presentation.manga.components.MangaContinueBlock
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
+import eu.kanade.presentation.manga.components.MangaTranslationRow
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
+import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -271,6 +274,12 @@ private fun MangaScreenSmallImpl(
         )
     }
 
+    val nextChapter = remember(state) { state.chapters.getNextUnread(state.manga, state.downloadedOnly) }
+    // The FAB takes over once the continue block under the cover scrolls away.
+    val isContinueBlockVisible by remember {
+        derivedStateOf { chapterListState.firstVisibleItemIndex <= 1 }
+    }
+
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
     }
@@ -323,7 +332,7 @@ private fun MangaScreenSmallImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = state.hasUnreadChapters && !isAnySelected
+            val isFABVisible = state.hasUnreadChapters && !isAnySelected && !isContinueBlockVisible
             SmallExtendedFloatingActionButton(
                 text = {
                     Text(
@@ -379,6 +388,29 @@ private fun MangaScreenSmallImpl(
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
+                    }
+
+                    item(
+                        key = MangaScreenItem.TRANSLATION,
+                        contentType = MangaScreenItem.TRANSLATION,
+                    ) {
+                        MangaTranslationRow(mangaId = state.manga.id)
+                    }
+
+                    if (nextChapter != null) {
+                        item(
+                            key = MangaScreenItem.CONTINUE,
+                            contentType = MangaScreenItem.CONTINUE,
+                        ) {
+                            MangaContinueBlock(
+                                nextChapter = nextChapter,
+                                hasReadChapters = state.hasReadChapters,
+                                onContinueReading = onContinueReading,
+                                onDownloadNext = onDownloadActionClicked?.let { onClick ->
+                                    { onClick(DownloadAction.NEXT_5_CHAPTERS) }
+                                },
+                            )
+                        }
                     }
 
                     item(

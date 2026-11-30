@@ -7,6 +7,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDownloadScreen
+import eu.kanade.presentation.more.settings.screen.SettingsEReaderScreen
 import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
 import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
@@ -24,6 +25,7 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
+import eu.kanade.tachiyomi.ui.browse.SourceToolsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
@@ -128,6 +130,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<DownloadQueueRoute> {
         DownloadQueueScreen()
     }
+    entry<SourceToolsRoute> {
+        SourceToolsScreen()
+    }
     entry<NewUpdateRoute>(metadata = TwoPaneSettingsScene.fullScreen()) { route ->
         NewUpdateScreen(
             versionName = route.versionName,
@@ -206,6 +211,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<SettingsTranslationScreen> {
         SettingsTranslationScreen.Content()
+    }
+    entry<SettingsEReaderScreen> {
+        SettingsEReaderScreen.Content()
     }
     entry<SettingsSecurityScreen> {
         SettingsSecurityScreen.Content()
