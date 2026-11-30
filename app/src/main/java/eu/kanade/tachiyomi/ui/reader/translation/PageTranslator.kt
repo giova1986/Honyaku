@@ -42,8 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * downloaded chapters. Blocking, so never call it on the main thread.
  */
 class PageTranslator(
-    context: Context,
-    client: OkHttpClient,
+    private val context: Context,
+    private val client: OkHttpClient,
     private val glossaries: SeriesGlossaries,
 ) : Closeable {
 
@@ -94,6 +94,12 @@ class PageTranslator(
 
     /** Bumped when translated pages change without the settings changing, so the viewers show them again. */
     val revision = MutableStateFlow(0)
+
+    private val onLocalModelReady: () -> Unit = { revision.update { it + 1 } }
+
+    init {
+        LocalLanguageModel.acquire(onLocalModelReady)
+    }
 
     private val retries = Executors.newSingleThreadScheduledExecutor()
     private val retryScheduled = AtomicBoolean(false)
@@ -196,6 +202,7 @@ class PageTranslator(
         detector.close()
         mangaOcr.close()
         opusMt.close()
+        LocalLanguageModel.release(onLocalModelReady)
     }
 
     /**
@@ -224,7 +231,7 @@ class PageTranslator(
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
             }
         } catch (e: Exception) {
-            // Out of free quota or offline, the page is still worth translating with ML Kit
+            // Out of free quota, offline or before a model's download, the page is still worth translating with ML Kit
             logcat(LogPriority.WARN, e) { "${settings.engine} failed, translating with ML Kit" }
             record(settings.engine.name, e)
             val problem = if (e is RateLimitedException) {
@@ -303,6 +310,21 @@ class PageTranslator(
                 if (texts.isEmpty()) return emptyList()
                 val english = opusMt.toEnglish(texts.map { glossary.applyTo(it.text) }, settings.from)
                 withTranslations(texts, mlKit.translate(english, TranslateLanguage.ENGLISH, settings.to))
+            }
+            TranslationEngine.LOCAL_LLM -> {
+                val texts = readTexts()
+                if (texts.isEmpty()) return emptyList()
+                val originals = texts.map { it.text }
+                val translations = LocalLanguageModel.translate(context, client, originals, settings, glossary)
+                // A bubble the model left out is translated by ML Kit rather than left in the original
+                val missing = translations.indices.filter { translations[it] == null }
+                val filled = if (missing.isEmpty()) {
+                    emptyMap()
+                } else {
+                    val fallback = missing.map { glossary.applyTo(originals[it]) }
+                    missing.zip(mlKit.translate(fallback, settings.from.language, settings.to)).toMap()
+                }
+                withTranslations(texts, translations.mapIndexed { index, text -> text ?: filled.getValue(index) })
             }
         }
     }
@@ -398,6 +420,7 @@ class PageTranslator(
             TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.DEEPL -> "deepl-$mangaOcr"
             TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
+            TranslationEngine.LOCAL_LLM -> "qwen-$mangaOcr-$keepHonorifics"
         }
         return "$PAINTING-${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
     }

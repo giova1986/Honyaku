@@ -120,7 +120,10 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     seriesPreference?.let { SeriesEngineRow(it, seriesEngine.orEmpty()) }
     val activeEngine = TranslationEngine.entries.find { it.name == seriesEngine } ?: engine
     EngineOptions(viewModel, activeEngine)
-    if (activeEngine == TranslationEngine.GEMINI || activeEngine == TranslationEngine.OPENROUTER) {
+    val languageModel = activeEngine == TranslationEngine.GEMINI ||
+        activeEngine == TranslationEngine.OPENROUTER ||
+        activeEngine == TranslationEngine.LOCAL_LLM
+    if (languageModel) {
         CheckboxItem(
             label = stringResource(MR.strings.pref_keep_honorifics),
             pref = viewModel.preferences.keepHonorifics,
@@ -378,6 +381,7 @@ private fun EngineOptions(viewModel: ReaderSettingsViewModel, engine: Translatio
             }
         }
         TranslationEngine.OFFLINE_PLUS -> Summary(stringResource(MR.strings.pref_offline_plus_summary))
+        TranslationEngine.LOCAL_LLM -> Summary(stringResource(MR.strings.pref_local_llm_summary))
         TranslationEngine.DEEPL -> {
             val apiKey by viewModel.preferences.deeplApiKey.collectAsState()
             Summary(stringResource(MR.strings.pref_deepl_summary))
