@@ -504,7 +504,6 @@
     <string name="action_continue_chapter">Continua · Cap. %1$s</string>
     <string name="action_series_details">Scheda</string>
     <string name="action_see_all">Vedi tutti</string>
-    <string name="action_download_next_chapters">Scarica i prossimi %1$d</string>
     <string name="pref_show_adult_content">Mostra contenuti +18</string>
     <string name="pref_show_adult_content_summary">Se spento, le serie +18 spariscono da Home, Libreria, Cronologia e Novità</string>
     <string name="action_show_adult_content">Mostra contenuti +18</string>

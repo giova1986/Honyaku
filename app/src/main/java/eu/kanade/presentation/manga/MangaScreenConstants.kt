@@ -18,7 +18,6 @@ enum class EditCoverAction {
 enum class MangaScreenItem {
     INFO_BOX,
     TRANSLATION,
-    CONTINUE,
     ACTION_ROW,
     DESCRIPTION_WITH_TAG,
     CHAPTER_HEADER,

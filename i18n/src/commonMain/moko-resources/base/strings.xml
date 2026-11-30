@@ -616,7 +616,6 @@
     <string name="action_continue_chapter">Continue · Ch. %1$s</string>
     <string name="action_series_details">Details</string>
     <string name="action_see_all">See all</string>
-    <string name="action_download_next_chapters">Download the next %1$d</string>
     <string name="pref_show_adult_content">Show 18+ content</string>
     <string name="pref_show_adult_content_summary">When off, 18+ series are hidden from Home, Library, History and Updates</string>
     <string name="action_show_adult_content">Show 18+ content</string>
