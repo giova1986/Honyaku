@@ -39,6 +39,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.segmentPositions
 import tachiyomi.presentation.core.components.segmentedItem
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -126,18 +127,7 @@ private fun HistoryScreenContent(
         UiPreferences.timeFormat(timeFormat, locale.platformLocale, is24HourSystem)
     }
 
-    // Where each entry sits inside its day, so a day reads as one rounded block
-    val positions = remember(history) {
-        val result = HashMap<HistoryUiModel.Item, Pair<Int, Int>>()
-        var run = mutableListOf<HistoryUiModel.Item>()
-        fun flush() {
-            run.forEachIndexed { index, item -> result[item] = index to run.size }
-            run = mutableListOf()
-        }
-        history.forEach { if (it is HistoryUiModel.Item) run.add(it) else flush() }
-        flush()
-        result
-    }
+    val positions = remember(history) { history.segmentPositions { it is HistoryUiModel.Item } }
     val chaptersThisWeek = remember(history) {
         val weekAgo = Clock.System.now() - 7.days
         history.count { it is HistoryUiModel.Item && it.item.readAt?.let { readAt -> readAt > weekAgo } == true }

@@ -45,6 +45,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.segmentPositions
 import tachiyomi.presentation.core.components.segmentedItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
@@ -84,15 +85,7 @@ internal fun LazyListScope.updatesUiItems(
     onClickUpdate: (UpdatesItem) -> Unit,
     onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
 ) {
-    // Where each update sits inside its day, so a day reads as one rounded block
-    val positions = HashMap<UpdatesUiModel.Item, Pair<Int, Int>>()
-    var run = mutableListOf<UpdatesUiModel.Item>()
-    fun flush() {
-        run.forEachIndexed { index, item -> positions[item] = index to run.size }
-        run = mutableListOf()
-    }
-    uiModels.forEach { if (it is UpdatesUiModel.Item) run.add(it) else flush() }
-    flush()
+    val positions = uiModels.segmentPositions { it is UpdatesUiModel.Item }
 
     items(
         items = uiModels,

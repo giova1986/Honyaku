@@ -4,7 +4,9 @@ import android.util.DisplayMetrics
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +49,7 @@ fun SourceIcon(
             Image(
                 painter = painterResource(R.mipmap.ic_local_source),
                 contentDescription = null,
-                modifier = modifier.then(defaultModifier),
+                modifier = modifier.then(defaultModifier).clip(MaterialShapes.Cookie9Sided.toShape()),
             )
         }
         else -> {
@@ -57,7 +59,7 @@ fun SourceIcon(
                 contentDescription = null,
                 placeholder = defaultIcon,
                 error = defaultIcon,
-                modifier = modifier.then(defaultModifier),
+                modifier = modifier.then(defaultModifier).clip(MaterialShapes.Cookie9Sided.toShape()),
             )
         }
     }
@@ -77,7 +79,7 @@ fun ExtensionIcon(
                 placeholder = ColorPainter(Color(0x1F888888)),
                 error = rememberResourceBitmapPainter(id = R.drawable.cover_error),
                 modifier = modifier
-                    .clip(MaterialTheme.shapes.extraSmall),
+                    .clip(MaterialShapes.Cookie9Sided.toShape()),
             )
         }
         is Extension.Loaded -> {
@@ -87,7 +89,7 @@ fun ExtensionIcon(
                 contentDescription = null,
                 placeholder = defaultIcon,
                 error = defaultIcon,
-                modifier = modifier,
+                modifier = modifier.clip(MaterialShapes.Cookie9Sided.toShape()),
             )
         }
         is Extension.NotLoaded -> Image(
