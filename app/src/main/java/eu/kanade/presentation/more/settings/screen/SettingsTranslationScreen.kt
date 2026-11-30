@@ -150,7 +150,7 @@ data object SettingsTranslationScreen : SearchableSettings {
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.pref_local_llm_model),
                         subtitle = localModelStatus(localModel),
-                        onClick = { LocalLanguageModel.download(context, context.appGraph.networkHelper.client) },
+                        onClick = { LocalLanguageModel.download(context) },
                     ),
                 ),
             ),

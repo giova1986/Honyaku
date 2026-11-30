@@ -410,7 +410,7 @@ private fun LocalModelOptions() {
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { LocalLanguageModel.download(context, context.appGraph.networkHelper.client) }
+            .clickable { LocalLanguageModel.download(context) }
             .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = SettingsItemsPaddings.Vertical),
     )
 }

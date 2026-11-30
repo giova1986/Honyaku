@@ -34,7 +34,6 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 object LocalLanguageModel {
 
-    private val downloads = Executors.newSingleThreadExecutor()
     private val unloads = Executors.newSingleThreadExecutor()
     private val users = AtomicInteger()
     private val downloading = AtomicBoolean(false)
@@ -72,15 +71,14 @@ object LocalLanguageModel {
     /**
      * Starts downloading the model in the background unless it's there or already downloading.
      */
-    fun download(context: Context, client: OkHttpClient) {
-        val model = modelFile(context)
-        if (model.exists()) {
+    fun download(context: Context) {
+        if (modelFile(context).exists()) {
             mutableState.value = ModelState.Ready
             return
         }
-        if (!downloading.compareAndSet(false, true)) return
+        if (downloading.get()) return
         mutableState.value = ModelState.Downloading(0)
-        downloads.execute { downloadNow(client, model) }
+        LocalModelDownloadWorker.start(context)
     }
 
     /**
@@ -138,7 +136,7 @@ object LocalLanguageModel {
     private fun load(context: Context, client: OkHttpClient): Engine {
         val model = modelFile(context)
         if (!model.exists()) {
-            download(context, client)
+            download(context)
             val percent = (mutableState.value as? ModelState.Downloading)?.percent ?: 0
             throw NotReadyException("Downloading the Qwen model, $percent% of 1.6 GB")
         }
@@ -162,45 +160,68 @@ object LocalLanguageModel {
 
     private fun modelFile(context: Context) = File(File(context.filesDir, "translation"), MODEL_NAME)
 
-    private fun downloadNow(client: OkHttpClient, model: File) {
+    /**
+     * Downloads the model, trying again from where it stopped when the connection drops. Whether it's there after.
+     */
+    internal fun downloadNow(context: Context, client: OkHttpClient): Boolean {
+        val model = modelFile(context)
+        if (model.exists()) {
+            mutableState.value = ModelState.Ready
+            return true
+        }
+        if (!downloading.compareAndSet(false, true)) return false
         try {
-            val directory = model.parentFile!!
-            directory.mkdirs()
-            val partial = File(directory, "$MODEL_NAME.part")
-            // Picks up where a download cut off left it, as starting 1.6 GB over each time may never finish
-            val request = Request.Builder().url(MODEL_URL)
-                .apply { if (partial.length() > 0) header("Range", "bytes=${partial.length()}-") }
-                .build()
-            // The app's client gives a whole call 2 minutes, far less than the model takes to download
-            val downloadClient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
-            downloadClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                val resumed = response.code == HTTP_PARTIAL_CONTENT
-                var written = if (resumed) partial.length() else 0L
-                val total = response.body.contentLength().let { if (it > 0) it + written else -1L }
-                val source = response.body.source()
-                (if (resumed) partial.appendingSink() else partial.sink()).buffer().use { sink ->
-                    while (true) {
-                        val read = source.read(sink.buffer, CHUNK_BYTES)
-                        if (read == -1L) break
-                        sink.emitCompleteSegments()
-                        written += read
-                        val percent = if (total > 0) (written * 100 / total).toInt() else 0
-                        if (mutableState.value != ModelState.Downloading(percent)) {
-                            mutableState.value = ModelState.Downloading(percent)
-                        }
+            var attempt = 0
+            while (true) {
+                try {
+                    downloadOnce(client, model)
+                    mutableState.value = ModelState.Ready
+                    readyListeners.forEach { it() }
+                    return true
+                } catch (e: IOException) {
+                    logcat(LogPriority.WARN, e) { "Qwen model download stopped, attempt ${attempt + 1}" }
+                    if (++attempt >= MAX_ATTEMPTS) {
+                        mutableState.value = ModelState.Failed(e.message ?: e.javaClass.simpleName)
+                        return false
                     }
+                    Thread.sleep(RETRY_DELAY_MILLIS * attempt)
                 }
             }
-            if (!partial.renameTo(model)) throw IOException("Could not save the Qwen model")
-            mutableState.value = ModelState.Ready
-            readyListeners.forEach { it() }
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Qwen model download failed" }
-            mutableState.value = ModelState.Failed(e.message ?: e.javaClass.simpleName)
         } finally {
             downloading.set(false)
         }
+    }
+
+    private fun downloadOnce(client: OkHttpClient, model: File) {
+        val directory = model.parentFile!!
+        directory.mkdirs()
+        val partial = File(directory, "$MODEL_NAME.part")
+        // Picks up where a download cut off left it, as starting 1.6 GB over each time may never finish
+        val request = Request.Builder().url(MODEL_URL)
+            .apply { if (partial.length() > 0) header("Range", "bytes=${partial.length()}-") }
+            .build()
+        // The app's client gives a whole call 2 minutes, far less than the model takes to download
+        val downloadClient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
+        downloadClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            val resumed = response.code == HTTP_PARTIAL_CONTENT
+            var written = if (resumed) partial.length() else 0L
+            val total = response.body.contentLength().let { if (it > 0) it + written else -1L }
+            val source = response.body.source()
+            (if (resumed) partial.appendingSink() else partial.sink()).buffer().use { sink ->
+                while (true) {
+                    val read = source.read(sink.buffer, CHUNK_BYTES)
+                    if (read == -1L) break
+                    sink.emitCompleteSegments()
+                    written += read
+                    val percent = if (total > 0) (written * 100 / total).toInt() else 0
+                    if (mutableState.value != ModelState.Downloading(percent)) {
+                        mutableState.value = ModelState.Downloading(percent)
+                    }
+                }
+            }
+        }
+        if (!partial.renameTo(model)) throw IOException("Could not save the Qwen model")
     }
 
     private fun prompt(settings: TranslationSettings, glossary: Glossary): String {
@@ -227,6 +248,8 @@ object LocalLanguageModel {
     private const val MAX_TOKENS = 2048
     private const val CHUNK_BYTES = 64L * 1024
     private const val HTTP_PARTIAL_CONTENT = 206
+    private const val MAX_ATTEMPTS = 5
+    private const val RETRY_DELAY_MILLIS = 5_000L
 
     /** Keeps the prompt within what a small model reads well. */
     private const val MAX_GLOSSARY_TERMS = 40
