@@ -140,22 +140,19 @@ object LocalLanguageModel {
             val percent = (mutableState.value as? ModelState.Downloading)?.percent ?: 0
             throw NotReadyException("Downloading the Qwen model, $percent% of 1.6 GB")
         }
-        // The GPU is faster where it works, which not every phone's driver does
-        return listOf(Backend.GPU(), Backend.CPU()).firstNotNullOfOrNull { backend ->
-            try {
-                Engine(
-                    EngineConfig(
-                        modelPath = model.path,
-                        backend = backend,
-                        maxNumTokens = MAX_TOKENS,
-                        cacheDir = context.cacheDir.path,
-                    ),
-                ).also(Engine::initialize)
-            } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "Qwen could not start on ${backend.name}" }
-                null
-            }
-        } ?: throw IOException("The Qwen model could not start on this phone")
+        // On the CPU, as the GPU held by a page's translation stalls the reader's own drawing for seconds
+        return try {
+            Engine(
+                EngineConfig(
+                    modelPath = model.path,
+                    backend = Backend.CPU(),
+                    maxNumTokens = MAX_TOKENS,
+                    cacheDir = context.cacheDir.path,
+                ),
+            ).also(Engine::initialize)
+        } catch (e: Exception) {
+            throw IOException("The Qwen model could not start on this phone", e)
+        }
     }
 
     private fun modelFile(context: Context) = File(File(context.filesDir, "translation"), MODEL_NAME)
