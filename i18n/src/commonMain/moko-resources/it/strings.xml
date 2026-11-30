@@ -260,6 +260,11 @@
     <string name="transition_next">Prossimo:</string>
     <string name="transition_previous">Precedente:</string>
     <string name="transition_no_next">Nessun capitolo successivo</string>
+    <string name="transition_end_of_chapter">Fine del capitolo</string>
+    <string name="transition_up_next">Prossimo</string>
+    <string name="transition_next_offline">Scaricato · si legge anche offline</string>
+    <string name="transition_next_online">Si carica dalla fonte, serve la connessione</string>
+    <string name="transition_swipe_hint">Scorri per continuare</string>
     <string name="transition_no_previous">Nessun capitolo precedente</string>
     <string name="transition_pages_loading">Caricamento pagine…</string>
     <string name="transition_pages_error">Caricamento pagine fallito: %1$s</string>
