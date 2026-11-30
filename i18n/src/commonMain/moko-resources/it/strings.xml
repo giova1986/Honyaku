@@ -406,9 +406,6 @@
     <string name="reader_action_rotation">Rotazione</string>
     <string name="reader_action_crop">Margini</string>
     <string name="reader_action_appearance">Aspetto</string>
-    <string name="settings_section_reading">Lettura</string>
-    <string name="settings_section_library">Libreria e download</string>
-    <string name="settings_section_app">App</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
     <string name="pref_ereader_mode">Modalità e-reader</string>
