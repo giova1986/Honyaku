@@ -8,6 +8,7 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property mangaOcr whether Japanese text the bubble detector finds is read by manga-ocr rather than ML Kit.
  * @property keepHonorifics whether language models keep honorifics such as -san as they are.
  * @property soundEffects whether Gemini also translates the sound effects drawn into the art.
+ * @property fallback whether the other online engines with a key are asked when [engine] fails, before ML Kit.
  */
 data class TranslationSettings(
     val enabled: Boolean,
@@ -22,7 +23,10 @@ data class TranslationSettings(
     val geminiModel: String,
     val openRouterApiKey: String,
     val openRouterModel: String,
+    val groqApiKey: String,
+    val groqModel: String,
     val deeplApiKey: String,
+    val fallback: Boolean,
 )
 
 /**

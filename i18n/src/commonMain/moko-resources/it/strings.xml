@@ -429,6 +429,12 @@
     <string name="pref_openrouter_summary">Un modello linguistico a tua scelta su OpenRouter traduce il testo letto sul telefono, con il contesto del capitolo letto finora. La chiave si crea su openrouter.ai. I modelli che finiscono con :free sono gratuiti.</string>
     <string name="pref_openrouter_api_key">Chiave API di OpenRouter</string>
     <string name="pref_openrouter_model">Modello OpenRouter</string>
+    <string name="translation_engine_groq">Groq (online)</string>
+    <string name="pref_groq_summary">Un modello linguistico su Groq traduce il testo letto sul telefono, con il contesto del capitolo letto finora. La chiave gratuita si crea su console.groq.com: il piano gratuito consente molte richieste al giorno, senza carta.</string>
+    <string name="pref_groq_api_key">Chiave API di Groq</string>
+    <string name="pref_groq_model">Modello Groq</string>
+    <string name="pref_translation_fallback">Cambia motore al limite</string>
+    <string name="pref_translation_fallback_summary">Quando il motore raggiunge il limite o non risponde, vengono provati gli altri motori online di cui hai inserito la chiave, prima di tradurre sul telefono.</string>
     <string name="translation_engine_offline_plus">Offline Plus</string>
     <string name="translation_engine_local_llm">Qwen sul telefono</string>
     <string name="pref_offline_plus_summary">Traduce sul telefono con i modelli OPUS-MT verso l\'inglese, poi con ML Kit nella tua lingua. Meglio di \"Sul dispositivo\" per giapponese, coreano e cinese, senza chiave e senza limiti. Serve un download di circa 110 MB per lingua la prima volta.</string>

@@ -56,7 +56,12 @@ class PageTranslator(
         .build()
     private val mlKit = MlKitTextTranslator()
     private val gemini = GeminiTextTranslator(onlineClient)
-    private val openRouter = OpenRouterTextTranslator(onlineClient)
+    private val openRouter = ChatTextTranslator(
+        onlineClient,
+        TranslationEngine.OPENROUTER,
+        ChatTextTranslator.OPENROUTER_URL,
+    )
+    private val groq = ChatTextTranslator(onlineClient, TranslationEngine.GROQ, ChatTextTranslator.GROQ_URL)
     private val deepL = DeepLTextTranslator(onlineClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
@@ -251,9 +256,18 @@ class PageTranslator(
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
             }
         } catch (e: Exception) {
-            // Out of free quota, offline or before a model's download, the page is still worth translating with ML Kit
-            logcat(LogPriority.WARN, e) { "${settings.engine} failed, translating with ML Kit" }
+            logcat(LogPriority.WARN, e) { "${settings.engine} failed" }
             record(settings.engine.name, e)
+            fallbackEngines(settings).firstNotNullOfOrNull { engine ->
+                try {
+                    translateOnline(bitmap, settings.copy(engine = engine), chapter, glossary, regions) { texts }
+                } catch (f: Exception) {
+                    logcat(LogPriority.WARN, f) { "$engine failed too" }
+                    record("${engine.name} (fallback)", f)
+                    null
+                }
+            }?.let { return it to true }
+            // Out of free quota, offline or before a model's download, the page is still worth translating with ML Kit
             val problem = if (e is RateLimitedException) {
                 TranslationProblem.RateLimited(settings.engine, (e.retryAfterMillis + 999) / 1000)
             } else {
@@ -265,6 +279,21 @@ class PageTranslator(
             }
             mlKit.translate(texts, settings, glossary) to false
         }
+    }
+
+    /**
+     * The other online engines [settings] have a key for, in the order they're asked when [settings]' engine fails.
+     */
+    private fun fallbackEngines(settings: TranslationSettings): List<TranslationEngine> {
+        if (!settings.fallback) return emptyList()
+        return listOfNotNull(
+            TranslationEngine.GEMINI.takeIf { settings.geminiApiKey.isNotBlank() },
+            TranslationEngine.GROQ.takeIf { settings.groqApiKey.isNotBlank() && settings.groqModel.isNotBlank() },
+            TranslationEngine.OPENROUTER.takeIf {
+                settings.openRouterApiKey.isNotBlank() && settings.openRouterModel.isNotBlank()
+            },
+            TranslationEngine.DEEPL.takeIf { settings.deeplApiKey.isNotBlank() },
+        ) - settings.engine
     }
 
     /**
@@ -316,7 +345,29 @@ class PageTranslator(
                 val texts = readTexts()
                 if (texts.isEmpty()) return emptyList()
                 val originals = texts.map { it.text }
-                val (translations, names) = openRouter.translate(originals, settings, chapter?.id, glossary)
+                val (translations, names) = openRouter.translate(
+                    originals,
+                    settings.openRouterApiKey,
+                    settings.openRouterModel,
+                    settings,
+                    chapter?.id,
+                    glossary,
+                )
+                chapter?.let { glossaries.learn(it.mangaId, names) }
+                withTranslations(texts, translations)
+            }
+            TranslationEngine.GROQ -> {
+                val texts = readTexts()
+                if (texts.isEmpty()) return emptyList()
+                val originals = texts.map { it.text }
+                val (translations, names) = groq.translate(
+                    originals,
+                    settings.groqApiKey,
+                    settings.groqModel,
+                    settings,
+                    chapter?.id,
+                    glossary,
+                )
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 withTranslations(texts, translations)
             }
@@ -439,6 +490,7 @@ class PageTranslator(
             TranslationEngine.ML_KIT -> "mlkit-$mangaOcr"
             TranslationEngine.GEMINI -> "gemini-${geminiModel.trim()}-$keepHonorifics-$soundEffects"
             TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
+            TranslationEngine.GROQ -> "groq-${groqModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.DEEPL -> "deepl-$mangaOcr"
             TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
             TranslationEngine.LOCAL_LLM -> "qwen-$mangaOcr-$keepHonorifics"

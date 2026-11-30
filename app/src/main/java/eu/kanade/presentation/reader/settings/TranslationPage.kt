@@ -36,6 +36,7 @@ import eu.kanade.tachiyomi.ui.reader.translation.TranslatedText
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
 import eu.kanade.tachiyomi.ui.reader.translation.fetchGeminiModels
+import eu.kanade.tachiyomi.ui.reader.translation.fetchGroqModels
 import eu.kanade.tachiyomi.ui.reader.translation.fetchOpenRouterModels
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.Dispatchers
@@ -122,8 +123,16 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     seriesPreference?.let { SeriesEngineRow(it, seriesEngine.orEmpty()) }
     val activeEngine = TranslationEngine.entries.find { it.name == seriesEngine } ?: engine
     EngineOptions(viewModel, activeEngine)
+    if (activeEngine in ONLINE_ENGINES) {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_translation_fallback),
+            pref = viewModel.preferences.translationFallback,
+        )
+        Summary(stringResource(MR.strings.pref_translation_fallback_summary))
+    }
     val languageModel = activeEngine == TranslationEngine.GEMINI ||
         activeEngine == TranslationEngine.OPENROUTER ||
+        activeEngine == TranslationEngine.GROQ ||
         activeEngine == TranslationEngine.LOCAL_LLM
     if (languageModel) {
         CheckboxItem(
@@ -382,6 +391,32 @@ private fun EngineOptions(viewModel: ReaderSettingsViewModel, engine: Translatio
                 )
             }
         }
+        TranslationEngine.GROQ -> {
+            val apiKey by viewModel.preferences.groqApiKey.collectAsState()
+            val model by viewModel.preferences.groqModel.collectAsState()
+            Summary(stringResource(MR.strings.pref_groq_summary))
+            TextItem(
+                label = stringResource(MR.strings.pref_groq_api_key),
+                value = apiKey,
+                onChange = viewModel.preferences.groqApiKey::set,
+            )
+            val models = rememberGroqModels(apiKey)
+            if (models.isEmpty()) {
+                TextItem(
+                    label = stringResource(MR.strings.pref_groq_model),
+                    value = model,
+                    onChange = viewModel.preferences.groqModel::set,
+                )
+            } else {
+                val options = if (model in models) models else listOf(model) + models
+                SelectItem(
+                    label = stringResource(MR.strings.pref_groq_model),
+                    options = options.toTypedArray(),
+                    selectedIndex = options.indexOf(model),
+                    onSelect = { viewModel.preferences.groqModel.set(options[it]) },
+                )
+            }
+        }
         TranslationEngine.OFFLINE_PLUS -> Summary(stringResource(MR.strings.pref_offline_plus_summary))
         TranslationEngine.LOCAL_LLM -> LocalModelOptions()
         TranslationEngine.DEEPL -> {
@@ -507,6 +542,40 @@ internal fun rememberOpenRouterModels(): List<String> {
     }
     return models
 }
+
+/**
+ * The models on Groq that [apiKey] can use, or none while they load or when they can't be listed, leaving the model
+ * to be typed in.
+ */
+@Composable
+internal fun rememberGroqModels(apiKey: String): List<String> {
+    val context = LocalContext.current
+    val models by produceState(emptyList<String>(), apiKey) {
+        if (apiKey.isBlank()) {
+            value = emptyList()
+            return@produceState
+        }
+        // The key is typed in, so it isn't sent at every letter
+        delay(KEY_TYPING_DELAY)
+        value = withContext(Dispatchers.IO) {
+            try {
+                fetchGroqModels(context.appGraph.networkHelper.client, apiKey)
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Could not list Groq models" }
+                emptyList()
+            }
+        }
+    }
+    return models
+}
+
+/** The engines that can hand a page to another when they fail. */
+internal val ONLINE_ENGINES = setOf(
+    TranslationEngine.GEMINI,
+    TranslationEngine.GROQ,
+    TranslationEngine.OPENROUTER,
+    TranslationEngine.DEEPL,
+)
 
 /**
  * Opens the glossary of the series being read, where translation keeps the names it finds and the user can set

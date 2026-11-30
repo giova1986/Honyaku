@@ -10,10 +10,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.reader.settings.GeminiModelList
+import eu.kanade.presentation.reader.settings.ONLINE_ENGINES
 import eu.kanade.presentation.reader.settings.description
 import eu.kanade.presentation.reader.settings.languageName
 import eu.kanade.presentation.reader.settings.localModelStatus
 import eu.kanade.presentation.reader.settings.rememberGeminiModels
+import eu.kanade.presentation.reader.settings.rememberGroqModels
 import eu.kanade.presentation.reader.settings.rememberOpenRouterModels
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
@@ -42,7 +44,13 @@ data object SettingsTranslationScreen : SearchableSettings {
         val openRouterKey by readerPref.openRouterApiKey.collectAsState()
         val openRouterModel by readerPref.openRouterModel.collectAsState()
         val openRouterModels = rememberOpenRouterModels()
+        val groqKey by readerPref.groqApiKey.collectAsState()
+        val groqModel by readerPref.groqModel.collectAsState()
+        val groqModels = rememberGroqModels(groqKey)
         val deeplKey by readerPref.deeplApiKey.collectAsState()
+        val fallback by readerPref.translationFallback.collectAsState()
+        // With the switch on, the keys of the other online engines are set here too
+        val shown = { e: TranslationEngine -> engine == e || (fallback && engine in ONLINE_ENGINES) }
         LaunchedEffect(Unit) { LocalLanguageModel.refresh(context) }
         val localModel by LocalLanguageModel.state.collectAsState()
         val ids = (models as? GeminiModelList.Loaded)?.ids.orEmpty()
@@ -86,9 +94,15 @@ data object SettingsTranslationScreen : SearchableSettings {
                 entries = TranslationEngine.entries.associateWith { stringResource(it.titleRes) },
                 title = stringResource(MR.strings.pref_translation_engine),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.translationFallback,
+                title = stringResource(MR.strings.pref_translation_fallback),
+                subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
+                visible = engine in ONLINE_ENGINES,
+            ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_gemini),
-                visible = engine == TranslationEngine.GEMINI,
+                visible = shown(TranslationEngine.GEMINI),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_gemini_summary)),
                     Preference.PreferenceItem.EditTextPreference(
@@ -113,7 +127,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_openrouter),
-                visible = engine == TranslationEngine.OPENROUTER,
+                visible = shown(TranslationEngine.OPENROUTER),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_openrouter_summary)),
                     Preference.PreferenceItem.EditTextPreference(
@@ -131,6 +145,30 @@ data object SettingsTranslationScreen : SearchableSettings {
                             preference = readerPref.openRouterModel,
                             entries = (listOf(openRouterModel) + openRouterModels).distinct().associateWith { it },
                             title = stringResource(MR.strings.pref_openrouter_model),
+                        )
+                    },
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_groq),
+                visible = shown(TranslationEngine.GROQ),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_groq_summary)),
+                    Preference.PreferenceItem.EditTextPreference(
+                        preference = readerPref.groqApiKey,
+                        title = stringResource(MR.strings.pref_groq_api_key),
+                        subtitle = masked(groqKey),
+                    ),
+                    if (groqModels.isEmpty()) {
+                        Preference.PreferenceItem.EditTextPreference(
+                            preference = readerPref.groqModel,
+                            title = stringResource(MR.strings.pref_groq_model),
+                        )
+                    } else {
+                        Preference.PreferenceItem.ListPreference(
+                            preference = readerPref.groqModel,
+                            entries = (listOf(groqModel) + groqModels).distinct().associateWith { it },
+                            title = stringResource(MR.strings.pref_groq_model),
                         )
                     },
                 ),
@@ -156,7 +194,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_deepl),
-                visible = engine == TranslationEngine.DEEPL,
+                visible = shown(TranslationEngine.DEEPL),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_deepl_summary)),
                     Preference.PreferenceItem.EditTextPreference(

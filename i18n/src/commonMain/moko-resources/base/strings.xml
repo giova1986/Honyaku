@@ -540,6 +540,12 @@
     <string name="pref_openrouter_summary">A language model of your choice on OpenRouter translates the text read on the device, with the chapter so far as context. Get a key at openrouter.ai. Models ending in :free cost nothing.</string>
     <string name="pref_openrouter_api_key">OpenRouter API key</string>
     <string name="pref_openrouter_model">OpenRouter model</string>
+    <string name="translation_engine_groq">Groq (online)</string>
+    <string name="pref_groq_summary">A language model on Groq translates the text read on the device, with the chapter so far as context. Get a free key at console.groq.com: its free tier allows many requests a day, without a card.</string>
+    <string name="pref_groq_api_key">Groq API key</string>
+    <string name="pref_groq_model">Groq model</string>
+    <string name="pref_translation_fallback">Switch engine at the limit</string>
+    <string name="pref_translation_fallback_summary">When the engine reaches its limit or doesn\'t answer, the other online engines you gave a key are asked before translating on the device.</string>
     <string name="translation_engine_offline_plus">Offline Plus</string>
     <string name="translation_engine_local_llm">Qwen on the device</string>
     <string name="pref_offline_plus_summary">Translates on the device with OPUS-MT models to English, then with ML Kit to your language. Better than On the device for Japanese, Korean and Chinese, with no key and no limit. Needs a one time download of about 110 MB per language.</string>

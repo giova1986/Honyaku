@@ -123,7 +123,7 @@ class GeminiTextTranslator(
             .header("x-goog-api-key", settings.geminiApiKey.trim())
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        val result = OnlineLimiter.run {
+        val result = OnlineLimiter.of(TranslationEngine.GEMINI).run {
             client.newCall(request).execute().use { response ->
                 val text = response.body.string()
                 rateLimitOf(response, text)?.let { throw it }
