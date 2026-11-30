@@ -61,7 +61,9 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.model.LibrarySort
@@ -100,7 +102,13 @@ class LibraryViewModel(
     private val downloadCache: DownloadCache,
     private val adultContent: AdultContent,
     private val trackerManager: TrackerManager,
+    getHistory: GetHistory,
 ) : ViewModel() {
+
+    /** The chapter read last, offered at the top of the library. */
+    val lastRead: StateFlow<HistoryWithRelations?> = getHistory.subscribe("")
+        .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val subscriberGate = SubscriberGate()
 
