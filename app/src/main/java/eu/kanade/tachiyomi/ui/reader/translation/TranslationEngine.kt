@@ -19,8 +19,14 @@ enum class TranslationEngine(val titleRes: StringResource) {
     /** A language model of the user's choice on OpenRouter, given the text read on the device. */
     OPENROUTER(MR.strings.translation_engine_openrouter),
 
+    /** A language model on Groq, whose free tier allows many requests a day, given the text read on the device. */
+    GROQ(MR.strings.translation_engine_groq),
+
     /** DeepL, given the text read on the device. */
     DEEPL(MR.strings.translation_engine_deepl),
+
+    /** Google Translate without a key, given the text read on the device. */
+    GOOGLE(MR.strings.translation_engine_google),
 
     /** OPUS-MT translating to English on the device, then ML Kit from English, which it translates best from. */
     OFFLINE_PLUS(MR.strings.translation_engine_offline_plus),

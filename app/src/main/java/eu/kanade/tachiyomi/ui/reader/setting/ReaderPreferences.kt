@@ -299,6 +299,9 @@ class ReaderPreferences(
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
+    /** Ids of the downloaded chapters whose every page was translated ahead and saved. */
+    val translatedChapters: Preference<Set<String>> = preferenceStore.getStringSet("pref_translated_chapters")
+
     val translationEngine: Preference<TranslationEngine> = preferenceStore.getEnum(
         "pref_translation_engine",
         TranslationEngine.ML_KIT,
@@ -313,6 +316,13 @@ class ReaderPreferences(
     )
 
     val openRouterModel: Preference<String> = preferenceStore.getString("pref_openrouter_model", "")
+
+    val groqApiKey: Preference<String> = preferenceStore.getString(Preference.privateKey("pref_groq_api_key"))
+
+    val groqModel: Preference<String> = preferenceStore.getString("pref_groq_model", "llama-3.3-70b-versatile")
+
+    /** Whether the other online engines with a key are asked when the chosen one fails or reaches its limit. */
+    val translationFallback: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_fallback", true)
 
     val deeplApiKey: Preference<String> = preferenceStore.getString(Preference.privateKey("pref_deepl_api_key"))
 
@@ -347,7 +357,10 @@ class ReaderPreferences(
         geminiModel = geminiModel.get(),
         openRouterApiKey = openRouterApiKey.get(),
         openRouterModel = openRouterModel.get(),
+        groqApiKey = groqApiKey.get(),
+        groqModel = groqModel.get(),
         deeplApiKey = deeplApiKey.get(),
+        fallback = translationFallback.get(),
     )
 
     fun seriesEngineOf(mangaId: Long): TranslationEngine? {

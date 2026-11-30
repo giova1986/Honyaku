@@ -291,7 +291,10 @@ class ReaderSettingsViewModel(
         preferences.geminiModel,
         preferences.openRouterApiKey,
         preferences.openRouterModel,
+        preferences.groqApiKey,
+        preferences.groqModel,
         preferences.deeplApiKey,
+        preferences.translationFallback,
     ) {
         translationSettings()
     }

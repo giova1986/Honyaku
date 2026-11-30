@@ -35,7 +35,7 @@ class DeepLTextTranslator(private val client: OkHttpClient) {
             .header("Authorization", "DeepL-Auth-Key $key")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        val translations = OnlineLimiter.run {
+        val translations = OnlineLimiter.of(TranslationEngine.DEEPL).run {
             client.newCall(request).execute().use { response ->
                 val text = response.body.string()
                 rateLimitOf(response, text)?.let { throw it }

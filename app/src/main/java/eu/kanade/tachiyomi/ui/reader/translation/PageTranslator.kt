@@ -56,8 +56,14 @@ class PageTranslator(
         .build()
     private val mlKit = MlKitTextTranslator()
     private val gemini = GeminiTextTranslator(onlineClient)
-    private val openRouter = OpenRouterTextTranslator(onlineClient)
+    private val openRouter = ChatTextTranslator(
+        onlineClient,
+        TranslationEngine.OPENROUTER,
+        ChatTextTranslator.OPENROUTER_URL,
+    )
+    private val groq = ChatTextTranslator(onlineClient, TranslationEngine.GROQ, ChatTextTranslator.GROQ_URL)
     private val deepL = DeepLTextTranslator(onlineClient)
+    private val google = GoogleTextTranslator(onlineClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
@@ -118,8 +124,25 @@ class PageTranslator(
         settings: TranslationSettings,
         chapter: Chapter?,
         pageIndex: Int? = null,
-    ): BufferedSource {
-        if (!settings.enabled || ImageUtil.isAnimatedAndSupported(image)) return image
+    ): BufferedSource = render(image, settings, chapter, pageIndex).first
+
+    /**
+     * Translates [image] of [chapter] ahead of reading, and returns whether it's now saved, so it shows translated
+     * later without asking an engine, even offline.
+     */
+    fun translateAhead(image: BufferedSource, settings: TranslationSettings, chapter: Chapter): Boolean {
+        return render(image, settings, chapter, null).second
+    }
+
+    /** [translatePage]'s page, and whether it's saved or needs no translating. */
+    private fun render(
+        image: BufferedSource,
+        settings: TranslationSettings,
+        chapter: Chapter?,
+        pageIndex: Int?,
+    ): Pair<BufferedSource, Boolean> {
+        if (!settings.enabled) return image to false
+        if (ImageUtil.isAnimatedAndSupported(image)) return image to true
         val hash = image.peek().readByteString().sha256().hex()
         val name = "${chapter?.mangaId ?: 0}-$hash-${settings.pageKey()}"
         if (chapter != null && pageIndex != null) shown[chapter.id to pageIndex] = name
@@ -128,25 +151,28 @@ class PageTranslator(
         if (saved.exists()) {
             saved.setLastModified(System.currentTimeMillis())
             texts.setLastModified(System.currentTimeMillis())
-            return Buffer().apply { saved.source().use { writeAll(it) } }
+            return Buffer().apply { saved.source().use { writeAll(it) } } to true
         }
         return try {
             val options = BitmapFactory.Options().apply { inMutable = true }
-            val bitmap = BitmapFactory.decodeStream(image.peek().inputStream(), null, options) ?: return image
+            val bitmap = BitmapFactory.decodeStream(image.peek().inputStream(), null, options) ?: return image to false
             try {
                 // A page translated before, or corrected since, is painted again without asking an engine
-                val (translations, complete) = readTexts(texts)?.let { it to true }
+                val savedTexts = readTexts(texts)
+                val (translations, complete) = savedTexts?.let { it to true }
                     ?: translate(bitmap, settings, chapter)
                 if (translations.isEmpty()) {
+                    // Remembered, so a page without text isn't sent to an engine again, which offline can't answer
+                    if (complete && savedTexts == null) writeTexts(texts, translations)
                     mutableProblems.tryEmit(TranslationProblem.NoText)
-                    return image
+                    return image to complete
                 }
                 painter.paint(bitmap, translations)
                 val translated = Buffer().also {
                     bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it.outputStream())
                 }
                 if (complete) save(translated, saved, translations, texts)
-                translated
+                translated to complete
             } finally {
                 bitmap.recycle()
             }
@@ -156,7 +182,7 @@ class PageTranslator(
             logcat(LogPriority.ERROR, e) { "Failed to translate page" }
             record("Page", e)
             mutableProblems.tryEmit(TranslationProblem.Failed(e.message ?: e.javaClass.simpleName))
-            image
+            image to false
         }
     }
 
@@ -231,9 +257,18 @@ class PageTranslator(
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
             }
         } catch (e: Exception) {
-            // Out of free quota, offline or before a model's download, the page is still worth translating with ML Kit
-            logcat(LogPriority.WARN, e) { "${settings.engine} failed, translating with ML Kit" }
+            logcat(LogPriority.WARN, e) { "${settings.engine} failed" }
             record(settings.engine.name, e)
+            fallbackEngines(settings).firstNotNullOfOrNull { engine ->
+                try {
+                    translateOnline(bitmap, settings.copy(engine = engine), chapter, glossary, regions) { texts }
+                } catch (f: Exception) {
+                    logcat(LogPriority.WARN, f) { "$engine failed too" }
+                    record("${engine.name} (fallback)", f)
+                    null
+                }
+            }?.let { return it to true }
+            // Out of free quota, offline or before a model's download, the page is still worth translating with ML Kit
             val problem = if (e is RateLimitedException) {
                 TranslationProblem.RateLimited(settings.engine, (e.retryAfterMillis + 999) / 1000)
             } else {
@@ -245,6 +280,23 @@ class PageTranslator(
             }
             mlKit.translate(texts, settings, glossary) to false
         }
+    }
+
+    /**
+     * The other online engines [settings] have a key for, and Google Translate, which needs none, in the order
+     * they're asked when [settings]' engine fails.
+     */
+    private fun fallbackEngines(settings: TranslationSettings): List<TranslationEngine> {
+        if (!settings.fallback) return emptyList()
+        return listOfNotNull(
+            TranslationEngine.GEMINI.takeIf { settings.geminiApiKey.isNotBlank() },
+            TranslationEngine.GROQ.takeIf { settings.groqApiKey.isNotBlank() && settings.groqModel.isNotBlank() },
+            TranslationEngine.OPENROUTER.takeIf {
+                settings.openRouterApiKey.isNotBlank() && settings.openRouterModel.isNotBlank()
+            },
+            TranslationEngine.DEEPL.takeIf { settings.deeplApiKey.isNotBlank() },
+            TranslationEngine.GOOGLE,
+        ) - settings.engine
     }
 
     /**
@@ -296,7 +348,29 @@ class PageTranslator(
                 val texts = readTexts()
                 if (texts.isEmpty()) return emptyList()
                 val originals = texts.map { it.text }
-                val (translations, names) = openRouter.translate(originals, settings, chapter?.id, glossary)
+                val (translations, names) = openRouter.translate(
+                    originals,
+                    settings.openRouterApiKey,
+                    settings.openRouterModel,
+                    settings,
+                    chapter?.id,
+                    glossary,
+                )
+                chapter?.let { glossaries.learn(it.mangaId, names) }
+                withTranslations(texts, translations)
+            }
+            TranslationEngine.GROQ -> {
+                val texts = readTexts()
+                if (texts.isEmpty()) return emptyList()
+                val originals = texts.map { it.text }
+                val (translations, names) = groq.translate(
+                    originals,
+                    settings.groqApiKey,
+                    settings.groqModel,
+                    settings,
+                    chapter?.id,
+                    glossary,
+                )
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 withTranslations(texts, translations)
             }
@@ -304,6 +378,11 @@ class PageTranslator(
                 val texts = readTexts()
                 if (texts.isEmpty()) return emptyList()
                 withTranslations(texts, deepL.translate(texts.map { glossary.applyTo(it.text) }, settings))
+            }
+            TranslationEngine.GOOGLE -> {
+                val texts = readTexts()
+                if (texts.isEmpty()) return emptyList()
+                withTranslations(texts, google.translate(texts.map { glossary.applyTo(it.text) }, settings))
             }
             TranslationEngine.OFFLINE_PLUS -> {
                 val texts = readTexts()
@@ -346,7 +425,8 @@ class PageTranslator(
         partial.sink().buffer().use { it.writeAll(page.peek()) }
         partial.renameTo(file)
 
-        val saved = pages.listFiles().orEmpty().sortedByDescending(File::lastModified)
+        // Only painted pages go, as a page's texts are small and paint it again without an engine, even offline
+        val saved = pages.listFiles().orEmpty().filter { it.extension == "jpg" }.sortedByDescending(File::lastModified)
         var total = 0L
         saved.forEach {
             total += it.length()
@@ -418,7 +498,9 @@ class PageTranslator(
             TranslationEngine.ML_KIT -> "mlkit-$mangaOcr"
             TranslationEngine.GEMINI -> "gemini-${geminiModel.trim()}-$keepHonorifics-$soundEffects"
             TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
+            TranslationEngine.GROQ -> "groq-${groqModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.DEEPL -> "deepl-$mangaOcr"
+            TranslationEngine.GOOGLE -> "google-$mangaOcr"
             TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
             TranslationEngine.LOCAL_LLM -> "qwen-$mangaOcr-$keepHonorifics"
         }
