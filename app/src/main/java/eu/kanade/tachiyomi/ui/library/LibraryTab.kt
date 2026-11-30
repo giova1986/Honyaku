@@ -88,7 +88,7 @@ fun LibraryTab() {
                 defaultTitle = stringResource(MR.strings.label_library),
                 defaultCategoryTitle = stringResource(MR.strings.label_default),
                 page = state.coercedActiveCategoryIndex,
-            )
+            ).let { it.copy(numberOfManga = it.numberOfManga ?: state.libraryData.favorites.size) }
             LibraryToolbar(
                 hasActiveFilters = state.hasActiveFilters,
                 selectedCount = state.selection.size,
