@@ -299,6 +299,9 @@ class ReaderPreferences(
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
+    /** Ids of the downloaded chapters whose every page was translated ahead and saved. */
+    val translatedChapters: Preference<Set<String>> = preferenceStore.getStringSet("pref_translated_chapters")
+
     val translationEngine: Preference<TranslationEngine> = preferenceStore.getEnum(
         "pref_translation_engine",
         TranslationEngine.ML_KIT,
