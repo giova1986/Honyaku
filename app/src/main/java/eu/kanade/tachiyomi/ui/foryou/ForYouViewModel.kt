@@ -58,12 +58,12 @@ class ForYouViewModel(
         adultContent.hideFromManga(getLibraryManga.subscribe()) { it.manga },
         downloadCache.changes,
     ) { recent, updates, library, _ ->
-        val hero = recent.firstOrNull()
+        val heroes = recent.take(HERO_SIZE)
         val downloadCounts = downloadManager.getDownloadCounts(library.map { it.manga })
         State(
             isLoading = false,
-            hero = hero,
-            heroGenres = hero?.let { getManga.await(it.mangaId)?.genre.orEmpty().take(3) }.orEmpty(),
+            heroes = heroes,
+            heroGenres = heroes.associate { it.mangaId to getManga.await(it.mangaId)?.genre.orEmpty().take(3) },
             continueReading = recent.drop(1),
             newChapters = updates
                 .groupBy { it.mangaId }
@@ -102,19 +102,20 @@ class ForYouViewModel(
     @Immutable
     data class State(
         val isLoading: Boolean = true,
-        val hero: HistoryWithRelations? = null,
-        val heroGenres: List<String> = emptyList(),
+        val heroes: List<HistoryWithRelations> = emptyList(),
+        val heroGenres: Map<Long, List<String>> = emptyMap(),
         val continueReading: List<HistoryWithRelations> = emptyList(),
         val newChapters: List<NewChapters> = emptyList(),
         val readyOffline: List<Manga> = emptyList(),
         val notStarted: List<Manga> = emptyList(),
     ) {
         val isEmpty: Boolean
-            get() = hero == null && newChapters.isEmpty() && readyOffline.isEmpty() && notStarted.isEmpty()
+            get() = heroes.isEmpty() && newChapters.isEmpty() && readyOffline.isEmpty() && notStarted.isEmpty()
     }
 
     companion object {
         private const val RAIL_SIZE = 20
+        private const val HERO_SIZE = 5
         private val NEW_CHAPTERS_WINDOW = 30.days
     }
 }
