@@ -538,6 +538,11 @@
     <string name="translation_engine_local_llm">Qwen on the device</string>
     <string name="pref_offline_plus_summary">Translates on the device with OPUS-MT models to English, then with ML Kit to your language. Better than On the device for Japanese, Korean and Chinese, with no key and no limit. Needs a one time download of about 110 MB per language.</string>
     <string name="pref_local_llm_summary">A small language model (Qwen 2.5, 1.5B) translates on the device with the whole page as context, with no key and no limit. Slower, several seconds a page, and it warms the phone. The model is 1.6 GB, downloaded in the background the first time: use Wi-Fi. Until it\'s there, pages are translated with ML Kit.</string>
+    <string name="pref_local_llm_model">Qwen model</string>
+    <string name="pref_local_llm_missing">Not downloaded. Tap to download it (1.6 GB, use Wi-Fi)</string>
+    <string name="pref_local_llm_downloading">Downloading… %1$d%%</string>
+    <string name="pref_local_llm_failed">Download failed (%1$s). Tap to try again, it picks up where it stopped</string>
+    <string name="pref_local_llm_ready">Downloaded, ready to translate</string>
     <string name="pref_deepl_summary">DeepL translates the text read on the device. Get a key at deepl.com, the free plan allows 500,000 characters a month.</string>
     <string name="pref_deepl_api_key">DeepL API key</string>
     <string name="pref_series_engine">Translator for this series</string>

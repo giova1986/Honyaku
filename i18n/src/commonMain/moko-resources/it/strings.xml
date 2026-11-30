@@ -422,6 +422,11 @@
     <string name="translation_engine_local_llm">Qwen sul telefono</string>
     <string name="pref_offline_plus_summary">Traduce sul telefono con i modelli OPUS-MT verso l\'inglese, poi con ML Kit nella tua lingua. Meglio di \"Sul dispositivo\" per giapponese, coreano e cinese, senza chiave e senza limiti. Serve un download di circa 110 MB per lingua la prima volta.</string>
     <string name="pref_local_llm_summary">Un piccolo modello linguistico (Qwen 2.5, 1.5B) traduce sul telefono leggendo tutta la pagina, senza chiave e senza limiti. È più lento, qualche secondo a pagina, e scalda il telefono. Il modello pesa 1,6 GB e si scarica in background la prima volta: usa il Wi-Fi. Finché non c\'è, le pagine si traducono con ML Kit.</string>
+    <string name="pref_local_llm_model">Modello Qwen</string>
+    <string name="pref_local_llm_missing">Non scaricato. Tocca per scaricarlo (1,6 GB, usa il Wi-Fi)</string>
+    <string name="pref_local_llm_downloading">Download in corso… %1$d%%</string>
+    <string name="pref_local_llm_failed">Download non riuscito (%1$s). Tocca per riprovare, riprende da dove si era fermato</string>
+    <string name="pref_local_llm_ready">Scaricato, pronto per tradurre</string>
     <string name="pref_deepl_summary">DeepL traduce il testo letto sul telefono. La chiave si crea su deepl.com, il piano gratuito permette 500.000 caratteri al mese.</string>
     <string name="pref_deepl_api_key">Chiave API di DeepL</string>
     <string name="pref_series_engine">Traduttore per questa serie</string>
