@@ -545,7 +545,7 @@
     <string name="pref_groq_api_key">Groq API key</string>
     <string name="pref_groq_model">Groq model</string>
     <string name="pref_translation_fallback">Switch engine at the limit</string>
-    <string name="pref_translation_fallback_summary">When the engine reaches its limit or doesn\'t answer, the other online engines you gave a key are asked before translating on the device.</string>
+    <string name="pref_translation_fallback_summary">When the engine reaches its limit or doesn\'t answer, the other online engines you gave a key, then Google Translate, are asked before translating on the device.</string>
     <string name="translation_engine_offline_plus">Offline Plus</string>
     <string name="translation_engine_local_llm">Qwen on the device</string>
     <string name="pref_offline_plus_summary">Translates on the device with OPUS-MT models to English, then with ML Kit to your language. Better than On the device for Japanese, Korean and Chinese, with no key and no limit. Needs a one time download of about 110 MB per language.</string>
@@ -556,6 +556,8 @@
     <string name="pref_local_llm_failed">Download failed (%1$s). Tap to try again, it picks up where it stopped</string>
     <string name="pref_local_llm_ready">Downloaded, ready to translate</string>
     <string name="pref_deepl_summary">DeepL translates the text read on the device. Get a key at deepl.com, the free plan allows 500,000 characters a month.</string>
+    <string name="translation_engine_google">Google Translate (online)</string>
+    <string name="pref_google_summary">Google Translate translates the text read on the device, with no key. It isn\'t an official service: after many pages Google may stop answering for a while, and names are less consistent than with a language model.</string>
     <string name="pref_deepl_api_key">DeepL API key</string>
     <string name="pref_series_engine">Translator for this series</string>
     <string name="pref_series_engine_default">As in settings</string>

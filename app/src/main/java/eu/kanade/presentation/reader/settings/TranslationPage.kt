@@ -417,6 +417,7 @@ private fun EngineOptions(viewModel: ReaderSettingsViewModel, engine: Translatio
                 )
             }
         }
+        TranslationEngine.GOOGLE -> Summary(stringResource(MR.strings.pref_google_summary))
         TranslationEngine.OFFLINE_PLUS -> Summary(stringResource(MR.strings.pref_offline_plus_summary))
         TranslationEngine.LOCAL_LLM -> LocalModelOptions()
         TranslationEngine.DEEPL -> {
@@ -575,6 +576,7 @@ internal val ONLINE_ENGINES = setOf(
     TranslationEngine.GROQ,
     TranslationEngine.OPENROUTER,
     TranslationEngine.DEEPL,
+    TranslationEngine.GOOGLE,
 )
 
 /**

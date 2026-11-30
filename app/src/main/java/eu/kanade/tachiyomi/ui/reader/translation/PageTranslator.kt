@@ -63,6 +63,7 @@ class PageTranslator(
     )
     private val groq = ChatTextTranslator(onlineClient, TranslationEngine.GROQ, ChatTextTranslator.GROQ_URL)
     private val deepL = DeepLTextTranslator(onlineClient)
+    private val google = GoogleTextTranslator(onlineClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
@@ -282,7 +283,7 @@ class PageTranslator(
     }
 
     /**
-     * The other online engines [settings] have a key for, in the order they're asked when [settings]' engine fails.
+     * The other online engines [settings] have a key for, and Google Translate, which needs none, in the order they're asked when [settings]' engine fails.
      */
     private fun fallbackEngines(settings: TranslationSettings): List<TranslationEngine> {
         if (!settings.fallback) return emptyList()
@@ -293,6 +294,7 @@ class PageTranslator(
                 settings.openRouterApiKey.isNotBlank() && settings.openRouterModel.isNotBlank()
             },
             TranslationEngine.DEEPL.takeIf { settings.deeplApiKey.isNotBlank() },
+            TranslationEngine.GOOGLE,
         ) - settings.engine
     }
 
@@ -375,6 +377,11 @@ class PageTranslator(
                 val texts = readTexts()
                 if (texts.isEmpty()) return emptyList()
                 withTranslations(texts, deepL.translate(texts.map { glossary.applyTo(it.text) }, settings))
+            }
+            TranslationEngine.GOOGLE -> {
+                val texts = readTexts()
+                if (texts.isEmpty()) return emptyList()
+                withTranslations(texts, google.translate(texts.map { glossary.applyTo(it.text) }, settings))
             }
             TranslationEngine.OFFLINE_PLUS -> {
                 val texts = readTexts()
@@ -492,6 +499,7 @@ class PageTranslator(
             TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.GROQ -> "groq-${groqModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.DEEPL -> "deepl-$mangaOcr"
+            TranslationEngine.GOOGLE -> "google-$mangaOcr"
             TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
             TranslationEngine.LOCAL_LLM -> "qwen-$mangaOcr-$keepHonorifics"
         }
