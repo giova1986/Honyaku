@@ -33,7 +33,7 @@ class AdultContent(
                 .flatMapTo(HashSet()) { extension -> extension.sources.map { it.id } }
         }
         // Extensions load after the lists open; the genres alone already hide most series until then
-        .onStart { emit(emptySet()) }
+        .onStart { emit(HashSet()) }
 
     /** Null while 18+ series are shown, else the test for one. */
     private val hiddenTest: Flow<((Manga) -> Boolean)?> = combine(
