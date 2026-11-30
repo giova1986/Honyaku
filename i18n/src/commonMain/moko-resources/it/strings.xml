@@ -987,4 +987,5 @@
     <string name="library_chip_unread">Da leggere</string>
     <string name="library_chip_downloaded">Offline</string>
     <string name="label_you">Tu</string>
+    <string name="browse_search_all_sources">Cerca in tutte le fonti</string>
 </resources>

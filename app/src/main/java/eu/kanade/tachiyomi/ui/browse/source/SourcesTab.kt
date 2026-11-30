@@ -50,6 +50,7 @@ fun sourcesTab(): TabContent {
                 },
                 onClickPin = viewModel::togglePin,
                 onLongClickItem = viewModel::showSourceDialog,
+                onClickSearch = { navigator.push(GlobalSearchRoute()) },
             )
 
             state.dialog?.let { dialog ->

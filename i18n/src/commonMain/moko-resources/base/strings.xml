@@ -1184,4 +1184,5 @@
     <string name="library_chip_unread">Unread</string>
     <string name="library_chip_downloaded">Offline</string>
     <string name="label_you">You</string>
+    <string name="browse_search_all_sources">Search all sources</string>
 </resources>
