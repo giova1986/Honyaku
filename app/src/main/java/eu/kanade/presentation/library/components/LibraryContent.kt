@@ -56,7 +56,6 @@ fun LibraryContent(
     ) {
         val pagerState = rememberPagerState(currentPage) { categories.size }
 
-
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
