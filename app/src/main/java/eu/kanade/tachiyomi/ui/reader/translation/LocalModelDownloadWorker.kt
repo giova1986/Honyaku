@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.reader.translation
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import java.util.concurrent.TimeUnit
 
 /**
  * Downloads the Qwen model as a foreground job, so leaving the app or the screen turning off doesn't cut off a
@@ -43,7 +45,12 @@ class LocalModelDownloadWorker(context: Context, params: WorkerParameters) : Cor
                 LocalLanguageModel.downloadNow(applicationContext, applicationContext.appGraph.networkHelper.client)
             }.also { progress.cancel() }
         }
-        return if (succeeded) Result.success() else Result.failure()
+        return when {
+            succeeded -> Result.success()
+            // Tried again later, from where it stopped, as a phone's connection can be gone for a while
+            runAttemptCount < MAX_RUNS -> Result.retry()
+            else -> Result.failure()
+        }
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(0)
@@ -74,10 +81,12 @@ class LocalModelDownloadWorker(context: Context, params: WorkerParameters) : Cor
 
     companion object {
         private const val WORK_NAME = "translation-model-download"
+        private const val MAX_RUNS = 10
 
         fun start(context: Context) {
             val request = OneTimeWorkRequestBuilder<LocalModelDownloadWorker>()
                 .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
             context.workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
         }
