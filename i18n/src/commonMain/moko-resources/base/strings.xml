@@ -1176,4 +1176,7 @@
     <string name="download_ahead_title">Keep the next chapters ready</string>
     <string name="download_ahead_summary">While you read a downloaded chapter, the next %1$d download on their own.</string>
     <string name="download_failed_retry">Download failed</string>
+    <string name="library_chip_started">In progress</string>
+    <string name="library_chip_unread">Unread</string>
+    <string name="library_chip_downloaded">Offline</string>
 </resources>
