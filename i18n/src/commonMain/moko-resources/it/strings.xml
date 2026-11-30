@@ -409,6 +409,9 @@
     <string name="settings_section_reading">Lettura</string>
     <string name="settings_section_library">Libreria e download</string>
     <string name="settings_section_app">App</string>
+    <string name="you_summary_series">Serie</string>
+    <string name="you_summary_chapters">Capitoli letti</string>
+    <string name="you_summary_time">Tempo di lettura</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
     <string name="pref_ereader_mode">Modalità e-reader</string>

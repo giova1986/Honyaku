@@ -15,12 +15,14 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.MoreScreen
+import eu.kanade.presentation.more.ReadingSummary
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTranslationScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +37,8 @@ import mihon.core.navigation.SourceToolsRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
 import mihon.presentation.core.util.isTabletUi
+import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 
 @Composable
 fun MoreTab() {
@@ -42,8 +46,10 @@ fun MoreTab() {
     val isTabletUi = isTabletUi()
     val viewModel = metroViewModel<MoreViewModel>()
     val downloadQueueState by viewModel.downloadQueueState.collectAsState()
+    val summary by viewModel.summary.collectAsState()
     MoreScreen(
         downloadQueueStateProvider = { downloadQueueState },
+        summary = summary,
         downloadedOnly = viewModel.downloadedOnly,
         onDownloadedOnlyChange = { viewModel.downloadedOnly = it },
         incognitoMode = viewModel.incognitoMode,
@@ -75,6 +81,8 @@ class MoreViewModel(
     private val downloadManager: DownloadManager,
     preferences: BasePreferences,
     securityPreferences: SecurityPreferences,
+    private val getLibraryManga: GetLibraryManga,
+    private val getTotalReadDuration: GetTotalReadDuration,
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
@@ -84,7 +92,18 @@ class MoreViewModel(
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
+    val summary: StateFlow<ReadingSummary?>
+        field = MutableStateFlow<ReadingSummary?>(null)
+
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val library = getLibraryManga.await().distinctBy { it.id }
+            summary.value = ReadingSummary(
+                seriesCount = library.size,
+                chaptersRead = library.sumOf { it.readCount }.toInt(),
+                readDurationMillis = getTotalReadDuration.await(),
+            )
+        }
         // Handle running/paused status change and queue progress updating
         viewModelScope.launch {
             combine(
