@@ -28,6 +28,7 @@ import mihon.core.archive.archiveReader
 import mihon.core.metro.AppCoroutineScope
 import okio.Buffer
 import okio.source
+import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
