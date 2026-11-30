@@ -15,15 +15,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import eu.kanade.tachiyomi.ui.history.HistoryTab
-import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 const val LIBRARY_PAGE = 0
-const val UPDATES_PAGE = 1
-const val HISTORY_PAGE = 2
+const val HISTORY_PAGE = 1
 
-/** The Library tab, with the new chapters and History as its other pages. */
+/** The Library tab, with History as its second page. */
 @Composable
 fun LibraryAndHistory(
     page: Int,
@@ -43,11 +41,6 @@ fun LibraryAndHistory(
                 text = { Text(text = stringResource(MR.strings.label_library)) },
             )
             Tab(
-                selected = page == UPDATES_PAGE,
-                onClick = { onPageChange(UPDATES_PAGE) },
-                text = { Text(text = stringResource(MR.strings.label_recent_updates)) },
-            )
-            Tab(
                 selected = page == HISTORY_PAGE,
                 onClick = { onPageChange(HISTORY_PAGE) },
                 text = { Text(text = stringResource(MR.strings.label_recent_manga)) },
@@ -59,11 +52,7 @@ fun LibraryAndHistory(
                 .weight(1f)
                 .consumeWindowInsets(WindowInsets.statusBars),
         ) {
-            when (page) {
-                UPDATES_PAGE -> UpdatesTab()
-                HISTORY_PAGE -> HistoryTab()
-                else -> LibraryTab()
-            }
+            if (page == HISTORY_PAGE) HistoryTab() else LibraryTab()
         }
     }
 }
