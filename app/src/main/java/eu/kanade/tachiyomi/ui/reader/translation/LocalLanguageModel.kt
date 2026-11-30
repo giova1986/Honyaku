@@ -140,6 +140,12 @@ object LocalLanguageModel {
             val percent = (mutableState.value as? ModelState.Downloading)?.percent ?: 0
             throw NotReadyException("Downloading the Qwen model, $percent% of 1.6 GB")
         }
+        try {
+            // Loaded before LiteRT-LM looks for it, which otherwise logs its failed first lookup as an error
+            System.loadLibrary("litertlm_jni")
+        } catch (e: UnsatisfiedLinkError) {
+            throw IOException("The Qwen model could not start on this phone", e)
+        }
         // On the CPU, as the GPU held by a page's translation stalls the reader's own drawing for seconds
         return try {
             Engine(
