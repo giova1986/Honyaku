@@ -1,9 +1,12 @@
 package eu.kanade.tachiyomi.ui.more
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.result.ResultEffect
@@ -14,11 +17,15 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.EReaderMode
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,10 +39,13 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
 import mihon.presentation.core.util.isTabletUi
+import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.library.service.LibraryPreferences
 
 @Composable
 fun MoreTab() {
     val navigator = LocalNavigator.current
+    val context = LocalContext.current
     val isTabletUi = isTabletUi()
     val viewModel = metroViewModel<MoreViewModel>()
     val downloadQueueState by viewModel.downloadQueueState.collectAsState()
@@ -45,6 +55,14 @@ fun MoreTab() {
         onDownloadedOnlyChange = { viewModel.downloadedOnly = it },
         incognitoMode = viewModel.incognitoMode,
         onIncognitoModeChange = { viewModel.incognitoMode = it },
+        showAdultContent = viewModel.showAdultContent,
+        onShowAdultContentChange = { viewModel.showAdultContent = it },
+        eReaderMode = viewModel.eReaderMode,
+        onEReaderModeChange = {
+            viewModel.setEReaderMode(it)
+            // The theme is read when an activity starts
+            (context as? Activity)?.let { activity -> ActivityCompat.recreate(activity) }
+        },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
         onClickStats = { navigator.push(StatsRoute) },
@@ -67,10 +85,27 @@ fun MoreTab() {
 class MoreViewModel(
     private val downloadManager: DownloadManager,
     preferences: BasePreferences,
+    securityPreferences: SecurityPreferences,
+    private val uiPreferences: UiPreferences,
+    private val readerPreferences: ReaderPreferences,
+    private val libraryPreferences: LibraryPreferences,
+    private val downloadPreferences: DownloadPreferences,
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
     var incognitoMode by preferences.incognitoMode.asState(viewModelScope)
+    var showAdultContent by securityPreferences.showAdultContent.asState(viewModelScope)
+    val eReaderMode by uiPreferences.eReaderMode.asState(viewModelScope)
+
+    fun setEReaderMode(enabled: Boolean) {
+        EReaderMode.set(
+            enabled = enabled,
+            ui = uiPreferences,
+            reader = readerPreferences,
+            library = libraryPreferences,
+            download = downloadPreferences,
+        )
+    }
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
