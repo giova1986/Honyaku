@@ -7,6 +7,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +16,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import tachiyomi.domain.download.service.DownloadPreferences
 import kotlin.time.Duration.Companion.seconds
 
 @Inject
@@ -24,6 +27,8 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class)
 class DownloadQueueViewModel(
     private val downloadManager: DownloadManager,
+    downloadCache: DownloadCache,
+    private val downloadPreferences: DownloadPreferences,
 ) : ViewModel() {
 
     val state: StateFlow<List<DownloadQueueSection>> = downloadManager.queueState
@@ -37,6 +42,28 @@ class DownloadQueueViewModel(
 
     val isDownloaderRunning = downloadManager.isDownloaderRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
+
+    val downloadedChapterCount: StateFlow<Int> = downloadCache.changes
+        .onStart { emit(Unit) }
+        .map { downloadCache.getTotalDownloadCount() }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), 0)
+
+    val isDownloadAheadEnabled: StateFlow<Boolean> = downloadPreferences.autoDownloadWhileReading.changes()
+        .map { it > 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
+
+    fun setDownloadAhead(enabled: Boolean) {
+        downloadPreferences.autoDownloadWhileReading.set(if (enabled) DOWNLOAD_AHEAD_CHAPTERS else 0)
+    }
+
+    /** Restarts the downloader, which queues failed chapters again. */
+    fun retryFailed() {
+        viewModelScope.launch {
+            downloadManager.pauseDownloads()
+            downloadManager.startDownloads()
+        }
+    }
 
     fun startDownloads() {
         downloadManager.startDownloads()
@@ -102,6 +129,10 @@ class DownloadQueueViewModel(
                 section.downloads.sortedBy(selector).let { if (reverse) it.reversed() else it }
             },
         )
+    }
+
+    companion object {
+        const val DOWNLOAD_AHEAD_CHAPTERS = 3
     }
 }
 

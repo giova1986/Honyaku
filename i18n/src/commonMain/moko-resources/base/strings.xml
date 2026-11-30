@@ -1171,4 +1171,9 @@
     <string name="donationCampaign.paragraph3">Regardless, Mihon will continue to be maintained by me and the volunteers, and it will stay open source.</string>
     <string name="donationCampaign.contactPlatform">Discord</string>
     <string name="donationCampaign.dismiss">Dismiss</string>
+    <string name="download_storage_title">Phone storage</string>
+    <string name="download_free_space">%1$s free of %2$s</string>
+    <string name="download_ahead_title">Keep the next chapters ready</string>
+    <string name="download_ahead_summary">While you read a downloaded chapter, the next %1$d download on their own.</string>
+    <string name="download_failed_retry">Download failed</string>
 </resources>

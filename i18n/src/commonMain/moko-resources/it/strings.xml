@@ -974,4 +974,9 @@
     <string name="ext_not_loaded_dialog">Impossibile da caricare</string>
     <string name="ext_not_loaded_details">Perché non è caricata</string>
     <string name="ext_copy_stacktrace">Copia traccia di stack</string>
+    <string name="download_storage_title">Spazio sul telefono</string>
+    <string name="download_free_space">%1$s liberi su %2$s</string>
+    <string name="download_ahead_title">Tieni pronti i prossimi capitoli</string>
+    <string name="download_ahead_summary">Mentre leggi un capitolo scaricato, i %1$d successivi si scaricano da soli.</string>
+    <string name="download_failed_retry">Download non riuscito</string>
 </resources>
