@@ -10,6 +10,7 @@ import com.google.ai.edge.litertlm.SamplerConfig
 import logcat.LogPriority
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.appendingSink
 import okio.buffer
 import okio.sink
 import tachiyomi.core.common.util.system.logcat
@@ -18,6 +19,7 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -131,13 +133,19 @@ object LocalLanguageModel {
             try {
                 directory.mkdirs()
                 val partial = File(directory, "$MODEL_NAME.part")
-                partial.delete()
-                client.newCall(Request.Builder().url(MODEL_URL).build()).execute().use { response ->
+                // Picks up where a download cut off left it, as starting 1.6 GB over each time may never finish
+                val request = Request.Builder().url(MODEL_URL)
+                    .apply { if (partial.length() > 0) header("Range", "bytes=${partial.length()}-") }
+                    .build()
+                // The app's client gives a whole call 2 minutes, far less than the model takes to download
+                val downloadClient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
+                downloadClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    val total = response.body.contentLength()
+                    val resumed = response.code == HTTP_PARTIAL_CONTENT
+                    var written = if (resumed) partial.length() else 0L
+                    val total = response.body.contentLength().let { if (it > 0) it + written else -1L }
                     val source = response.body.source()
-                    partial.sink().buffer().use { sink ->
-                        var written = 0L
+                    (if (resumed) partial.appendingSink() else partial.sink()).buffer().use { sink ->
                         while (true) {
                             val read = source.read(sink.buffer, CHUNK_BYTES)
                             if (read == -1L) break
@@ -182,6 +190,7 @@ object LocalLanguageModel {
         "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
     private const val MAX_TOKENS = 2048
     private const val CHUNK_BYTES = 64L * 1024
+    private const val HTTP_PARTIAL_CONTENT = 206
 
     /** Keeps the prompt within what a small model reads well. */
     private const val MAX_GLOSSARY_TERMS = 40
