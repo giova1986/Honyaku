@@ -517,6 +517,9 @@
     <string name="reader_action_rotation">Rotation</string>
     <string name="reader_action_crop">Margins</string>
     <string name="reader_action_appearance">Appearance</string>
+    <string name="settings_section_reading">Reading</string>
+    <string name="settings_section_library">Library and downloads</string>
+    <string name="settings_section_app">App</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_ereader_summary">E-ink screen, page refresh, page keys</string>
     <string name="pref_ereader_mode">E-reader mode</string>
