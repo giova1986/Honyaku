@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
+import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
@@ -59,6 +60,7 @@ class PageTranslator(
     private val deepL = DeepLTextTranslator(onlineClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
+    private val opusMt = OpusMtTranslator(client, directory)
     private val painter = BubblePainter(
         ResourcesCompat.getFont(context, R.font.comic_neue_bold) ?: Typeface.DEFAULT_BOLD,
     )
@@ -193,6 +195,7 @@ class PageTranslator(
         mlKit.close()
         detector.close()
         mangaOcr.close()
+        opusMt.close()
     }
 
     /**
@@ -221,7 +224,7 @@ class PageTranslator(
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
             }
         } catch (e: Exception) {
-            // Out of free quota or offline, the page is still worth translating on the device
+            // Out of free quota or offline, the page is still worth translating with ML Kit
             logcat(LogPriority.WARN, e) { "${settings.engine} failed, translating with ML Kit" }
             record(settings.engine.name, e)
             val problem = if (e is RateLimitedException) {
@@ -294,6 +297,12 @@ class PageTranslator(
                 val texts = readTexts()
                 if (texts.isEmpty()) return emptyList()
                 withTranslations(texts, deepL.translate(texts.map { glossary.applyTo(it.text) }, settings))
+            }
+            TranslationEngine.OFFLINE_PLUS -> {
+                val texts = readTexts()
+                if (texts.isEmpty()) return emptyList()
+                val english = opusMt.toEnglish(texts.map { glossary.applyTo(it.text) }, settings.from)
+                withTranslations(texts, mlKit.translate(english, TranslateLanguage.ENGLISH, settings.to))
             }
         }
     }
@@ -388,6 +397,7 @@ class PageTranslator(
             TranslationEngine.GEMINI -> "gemini-${geminiModel.trim()}-$keepHonorifics-$soundEffects"
             TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
             TranslationEngine.DEEPL -> "deepl-$mangaOcr"
+            TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
         }
         return "$PAINTING-${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
     }

@@ -377,6 +377,7 @@ private fun EngineOptions(viewModel: ReaderSettingsViewModel, engine: Translatio
                 )
             }
         }
+        TranslationEngine.OFFLINE_PLUS -> Summary(stringResource(MR.strings.pref_offline_plus_summary))
         TranslationEngine.DEEPL -> {
             val apiKey by viewModel.preferences.deeplApiKey.collectAsState()
             Summary(stringResource(MR.strings.pref_deepl_summary))

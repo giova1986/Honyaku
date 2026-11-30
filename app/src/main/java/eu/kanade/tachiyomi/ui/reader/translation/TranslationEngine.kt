@@ -21,4 +21,7 @@ enum class TranslationEngine(val titleRes: StringResource) {
 
     /** DeepL, given the text read on the device. */
     DEEPL(MR.strings.translation_engine_deepl),
+
+    /** OPUS-MT translating to English on the device, then ML Kit from English, which it translates best from. */
+    OFFLINE_PLUS(MR.strings.translation_engine_offline_plus),
 }

@@ -50,22 +50,28 @@ class MlKitTextTranslator : Closeable {
         glossary: Glossary,
     ): List<TranslatedText> {
         if (blocks.isEmpty()) return emptyList()
+        // Names put in already translated mostly pass through ML Kit as the glossary has them
+        val translations = translate(blocks.map { glossary.applyTo(it.text) }, settings.from.language, settings.to)
+        return blocks.zip(translations).mapNotNull { (block, translated) ->
+            if (translated.isEmpty()) null else block.copy(text = translated)
+        }
+    }
 
-        val translator = translators.getOrPut(settings.from.language to settings.to) {
+    /**
+     * [texts] translated from the ML Kit language [from] to [to], in their order.
+     */
+    fun translate(texts: List<String>, from: String, to: String): List<String> {
+        if (from == to) return texts
+        val translator = translators.getOrPut(from to to) {
             Translation.getClient(
                 TranslatorOptions.Builder()
-                    .setSourceLanguage(settings.from.language)
-                    .setTargetLanguage(settings.to)
+                    .setSourceLanguage(from)
+                    .setTargetLanguage(to)
                     .build(),
             )
         }
-        awaitModel(settings.from.language to settings.to, translator)
-
-        return blocks.mapNotNull { block ->
-            // Names put in already translated mostly pass through ML Kit as the glossary has them
-            val translated = Tasks.await(translator.translate(glossary.applyTo(block.text))).trim()
-            if (translated.isEmpty()) null else block.copy(text = translated)
-        }
+        awaitModel(from to to, translator)
+        return texts.map { Tasks.await(translator.translate(it)).trim() }
     }
 
     /**

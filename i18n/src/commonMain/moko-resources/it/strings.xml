@@ -418,6 +418,8 @@
     <string name="pref_openrouter_summary">Un modello linguistico a tua scelta su OpenRouter traduce il testo letto sul telefono, con il contesto del capitolo letto finora. La chiave si crea su openrouter.ai. I modelli che finiscono con :free sono gratuiti.</string>
     <string name="pref_openrouter_api_key">Chiave API di OpenRouter</string>
     <string name="pref_openrouter_model">Modello OpenRouter</string>
+    <string name="translation_engine_offline_plus">Offline Plus</string>
+    <string name="pref_offline_plus_summary">Traduce sul telefono con i modelli OPUS-MT verso l\'inglese, poi con ML Kit nella tua lingua. Meglio di \"Sul dispositivo\" per giapponese, coreano e cinese, senza chiave e senza limiti. Serve un download di circa 110 MB per lingua la prima volta.</string>
     <string name="pref_deepl_summary">DeepL traduce il testo letto sul telefono. La chiave si crea su deepl.com, il piano gratuito permette 500.000 caratteri al mese.</string>
     <string name="pref_deepl_api_key">Chiave API di DeepL</string>
     <string name="pref_series_engine">Traduttore per questa serie</string>
