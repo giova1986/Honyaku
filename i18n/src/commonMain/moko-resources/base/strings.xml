@@ -534,6 +534,10 @@
     <string name="pref_openrouter_summary">A language model of your choice on OpenRouter translates the text read on the device, with the chapter so far as context. Get a key at openrouter.ai. Models ending in :free cost nothing.</string>
     <string name="pref_openrouter_api_key">OpenRouter API key</string>
     <string name="pref_openrouter_model">OpenRouter model</string>
+    <string name="translation_engine_offline_plus">Offline Plus</string>
+    <string name="translation_engine_local_llm">Qwen on the device</string>
+    <string name="pref_offline_plus_summary">Translates on the device with OPUS-MT models to English, then with ML Kit to your language. Better than On the device for Japanese, Korean and Chinese, with no key and no limit. Needs a one time download of about 110 MB per language.</string>
+    <string name="pref_local_llm_summary">A small language model (Qwen 2.5, 1.5B) translates on the device with the whole page as context, with no key and no limit. Slower, several seconds a page, and it warms the phone. The model is 1.6 GB, downloaded in the background the first time: use Wi-Fi. Until it\'s there, pages are translated with ML Kit.</string>
     <string name="pref_deepl_summary">DeepL translates the text read on the device. Get a key at deepl.com, the free plan allows 500,000 characters a month.</string>
     <string name="pref_deepl_api_key">DeepL API key</string>
     <string name="pref_series_engine">Translator for this series</string>

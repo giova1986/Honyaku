@@ -11,13 +11,9 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
-import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
-import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.DiskUtil.NOMEDIA_FILE
 import eu.kanade.tachiyomi.util.storage.saveTo
@@ -30,7 +26,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -57,8 +52,6 @@ import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
 import nl.adaptivity.xmlutil.serialization.XML
 import okhttp3.Response
-import okio.Buffer
-import okio.source
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
@@ -95,8 +88,7 @@ class Downloader(
     private val getTracks: GetTracks,
     private val store: DownloadStore,
     private val notifier: DownloadNotifier,
-    private val readerPreferences: ReaderPreferences,
-    private val networkHelper: NetworkHelper,
+    private val translator: DownloadTranslator,
 ) {
     /**
      * Queue where active downloads are kept.
@@ -411,35 +403,6 @@ class Downloader(
     }
 
     /**
-     * Translates the pages of [download] in [tmpDir] in order, when the user reads translated and wants downloads
-     * translated, so the reader finds them ready and Gemini has the whole chapter so far as context. A page that
-     * fails is left for the reader to translate.
-     */
-    private suspend fun translateChapter(download: Download, tmpDir: UniFile) {
-        val settings = readerPreferences.translationSettings(download.manga.id)
-        if (!settings.enabled || !readerPreferences.translateDownloads.get()) return
-        val pages = tmpDir.listFiles().orEmpty()
-            .filter { file -> file.isFile && ImageUtil.isImage(file.name) { file.openInputStream() } }
-            .sortedBy { it.name }
-        try {
-            withContext(Dispatchers.IO) {
-                val glossaries = SeriesGlossaries(readerPreferences)
-                PageTranslator(context, networkHelper.client, glossaries).use { translator ->
-                    pages.forEach { page ->
-                        ensureActive()
-                        val image = Buffer().apply { page.openInputStream().source().use { writeAll(it) } }
-                        translator.translatePage(image, settings, download.chapter)
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            // The chapter is downloaded already, and the reader translates what's left
-            if (e is CancellationException) throw e
-            logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
-        }
-    }
-
-    /**
      * Downloads a chapter.
      *
      * @param download the chapter to be downloaded.
@@ -529,8 +492,6 @@ class Downloader(
                 return
             }
 
-            translateChapter(download, tmpDir)
-
             createComicInfoFile(
                 tmpDir,
                 download.manga,
@@ -549,6 +510,7 @@ class Downloader(
             DiskUtil.createNoMediaFile(tmpDir, context)
 
             download.status = Download.State.DOWNLOADED
+            translator.enqueue(download)
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             // If the page list threw, it will resume here

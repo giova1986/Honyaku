@@ -130,6 +130,20 @@ data object SettingsTranslationScreen : SearchableSettings {
                 ),
             ),
             Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_offline_plus),
+                visible = engine == TranslationEngine.OFFLINE_PLUS,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_offline_plus_summary)),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_local_llm),
+                visible = engine == TranslationEngine.LOCAL_LLM,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_local_llm_summary)),
+                ),
+            ),
+            Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_deepl),
                 visible = engine == TranslationEngine.DEEPL,
                 preferenceItems = listOf(

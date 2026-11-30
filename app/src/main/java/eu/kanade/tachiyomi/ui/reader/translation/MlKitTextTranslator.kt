@@ -11,7 +11,10 @@ import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import java.io.Closeable
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Reads the text of a page and translates it a speech bubble at a time, all on the device. Nothing leaves it but the
@@ -21,6 +24,10 @@ class MlKitTextTranslator : Closeable {
 
     private val recognizers = ConcurrentHashMap<TranslationSource, TextRecognizer>()
     private val translators = ConcurrentHashMap<Pair<String, String>, Translator>()
+    private val readyModels = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
+    @Volatile
+    private var retryModelsAt = 0L
 
     /**
      * The text of [bitmap], untranslated: lines within one of [regions] are read together, while other lines are
@@ -43,22 +50,45 @@ class MlKitTextTranslator : Closeable {
         glossary: Glossary,
     ): List<TranslatedText> {
         if (blocks.isEmpty()) return emptyList()
+        // Names put in already translated mostly pass through ML Kit as the glossary has them
+        val translations = translate(blocks.map { glossary.applyTo(it.text) }, settings.from.language, settings.to)
+        return blocks.zip(translations).mapNotNull { (block, translated) ->
+            if (translated.isEmpty()) null else block.copy(text = translated)
+        }
+    }
 
-        val translator = translators.getOrPut(settings.from.language to settings.to) {
+    /**
+     * [texts] translated from the ML Kit language [from] to [to], in their order.
+     */
+    fun translate(texts: List<String>, from: String, to: String): List<String> {
+        if (from == to) return texts
+        val translator = translators.getOrPut(from to to) {
             Translation.getClient(
                 TranslatorOptions.Builder()
-                    .setSourceLanguage(settings.from.language)
-                    .setTargetLanguage(settings.to)
+                    .setSourceLanguage(from)
+                    .setTargetLanguage(to)
                     .build(),
             )
         }
-        Tasks.await(translator.downloadModelIfNeeded())
+        awaitModel(from to to, translator)
+        return texts.map { Tasks.await(translator.translate(it)).trim() }
+    }
 
-        return blocks.mapNotNull { block ->
-            // Names put in already translated mostly pass through ML Kit as the glossary has them
-            val translated = Tasks.await(translator.translate(glossary.applyTo(block.text))).trim()
-            if (translated.isEmpty()) null else block.copy(text = translated)
+    /**
+     * Waits for the language model of [languages] to be on the device. ML Kit waits for a connection to download
+     * it rather than failing, which offline would leave the page loading forever, so the wait is cut short and
+     * isn't tried again for a while.
+     */
+    private fun awaitModel(languages: Pair<String, String>, translator: Translator) {
+        if (languages in readyModels) return
+        if (System.currentTimeMillis() < retryModelsAt) throw IOException(MODEL_MISSING)
+        try {
+            Tasks.await(translator.downloadModelIfNeeded(), MODEL_WAIT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: TimeoutException) {
+            retryModelsAt = System.currentTimeMillis() + MODEL_RETRY_MILLIS
+            throw IOException(MODEL_MISSING, e)
         }
+        readyModels += languages
     }
 
     override fun close() {
@@ -146,5 +176,8 @@ class MlKitTextTranslator : Closeable {
 
     private companion object {
         const val MIN_OVERLAP = 0.5f
+        const val MODEL_WAIT_SECONDS = 30L
+        const val MODEL_RETRY_MILLIS = 60_000L
+        const val MODEL_MISSING = "ML Kit language model not downloaded, it needs a connection once"
     }
 }

@@ -314,6 +314,7 @@ dependencies {
     // On-device OCR and translation of pages
     implementation(libs.bundles.mlkit)
     implementation(libs.onnxruntime.android)
+    implementation(libs.litertlm.android)
 
     // Logging
     implementation(libs.logcat)
