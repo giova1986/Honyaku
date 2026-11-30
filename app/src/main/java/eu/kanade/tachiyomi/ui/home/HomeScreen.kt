@@ -18,12 +18,9 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -44,10 +41,9 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.foryou.ForYouTab
-import eu.kanade.tachiyomi.ui.library.HISTORY_PAGE
-import eu.kanade.tachiyomi.ui.library.LIBRARY_PAGE
-import eu.kanade.tachiyomi.ui.library.LibraryAndHistory
+import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
+import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.collectLatest
@@ -158,7 +154,6 @@ sealed interface TopLevelRoute : NavKey {
 @Composable
 fun HomeScreen() {
     val tabNavigator = rememberNavigator(TopLevelRoute.ForYou)
-    var libraryPage by rememberSaveable { mutableIntStateOf(LIBRARY_PAGE) }
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
@@ -212,11 +207,15 @@ fun HomeScreen() {
                 }
 
                 entry<TopLevelRoute.Library> {
-                    LibraryAndHistory(page = libraryPage, onPageChange = { libraryPage = it })
+                    LibraryTab()
                 }
 
                 entry<TopLevelRoute.Updates> {
                     UpdatesTab()
+                }
+
+                entry<TopLevelRoute.History> {
+                    HistoryTab()
                 }
 
                 entry<TopLevelRoute.Browse> {
@@ -233,15 +232,11 @@ fun HomeScreen() {
     ResultEffect<TabEvent> {
         val route = when (it) {
             is TabEvent.Library -> {
-                libraryPage = LIBRARY_PAGE
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 TopLevelRoute.Library
             }
             TabEvent.Updates -> TopLevelRoute.Updates
-            TabEvent.History -> {
-                libraryPage = HISTORY_PAGE
-                TopLevelRoute.Library
-            }
+            TabEvent.History -> TopLevelRoute.History
             is TabEvent.Browse -> {
                 if (it.toExtensions) resultEventBus.sendResult(BrowseShowExtensionsEvent)
                 TopLevelRoute.Browse
@@ -375,7 +370,7 @@ private val spec = materialFadeThroughIn(
     durationMillis = TabFadeDuration,
 ) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
 
-// History is the second page of the Library tab.
+// History stays reachable from the Home "Continue reading" rail.
 private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.ForYou,
     TopLevelRoute.Updates,
