@@ -32,6 +32,7 @@ fun ForYouTab() {
 
     val viewModel = metroViewModel<ForYouViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isAdultContentShown by viewModel.isAdultContentShown.collectAsStateWithLifecycle()
     val translatedIds by produceState(emptySet<Long>(), state) {
         value = withContext(Dispatchers.IO) { translatedMangaIds(context) }
     }
@@ -39,6 +40,8 @@ fun ForYouTab() {
     ForYouScreen(
         state = state,
         translatedMangaIds = translatedIds,
+        isAdultContentShown = isAdultContentShown,
+        onToggleAdultContent = viewModel::toggleAdultContent,
         onContinue = { recent ->
             scope.launch {
                 val chapter = viewModel.getResumeChapter(recent)

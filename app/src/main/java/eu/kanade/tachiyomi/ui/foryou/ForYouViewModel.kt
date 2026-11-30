@@ -8,6 +8,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.manga.AdultContent
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import kotlinx.coroutines.Dispatchers
@@ -40,12 +41,21 @@ class ForYouViewModel(
     private val downloadManager: DownloadManager,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
+    private val adultContent: AdultContent,
 ) : ViewModel() {
 
+    val isAdultContentShown: StateFlow<Boolean> = adultContent.isShown
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     val state: StateFlow<State> = combine(
-        getHistory.subscribe("").map { history -> history.distinctBy { it.mangaId }.take(RAIL_SIZE) },
-        getUpdates.subscribe(read = false, after = Clock.System.now() - NEW_CHAPTERS_WINDOW),
-        getLibraryManga.subscribe(),
+        adultContent.hideFromMangaId(getHistory.subscribe("").map { it.distinctBy { recent -> recent.mangaId } }) {
+            it.mangaId
+        }
+            .map { it.take(RAIL_SIZE) },
+        adultContent.hideFromMangaId(
+            getUpdates.subscribe(read = false, after = Clock.System.now() - NEW_CHAPTERS_WINDOW),
+        ) { it.mangaId },
+        adultContent.hideFromManga(getLibraryManga.subscribe()) { it.manga },
         downloadCache.changes,
     ) { recent, updates, library, _ ->
         val hero = recent.firstOrNull()
@@ -73,6 +83,10 @@ class ForYouViewModel(
     }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
+
+    fun toggleAdultContent() {
+        adultContent.toggle()
+    }
 
     suspend fun getResumeChapter(recent: HistoryWithRelations): Chapter? {
         return getNextChapters.await(recent.mangaId, recent.chapterId, onlyUnread = false).firstOrNull()

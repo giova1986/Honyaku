@@ -17,6 +17,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
+import eu.kanade.domain.manga.AdultContent
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.UpdatesUiModel
 import eu.kanade.tachiyomi.data.download.DownloadCache
@@ -81,6 +82,7 @@ class UpdatesViewModel(
     private val getChapter: GetChapter,
     private val libraryPreferences: LibraryPreferences,
     private val updatesPreferences: UpdatesPreferences,
+    private val adultContent: AdultContent,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -165,7 +167,7 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow()
             .distinctUntilChanged()
             .flatMapLatest {
-                getUpdates.subscribe(
+                val updates = getUpdates.subscribe(
                     Clock.System.now().minus(3, DateTimeUnit.MONTH, TimeZone.currentSystemDefault()),
                     unread = it.filterUnread.toBooleanOrNull(),
                     started = it.filterStarted.toBooleanOrNull(),
@@ -174,6 +176,7 @@ class UpdatesViewModel(
                     includedCategories = it.filterIncludedCategories,
                     excludedCategories = it.filterExcludedCategories,
                 ).distinctUntilChanged()
+                adultContent.hideFromMangaId(updates) { update -> update.mangaId }
             },
         downloadCache.changes.pausedWhileUnsubscribed(),
         downloadManager.queueState.pausedWhileUnsubscribed(),
