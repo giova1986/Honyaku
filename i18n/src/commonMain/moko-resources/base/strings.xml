@@ -510,6 +510,17 @@
     <string name="pref_category_reading_mode">Reading mode</string>
     <string name="pref_category_translation">Translation</string>
     <string name="pref_translation_summary">Speech bubble language, translator, Gemini key</string>
+    <string name="pref_category_ereader">E-reader</string>
+    <string name="pref_ereader_summary">E-ink screen, page refresh, page keys</string>
+    <string name="pref_ereader_mode">E-reader mode</string>
+    <string name="pref_ereader_mode_summary">Black and white theme, no animations, paged reading, refresh every 5 pages</string>
+    <string name="pref_ereader_mode_detected">E-ink screen detected. Black and white theme, no animations, paged reading, refresh every 5 pages</string>
+    <string name="pref_ereader_screen">Screen</string>
+    <string name="pref_ereader_turning">Turning pages</string>
+    <string name="pref_ereader_keys_summary">Page keys always turn pages; volume keys only with this on</string>
+    <string name="ereader_offer_title">Use the e-reader mode?</string>
+    <string name="ereader_offer_text">This looks like an e-ink device. The e-reader mode sets a black and white theme, turns off animations, reads page by page and refreshes the screen every 5 pages. You can change it in Settings, E-reader.</string>
+    <string name="ereader_offer_enable">Turn on</string>
     <string name="pref_translate_pages">Translate pages</string>
     <string name="pref_translate_pages_summary">The text of speech bubbles is read and translated on this device. Each language is downloaded once, then translation works offline.</string>
     <string name="pref_translate_downloads">Translate downloaded chapters</string>

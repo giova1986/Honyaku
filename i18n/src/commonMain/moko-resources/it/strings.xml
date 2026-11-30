@@ -399,6 +399,17 @@
     <string name="pref_category_reading_mode">Modalità di lettura</string>
     <string name="pref_category_translation">Traduzione</string>
     <string name="pref_translation_summary">Lingua dei fumetti, traduttore, chiave Gemini</string>
+    <string name="pref_category_ereader">E-reader</string>
+    <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
+    <string name="pref_ereader_mode">Modalità e-reader</string>
+    <string name="pref_ereader_mode_summary">Tema bianco e nero, niente animazioni, lettura a pagine, refresh ogni 5 pagine</string>
+    <string name="pref_ereader_mode_detected">Schermo e-ink rilevato. Tema bianco e nero, niente animazioni, lettura a pagine, refresh ogni 5 pagine</string>
+    <string name="pref_ereader_screen">Schermo</string>
+    <string name="pref_ereader_turning">Girare pagina</string>
+    <string name="pref_ereader_keys_summary">I tasti pagina girano sempre pagina; i tasti volume solo con questa opzione</string>
+    <string name="ereader_offer_title">Usare la modalità e-reader?</string>
+    <string name="ereader_offer_text">Sembra un dispositivo e-ink. La modalità e-reader imposta un tema bianco e nero, spegne le animazioni, legge una pagina alla volta e fa il refresh dello schermo ogni 5 pagine. Puoi cambiarla in Impostazioni, E-reader.</string>
+    <string name="ereader_offer_enable">Attiva</string>
     <string name="pref_translate_pages">Traduci le pagine</string>
     <string name="pref_translate_pages_summary">Il testo dei fumetti viene letto e tradotto su questo dispositivo. Ogni lingua viene scaricata una volta, poi la traduzione funziona offline.</string>
     <string name="pref_translate_downloads">Traduci i capitoli scaricati</string>

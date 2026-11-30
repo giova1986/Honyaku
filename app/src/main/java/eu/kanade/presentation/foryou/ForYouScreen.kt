@@ -36,12 +36,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +53,7 @@ import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.ui.foryou.ForYouViewModel
 import kotlinx.coroutines.delay
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
@@ -68,6 +71,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
 import kotlin.time.Duration.Companion.seconds
 import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
 
@@ -252,8 +256,11 @@ private fun HeroPager(
 ) {
     val pagerState = rememberPagerState { heroes.size }
     val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(pagerState, heroes.size, isDragged) {
-        if (heroes.size < 2 || isDragged) return@LaunchedEffect
+    val context = LocalContext.current
+    // Moving pictures leave ghosts on an e-ink screen
+    val eReaderMode by remember { context.appGraph.uiPreferences.eReaderMode }.collectAsState()
+    LaunchedEffect(pagerState, heroes.size, isDragged, eReaderMode) {
+        if (heroes.size < 2 || isDragged || eReaderMode) return@LaunchedEffect
         while (true) {
             delay(HERO_AUTO_SCROLL)
             pagerState.animateScrollToPage((pagerState.currentPage + 1) % heroes.size)
