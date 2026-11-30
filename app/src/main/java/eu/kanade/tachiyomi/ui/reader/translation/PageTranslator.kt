@@ -283,7 +283,8 @@ class PageTranslator(
     }
 
     /**
-     * The other online engines [settings] have a key for, and Google Translate, which needs none, in the order they're asked when [settings]' engine fails.
+     * The other online engines [settings] have a key for, and Google Translate, which needs none, in the order
+     * they're asked when [settings]' engine fails.
      */
     private fun fallbackEngines(settings: TranslationSettings): List<TranslationEngine> {
         if (!settings.fallback) return emptyList()
