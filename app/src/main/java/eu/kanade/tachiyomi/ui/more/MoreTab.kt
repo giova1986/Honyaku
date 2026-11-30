@@ -31,6 +31,7 @@ import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.SourceToolsRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
 import mihon.presentation.core.util.isTabletUi
@@ -56,6 +57,7 @@ fun MoreTab() {
         onClickDataAndStorage = {
             navigator.openSettings(SettingsDataScreen, isTabletUi)
         },
+        onClickSourceTools = { navigator.push(SourceToolsRoute) },
         onClickSettings = { navigator.openSettings(twoPane = isTabletUi) },
         onClickSupport = { navigator.push(SupportUsRoute) },
         onClickAbout = { navigator.openSettings(AboutRoute, isTabletUi) },

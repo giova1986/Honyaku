@@ -399,6 +399,9 @@
     <string name="pref_category_reading_mode">Modalità di lettura</string>
     <string name="pref_category_translation">Traduzione</string>
     <string name="pref_translation_summary">Lingua dei fumetti, traduttore, chiave Gemini</string>
+    <string name="label_explore">Esplora</string>
+    <string name="label_source_tools">Estensioni e migrazione</string>
+    <string name="label_source_tools_summary">Aggiungi sorgenti, aggiorna estensioni, sposta manga tra sorgenti</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
     <string name="pref_ereader_mode">Modalità e-reader</string>

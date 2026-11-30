@@ -41,13 +41,13 @@ import androidx.navigation3.runtime.result.ResultEffect
 import eu.kanade.presentation.components.EReaderOfferDialog
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.foryou.ForYouTab
 import eu.kanade.tachiyomi.ui.library.HISTORY_PAGE
 import eu.kanade.tachiyomi.ui.library.LIBRARY_PAGE
 import eu.kanade.tachiyomi.ui.library.LibraryAndHistory
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
+import eu.kanade.tachiyomi.ui.library.UPDATES_PAGE
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.collectLatest
@@ -59,6 +59,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.NavigatorDisplay
+import mihon.core.navigation.SourceToolsRoute
 import mihon.core.navigation.rememberNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Home
@@ -136,7 +137,7 @@ sealed interface TopLevelRoute : NavKey {
             val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_enter)
             val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_exit)
             return TabOptions(
-                title = stringResource(MR.strings.browse),
+                title = stringResource(MR.strings.label_explore),
                 icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
             )
         }
@@ -236,15 +237,15 @@ fun HomeScreen() {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 TopLevelRoute.Library
             }
-            TabEvent.Updates -> TopLevelRoute.Updates
+            TabEvent.Updates -> {
+                libraryPage = UPDATES_PAGE
+                TopLevelRoute.Library
+            }
             TabEvent.History -> {
                 libraryPage = HISTORY_PAGE
                 TopLevelRoute.Library
             }
-            is TabEvent.Browse -> {
-                if (it.toExtensions) resultEventBus.sendResult(BrowseShowExtensionsEvent)
-                TopLevelRoute.Browse
-            }
+            is TabEvent.Browse -> if (it.toExtensions) TopLevelRoute.More else TopLevelRoute.Browse
             is TabEvent.More -> TopLevelRoute.More
         }
         tabNavigator.replaceAll(route)
@@ -254,6 +255,9 @@ fun HomeScreen() {
         }
         if (it is TabEvent.More && it.toDownloads) {
             navigator.push(DownloadQueueRoute)
+        }
+        if (it is TabEvent.Browse && it.toExtensions) {
+            navigator.push(SourceToolsRoute)
         }
     }
 }
@@ -305,7 +309,7 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
     val count by produceState(initialValue = 0, tab) {
         val graph = context.appGraph
         when (tab) {
-            is TopLevelRoute.Updates -> {
+            is TopLevelRoute.Library -> {
                 combine(
                     graph.libraryPreferences.newShowUpdatesCount.changes(),
                     graph.libraryPreferences.newUpdatesCount.changes(),
@@ -315,7 +319,7 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
                     .collectLatest { value = it }
             }
 
-            is TopLevelRoute.Browse -> {
+            is TopLevelRoute.More -> {
                 graph.sourcePreferences.extensionUpdatesCount.changes()
                     .collectLatest { value = it }
             }
@@ -327,13 +331,13 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
     return {
         Badge {
             val desc = when (tab) {
-                is TopLevelRoute.Updates -> pluralStringResource(
+                is TopLevelRoute.Library -> pluralStringResource(
                     MR.plurals.notification_chapters_generic,
                     count = count,
                     count,
                 )
 
-                is TopLevelRoute.Browse -> pluralStringResource(
+                is TopLevelRoute.More -> pluralStringResource(
                     MR.plurals.update_check_notification_ext_updates,
                     count = count,
                     count,
@@ -374,11 +378,10 @@ private val spec = materialFadeThroughIn(
     durationMillis = TabFadeDuration,
 ) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
 
-// History is the second page of the Library tab.
+// Updates and History are pages of the Library tab.
 private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.ForYou,
-    TopLevelRoute.Updates,
-    TopLevelRoute.Browse,
     TopLevelRoute.Library,
+    TopLevelRoute.Browse,
     TopLevelRoute.More,
 )
