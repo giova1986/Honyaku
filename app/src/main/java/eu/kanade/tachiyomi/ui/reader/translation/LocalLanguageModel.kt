@@ -251,8 +251,10 @@ object LocalLanguageModel {
             append("in natural, spoken $to, short enough to fit the original bubble, and nothing else. ")
             append(settings.honorificsRule())
             if (glossary.terms.isNotEmpty()) {
-                append("\nAlways translate these names as given, as original = translation:\n")
-                append(Glossary(glossary.terms.entries.take(MAX_GLOSSARY_TERMS).associate { it.toPair() }).format())
+                val kept = glossary.take(MAX_GLOSSARY_TERMS)
+                append("\n")
+                append(kept.promptIntro())
+                append(kept.format())
             }
         }
     }

@@ -492,7 +492,7 @@
     <string name="pref_gemini_models_failed">Impossibile leggere i modelli (%1$s). Scrivi il nome del modello.</string>
     <string name="pref_translation_glossary">Glossario della serie</string>
     <string name="pref_translation_glossary_summary">%1$d nomi e termini tradotti sempre allo stesso modo</string>
-    <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Gemini aggiunge da solo i nomi che trova. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
+    <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Dopo una | puoi descrivere un personaggio, per esempio ♂ o ♀ per il genere, e i traduttori ne accordano le battute. I traduttori aggiungono da soli i nomi e i generi che trovano. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
     <string name="pref_translation_correct">Correggi questa pagina</string>
     <string name="pref_translation_correct_summary">Cambia la traduzione di un balloon nella pagina che stai leggendo. Per confrontarla con l\'originale tocca il mappamondo nel menu.</string>
     <string name="pref_dual_page_shift">Affianca la copertina alla pagina seguente</string>

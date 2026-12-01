@@ -54,14 +54,18 @@ class GeminiTextTranslator(
         settings: TranslationSettings,
         chapterId: Long?,
         glossary: Glossary,
-    ): Pair<List<TranslatedText>, Map<String, String>> {
+    ): Pair<List<TranslatedText>, Glossary> {
         val lines = chapterId?.let { chapterLines.getOrPut(it) { ArrayDeque() } }
         val translations = mutableListOf<TranslatedText>()
         val names = mutableMapOf<String, String>()
+        val genders = mutableMapOf<String, String>()
         forEachTile(bitmap) { top, tile ->
             val context = lines?.let { synchronized(it) { it.joinToString("\n") } }.orEmpty()
             val page = request(tile, settings, chapterId, context, glossary)
-            page.names.forEach { names[it.original.trim()] = it.translation.trim() }
+            page.names.forEach { name ->
+                names[name.original.trim()] = name.translation.trim()
+                Glossary.genderNote(name.gender)?.let { genders[name.original.trim()] = it }
+            }
             val bubbles = page.bubbles
             bubbles.mapNotNullTo(translations) { bubble ->
                 val (yMin, xMin, yMax, xMax) = bubble.box.takeIf { it.size == 4 } ?: return@mapNotNullTo null
@@ -92,7 +96,7 @@ class GeminiTextTranslator(
                 }
             }
         }
-        return translations to names
+        return translations to Glossary(names, genders)
     }
 
     /**
@@ -255,9 +259,10 @@ class GeminiTextTranslator(
             append("Only when the translation loses a pun, a play on words, a cultural reference or a meaning the ")
             append("reader should know, give a one-sentence translator's note in $to as note; else leave it empty. ")
             append("Also list in names every character, place or other proper name on the pages, with how you ")
-            append("translated it.")
+            append("translated it and, for a character whose gender the art or the story shows, gender.")
             if (glossary.terms.isNotEmpty()) {
-                append("\n\nAlways translate these names and terms as given, as original = translation:\n")
+                append("\n\n")
+                append(glossary.promptIntro())
                 append(glossary.format())
             }
             if (context.isNotEmpty()) {
@@ -325,7 +330,7 @@ class GeminiTextTranslator(
     private data class Page(val bubbles: List<Bubble> = emptyList(), val names: List<Name> = emptyList())
 
     @Serializable
-    private data class Name(val original: String = "", val translation: String = "")
+    private data class Name(val original: String = "", val translation: String = "", val gender: String = "")
 
     @Serializable
     private data class Bubble(
@@ -403,6 +408,14 @@ class GeminiTextTranslator(
                         putJsonObject("properties") {
                             putJsonObject("original") { put("type", "STRING") }
                             putJsonObject("translation") { put("type", "STRING") }
+                            putJsonObject("gender") {
+                                put("type", "STRING")
+                                putJsonArray("enum") {
+                                    add("male")
+                                    add("female")
+                                    add("unknown")
+                                }
+                            }
                         }
                         putJsonArray("required") {
                             add("original")
