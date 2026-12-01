@@ -146,6 +146,7 @@ private fun NoChapterNotification(
 ) {
     OutlinedCard(
         modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardColor,
     ) {
         Row(
@@ -175,6 +176,7 @@ private fun ChapterGapWarning(
 ) {
     OutlinedCard(
         modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardColor,
     ) {
         Row(
