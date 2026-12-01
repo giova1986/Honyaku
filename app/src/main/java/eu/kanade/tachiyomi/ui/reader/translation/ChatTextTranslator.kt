@@ -99,6 +99,9 @@ class ChatTextTranslator(
             append("scanlator would so it fits the original bubble, dropping filler before meaning, ")
             append("and \"names\", an array of {\"original\", \"translation\"} for every character, place or other ")
             append("proper name. Keep names and tone consistent with the story so far. ")
+            append("$from often doesn't show gender where $to does: give adjectives, participles and forms of ")
+            append("address the gender of the speaker and listener as the story so far shows it, and word a line ")
+            append("neutrally when it can't be told. ")
             append(settings.honorificsRule())
             if (glossary.terms.isNotEmpty()) {
                 append("\n\nAlways translate these names and terms as given, as original = translation:\n")
