@@ -154,7 +154,14 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             if (activity.viewModel.state.value.menuVisible || general.longTapEnabled) {
                 val item = adapter.items.getOrNull(pager.currentItem)
                 if (item is ReaderPage) {
-                    activity.onPageLongTap(item)
+                    // Two pages side by side are one image, whose points aren't those of either page
+                    val point = if (pairsPages) {
+                        null
+                    } else {
+                        pager.children.filterIsInstance<PagerPageHolder>().find { it.item == item }
+                            ?.imagePointAt(it.rawX, it.rawY)
+                    }
+                    activity.onPageLongTap(item, point)
                     return@f true
                 }
             }

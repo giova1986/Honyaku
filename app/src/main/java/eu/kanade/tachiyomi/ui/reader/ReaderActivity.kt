@@ -1,14 +1,19 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import android.app.Dialog
 import android.app.assist.AssistContent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PointF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -113,6 +118,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
@@ -813,11 +819,35 @@ class ReaderActivity : BaseActivity() {
     }
 
     /**
-     * Called from the viewer whenever a [page] is long clicked. A bottom sheet with a list of
-     * actions to perform is shown.
+     * Called from the viewer whenever a [page] is long clicked. On a translated bubble at [point] of the page's
+     * image, the bubble is shown enlarged, for small lettering; elsewhere a bottom sheet with a list of actions
+     * to perform is shown.
      */
-    fun onPageLongTap(page: ReaderPage) {
-        viewModel.openPageDialog(page)
+    fun onPageLongTap(page: ReaderPage, point: PointF? = null) {
+        if (point == null || !settingsViewModel.translation.value.enabled) {
+            viewModel.openPageDialog(page)
+            return
+        }
+        lifecycleScope.launch {
+            val bubble = withContext(Dispatchers.IO) {
+                settingsViewModel.pageTranslator.bubbleAt(page.chapter.chapter.id, page.index, point.x, point.y)
+            }
+            if (bubble == null) viewModel.openPageDialog(page) else showBubble(bubble)
+        }
+    }
+
+    private fun showBubble(bubble: Bitmap) {
+        val dialog = Dialog(this)
+        val image = ImageView(this).apply {
+            setImageBitmap(bubble)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setOnClickListener { dialog.dismiss() }
+        }
+        dialog.setContentView(image)
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.setOnDismissListener { bubble.recycle() }
+        dialog.show()
     }
 
     /**

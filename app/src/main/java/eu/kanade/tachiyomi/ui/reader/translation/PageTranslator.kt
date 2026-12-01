@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.ui.reader.translation
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.Build
 import androidx.core.content.res.ResourcesCompat
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.R
@@ -238,6 +240,34 @@ class PageTranslator(
     fun translationsOf(chapterId: Long, pageIndex: Int): List<TranslatedText>? {
         val name = shown[chapterId to pageIndex] ?: return null
         return readTexts(File(pages, "$name.json"))
+    }
+
+    /**
+     * The translated bubble of the page at [pageIndex] of [chapterId] that holds the image point [x], [y], cut
+     * from the saved page with a margin, to be shown enlarged; or null when there's none there. Blocking.
+     */
+    fun bubbleAt(chapterId: Long, pageIndex: Int, x: Float, y: Float): Bitmap? {
+        val name = shown[chapterId to pageIndex] ?: return null
+        val image = File(pages, "$name.jpg").takeIf(File::exists) ?: return null
+        val translation = readTexts(File(pages, "$name.json")).orEmpty()
+            .filter { (it.bubble ?: it.bounds).contains(x.toInt(), y.toInt()) }
+            // The smallest, for a caption drawn inside a bigger box
+            .minByOrNull { (it.bubble ?: it.bounds).let { area -> area.width() * area.height() } }
+            ?: return null
+        val area = Rect(translation.bubble ?: translation.bounds)
+        val decoder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            BitmapRegionDecoder.newInstance(image.path)
+        } else {
+            @Suppress("DEPRECATION")
+            BitmapRegionDecoder.newInstance(image.path, false)
+        }
+        return try {
+            area.inset(-area.width() / ZOOM_MARGIN, -area.height() / ZOOM_MARGIN)
+            if (!area.intersect(0, 0, decoder.width, decoder.height)) return null
+            decoder.decodeRegion(area, null)
+        } finally {
+            decoder.recycle()
+        }
     }
 
     /**
@@ -673,6 +703,9 @@ class PageTranslator(
         const val MAX_ERRORS = 20
         const val MAX_CAUSES = 4
         const val MAX_FRAMES = 8
+
+        /** A bubble shown enlarged gets a tenth of its size around it, so it's seen where it sits. */
+        const val ZOOM_MARGIN = 10
         const val MIN_TEXTS_TO_CHECK = 3
         const val MIN_TEXT_COVER = 0.3f
         const val ONLINE_READ_TIMEOUT_SECONDS = 120L
