@@ -24,7 +24,6 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryContent
-import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
@@ -65,7 +64,6 @@ fun LibraryTab() {
     val viewModel = metroViewModel<LibraryViewModel>()
     val settingsViewModel = metroViewModel<LibrarySettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val lastRead by viewModel.lastRead.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -190,26 +188,6 @@ fun LibraryTab() {
                     getDisplayMode = { viewModel.getDisplayMode() },
                     getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                     getItemsForCategory = { state.getItemsForCategory(it) },
-                    // Only series still in the library, so hidden 18+ series stay hidden
-                    header = lastRead
-                        ?.takeIf {
-                            state.searchQuery.isNullOrEmpty() &&
-                                !state.selectionMode &&
-                                it.mangaId in state.libraryData.favoritesById
-                        }
-                        ?.let { resume ->
-                            @Composable {
-                                LibraryHero(
-                                    history = resume,
-                                    onClickResume = {
-                                        context.startActivity(
-                                            ReaderActivity.newIntent(context, resume.mangaId, resume.chapterId),
-                                        )
-                                    },
-                                    onClickManga = { navigator.push(MangaRoute(resume.mangaId)) },
-                                )
-                            }
-                        },
                 )
             }
         }
