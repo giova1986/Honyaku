@@ -353,10 +353,14 @@ fun MangaListItem(
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
+    // Each row is its own rounded tile, matching the block lists elsewhere in the app
     Row(
         modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .selectedBackground(isSelected)
-            .height(56.dp)
+            .height(64.dp)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
