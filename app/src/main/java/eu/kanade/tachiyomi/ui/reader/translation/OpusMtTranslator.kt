@@ -51,19 +51,15 @@ class OpusMtTranslator(private val client: OkHttpClient, private val directory: 
         val tokenizer = Tokenizer.parse(
             downloadOnce(client, directory, "$prefix-tokenizer.json", "$repository/tokenizer.json").readText(),
         )
-        return OrtSession.SessionOptions().use { options ->
-            Model(
-                encoder = environment.createSession(
-                    downloadOnce(client, directory, "$prefix-encoder.onnx", "$repository/$ENCODER").path,
-                    options,
-                ),
-                decoder = environment.createSession(
-                    downloadOnce(client, directory, "$prefix-decoder.onnx", "$repository/$DECODER").path,
-                    options,
-                ),
-                tokenizer = tokenizer,
-            )
-        }
+        return Model(
+            encoder = environment.createFastSession(
+                downloadOnce(client, directory, "$prefix-encoder.onnx", "$repository/$ENCODER").path,
+            ),
+            decoder = environment.createFastSession(
+                downloadOnce(client, directory, "$prefix-decoder.onnx", "$repository/$DECODER").path,
+            ),
+            tokenizer = tokenizer,
+        )
     }
 
     private fun translate(model: Model, text: String): String {

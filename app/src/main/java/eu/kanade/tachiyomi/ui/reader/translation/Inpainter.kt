@@ -27,9 +27,9 @@ class Inpainter(private val client: OkHttpClient, private val directory: File) :
      */
     @Synchronized
     fun inpaint(bitmap: Bitmap, region: Rect, hole: BooleanArray) {
-        val current = session ?: OrtSession.SessionOptions().use { options ->
-            environment.createSession(downloadOnce(client, directory, MODEL_NAME, MODEL_URL).path, options)
-        }.also { session = it }
+        val current = session
+            ?: environment.createFastSession(downloadOnce(client, directory, MODEL_NAME, MODEL_URL).path)
+                .also { session = it }
 
         val width = region.width()
         val height = region.height()

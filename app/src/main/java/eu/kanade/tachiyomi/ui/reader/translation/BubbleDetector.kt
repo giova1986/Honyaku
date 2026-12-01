@@ -26,9 +26,9 @@ class BubbleDetector(private val client: OkHttpClient, private val directory: Fi
 
     @Synchronized
     fun detect(bitmap: Bitmap): List<TextRegion> {
-        val current = session ?: OrtSession.SessionOptions().use { options ->
-            environment.createSession(downloadOnce(client, directory, MODEL_NAME, MODEL_URL).path, options)
-        }.also { session = it }
+        val current = session
+            ?: environment.createFastSession(downloadOnce(client, directory, MODEL_NAME, MODEL_URL).path)
+                .also { session = it }
 
         val regions = mutableListOf<TextRegion>()
         forEachTile(bitmap) { top, tile ->
