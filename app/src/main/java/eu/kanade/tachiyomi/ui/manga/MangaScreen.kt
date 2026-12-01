@@ -174,6 +174,7 @@ fun MangaScreen(
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
         onMultiDeleteClicked = viewModel::showDeleteChapterDialog,
         onMultiTranslateClicked = viewModel::translateChapters,
+        onMultiExportClicked = viewModel::exportChapters,
         onChapterSwipe = viewModel::chapterSwipe,
         onChapterSelected = viewModel::toggleSelection,
         onAllChapterSelected = viewModel::toggleAllSelection,

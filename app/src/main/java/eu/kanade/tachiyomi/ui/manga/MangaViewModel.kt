@@ -894,6 +894,16 @@ class MangaViewModel(
     }
 
     /**
+     * Saves the downloaded [chapters] with their pages translated as CBZ files, for other apps to read.
+     */
+    fun exportChapters(chapters: List<Chapter>) {
+        val state = successState ?: return
+        downloadTranslator.export(state.manga, chapters)
+        toggleAllSelection(false)
+        context.toast(MR.strings.translation_export_started)
+    }
+
+    /**
      * Deletes the given list of chapter.
      *
      * @param chapters the list of chapters to delete.

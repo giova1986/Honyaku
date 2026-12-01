@@ -110,6 +110,10 @@
         <item quantity="many">%1$d voci sono state saltate</item>
         <item quantity="other">%1$d voci sono state saltate</item>
     </plurals>
+    <plurals name="translation_exported">
+        <item quantity="one">%d capitolo tradotto salvato nella cartella di archiviazione, in translated</item>
+        <item quantity="other">%d capitoli tradotti salvati nella cartella di archiviazione, in translated</item>
+    </plurals>
     <plurals name="translation_glossary_size">
         <item quantity="one">glossario con %d nome</item>
         <item quantity="many">glossario con %d nomi</item>

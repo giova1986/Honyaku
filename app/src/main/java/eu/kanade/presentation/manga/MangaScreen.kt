@@ -136,6 +136,7 @@ fun MangaScreen(
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     onMultiTranslateClicked: (List<Chapter>) -> Unit,
+    onMultiExportClicked: (List<Chapter>) -> Unit,
 
     // For chapter swipe
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
@@ -187,6 +188,7 @@ fun MangaScreen(
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
             onMultiTranslateClicked = onMultiTranslateClicked,
+            onMultiExportClicked = onMultiExportClicked,
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
             onAllChapterSelected = onAllChapterSelected,
@@ -227,6 +229,7 @@ fun MangaScreen(
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
             onMultiTranslateClicked = onMultiTranslateClicked,
+            onMultiExportClicked = onMultiExportClicked,
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
             onAllChapterSelected = onAllChapterSelected,
@@ -279,6 +282,7 @@ private fun MangaScreenSmallImpl(
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     onMultiTranslateClicked: (List<Chapter>) -> Unit,
+    onMultiExportClicked: (List<Chapter>) -> Unit,
 
     // For chapter swipe
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
@@ -346,6 +350,7 @@ private fun MangaScreenSmallImpl(
                 onDownloadChapter = onDownloadChapter,
                 onMultiDeleteClicked = onMultiDeleteClicked,
                 onMultiTranslateClicked = onMultiTranslateClicked,
+                onMultiExportClicked = onMultiExportClicked,
                 fillFraction = 1f,
             )
         },
@@ -515,6 +520,7 @@ fun MangaScreenLargeImpl(
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     onMultiTranslateClicked: (List<Chapter>) -> Unit,
+    onMultiExportClicked: (List<Chapter>) -> Unit,
 
     // For swipe actions
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
@@ -577,6 +583,7 @@ fun MangaScreenLargeImpl(
                 onDownloadChapter = onDownloadChapter,
                 onMultiDeleteClicked = onMultiDeleteClicked,
                 onMultiTranslateClicked = onMultiTranslateClicked,
+                onMultiExportClicked = onMultiExportClicked,
                 fillFraction = 0.5f,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -704,6 +711,7 @@ private fun SharedMangaBottomActionMenu(
     onDownloadChapter: ((List<ChapterList.Item>, ChapterDownloadAction) -> Unit)?,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     onMultiTranslateClicked: (List<Chapter>) -> Unit,
+    onMultiExportClicked: (List<Chapter>) -> Unit,
     fillFraction: Float,
     modifier: Modifier = Modifier,
 ) {
@@ -737,6 +745,11 @@ private fun SharedMangaBottomActionMenu(
         },
         onTranslateClicked = {
             onMultiTranslateClicked(selected.fastFilter { it.isDownloaded }.fastMap { it.chapter })
+        }.takeIf {
+            selected.fastAny { it.isDownloaded }
+        },
+        onExportClicked = {
+            onMultiExportClicked(selected.fastFilter { it.isDownloaded }.fastMap { it.chapter })
         }.takeIf {
             selected.fastAny { it.isDownloaded }
         },

@@ -13,8 +13,9 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
-import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
+import eu.kanade.tachiyomi.util.system.isConnectedToWifi
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,17 +28,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.core.archive.ZipWriter
 import mihon.core.archive.archiveReader
 import mihon.core.metro.AppCoroutineScope
 import okio.Buffer
+import okio.buffer
+import okio.sink
 import okio.source
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.domain.storage.service.StorageManager
+import tachiyomi.i18n.MR
+import java.io.File
 import java.io.InputStream
 
 /**
@@ -55,6 +64,7 @@ class DownloadTranslator(
     private val sourceManager: SourceManager,
     private val readerPreferences: ReaderPreferences,
     private val networkHelper: NetworkHelper,
+    private val storageManager: StorageManager,
 ) {
 
     private val queue = Channel<Request>(Channel.UNLIMITED)
@@ -114,6 +124,70 @@ class DownloadTranslator(
         scope.launch {
             val source = sourceManager.getOrStub(manga.source)
             chapters.forEach { add(Request(manga, source, it)) }
+        }
+    }
+
+    /**
+     * Saves the downloaded [chapters] of [manga] with their pages translated, each as a CBZ in the storage folder's
+     * translated folder for other apps to read, translating first the pages that aren't yet.
+     */
+    fun export(manga: Manga, chapters: List<Chapter>) {
+        scope.launch(Dispatchers.IO) {
+            val saved = try {
+                exportNow(manga, chapters)
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.ERROR, e) { "Failed to export translated chapters" }
+                0
+            }
+            withContext(Dispatchers.Main) {
+                context.toast(context.pluralStringResource(MR.plurals.translation_exported, saved, saved))
+            }
+        }
+    }
+
+    private suspend fun exportNow(manga: Manga, chapters: List<Chapter>): Int {
+        val source = sourceManager.getOrStub(manga.source)
+        val settings = readerPreferences.translationSettings(manga.id).copy(enabled = true)
+            .forSourceLanguage(source.lang)
+        val mangaDirName = provider.getMangaDirName(manga.title)
+        val directory = storageManager.getTranslatedDirectory()
+            ?.let { it.findFile(mangaDirName) ?: it.createDirectory(mangaDirName) }
+            ?: return 0
+        val pages = File(context.cacheDir, EXPORT_CACHE)
+        return PageTranslator(context, networkHelper.client, SeriesGlossaries(readerPreferences)).use { translator ->
+            chapters.count { chapter ->
+                val chapterFile = provider.findChapterDir(
+                    chapter.name,
+                    chapter.scanlator,
+                    chapter.url,
+                    manga.title,
+                    source,
+                ) ?: return@count false
+                pages.deleteRecursively()
+                pages.mkdirs()
+                try {
+                    forEachPage(chapterFile) { index, total, open ->
+                        currentCoroutineContext().ensureActive()
+                        val image = Buffer().apply { open().source().use { writeAll(it) } }
+                        val translated = translator.translatePage(image, settings, chapter)
+                        val type = ImageUtil.findImageType { translated.peek().inputStream() }
+                        val name = "%0${total.toString().length}d.${type?.extension ?: "jpg"}".format(index + 1)
+                        File(pages, name).sink().buffer().use { it.writeAll(translated) }
+                    }
+                    val name = provider.getChapterDirName(chapter.name, chapter.scanlator, chapter.url)
+                    directory.findFile("$name.cbz")?.delete()
+                    val zip = directory.createFile("$name.cbz.tmp") ?: return@count false
+                    ZipWriter(context, zip).use { writer ->
+                        pages.listFiles().orEmpty().sortedBy { it.name }.forEach { page ->
+                            writer.write(UniFile.fromFile(page)!!)
+                        }
+                    }
+                    zip.renameTo("$name.cbz")
+                } finally {
+                    pages.deleteRecursively()
+                }
+            }
         }
     }
 
@@ -210,6 +284,7 @@ class DownloadTranslator(
 
     private companion object {
         const val CONDITIONS_CHECK_MILLIS = 60_000L
+        const val EXPORT_CACHE = "translated-export"
     }
 }
 

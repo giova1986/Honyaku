@@ -518,6 +518,8 @@
     <string name="pref_translation_nnapi_summary">Runs the bubble, text reading and inpainting models on the phone\'s AI chip through NNAPI where it can, which can be faster and lighter on the battery. Experimental: if pages get slower or wrong, turn it off. Takes effect when the reader is opened again.</string>
     <string name="pref_translation_memory">Translation memory</string>
     <string name="pref_translation_memory_summary">Lines a series translated before are used again, so they read the same in every chapter and cost no request. Gemini always translates afresh.</string>
+    <string name="action_export_translated">Save translated</string>
+    <string name="translation_export_started">Saving the chapters with their pages translated. Pages not translated yet are translated first.</string>
     <string name="pref_saved_translations">Saved translations</string>
     <string name="pref_saved_translations_delete">Delete saved translations</string>
     <string name="pref_saved_translations_delete_summary">The translated pages and the lines remembered for each series are deleted, and pages are translated again when shown.</string>
