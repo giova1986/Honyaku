@@ -393,6 +393,9 @@
     <string name="download_insufficient_space">Impossibile scaricare i capitoli a causa dello spazio di archiviazione insufficiente</string>
     <string name="pref_category_reading_mode">Modalità di lettura</string>
     <string name="pref_category_translation">Traduzione</string>
+    <string name="pref_translation_group_general">Generale</string>
+    <string name="pref_translation_group_reading">Lettura del testo</string>
+    <string name="pref_translation_group_lettering">Lettering</string>
     <string name="pref_translation_summary">Lingua dei fumetti, traduttore, chiave Gemini</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_group_featured">In evidenza</string>

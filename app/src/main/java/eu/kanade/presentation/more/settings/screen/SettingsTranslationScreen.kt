@@ -75,61 +75,46 @@ data object SettingsTranslationScreen : SearchableSettings {
         }
 
         return listOf(
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.translatePages,
-                title = stringResource(MR.strings.pref_translate_pages),
-                subtitle = stringResource(MR.strings.pref_translate_pages_summary),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_translation_group_general),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translatePages,
+                        title = stringResource(MR.strings.pref_translate_pages),
+                        subtitle = stringResource(MR.strings.pref_translate_pages_summary),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.translateFrom,
+                        entries = TranslationSource.entries.associateWith { languageName(it.language) },
+                        title = stringResource(MR.strings.pref_translate_from),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.translateTo,
+                        entries = targets,
+                        title = stringResource(MR.strings.pref_translate_to),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translateDownloads,
+                        title = stringResource(MR.strings.pref_translate_downloads),
+                        subtitle = stringResource(MR.strings.pref_translate_downloads_summary),
+                    ),
+                ),
             ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translateFrom,
-                entries = TranslationSource.entries.associateWith { languageName(it.language) },
-                title = stringResource(MR.strings.pref_translate_from),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translateTo,
-                entries = targets,
-                title = stringResource(MR.strings.pref_translate_to),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.translateDownloads,
-                title = stringResource(MR.strings.pref_translate_downloads),
-                subtitle = stringResource(MR.strings.pref_translate_downloads_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.detectBubbles,
-                title = stringResource(MR.strings.pref_detect_bubbles),
-                subtitle = stringResource(MR.strings.pref_detect_bubbles_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.mangaOcr,
-                title = stringResource(MR.strings.pref_manga_ocr),
-                subtitle = stringResource(MR.strings.pref_manga_ocr_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.paddleOcr,
-                title = stringResource(MR.strings.pref_paddle_ocr),
-                subtitle = stringResource(MR.strings.pref_paddle_ocr_summary),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.letteringFont,
-                entries = LetteringFont.entries.associateWith { it.title },
-                title = stringResource(MR.strings.pref_lettering_font),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.letteringUppercase,
-                title = stringResource(MR.strings.pref_lettering_uppercase),
-                subtitle = stringResource(MR.strings.pref_lettering_uppercase_summary),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translationEngine,
-                entries = TranslationEngine.entries.associateWith { stringResource(it.titleRes) },
+            Preference.PreferenceGroup(
                 title = stringResource(MR.strings.pref_translation_engine),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.translationFallback,
-                title = stringResource(MR.strings.pref_translation_fallback),
-                subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
-                visible = engine in ONLINE_ENGINES,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.translationEngine,
+                        entries = TranslationEngine.entries.associateWith { stringResource(it.titleRes) },
+                        title = stringResource(MR.strings.pref_translation_engine),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationFallback,
+                        title = stringResource(MR.strings.pref_translation_fallback),
+                        subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
+                        visible = engine in ONLINE_ENGINES,
+                    ),
+                ),
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_gemini),
@@ -239,6 +224,41 @@ data object SettingsTranslationScreen : SearchableSettings {
                         preference = readerPref.deeplApiKey,
                         title = stringResource(MR.strings.pref_deepl_api_key),
                         subtitle = masked(deeplKey),
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_translation_group_reading),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.detectBubbles,
+                        title = stringResource(MR.strings.pref_detect_bubbles),
+                        subtitle = stringResource(MR.strings.pref_detect_bubbles_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.mangaOcr,
+                        title = stringResource(MR.strings.pref_manga_ocr),
+                        subtitle = stringResource(MR.strings.pref_manga_ocr_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.paddleOcr,
+                        title = stringResource(MR.strings.pref_paddle_ocr),
+                        subtitle = stringResource(MR.strings.pref_paddle_ocr_summary),
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_translation_group_lettering),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.letteringFont,
+                        entries = LetteringFont.entries.associateWith { it.title },
+                        title = stringResource(MR.strings.pref_lettering_font),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.letteringUppercase,
+                        title = stringResource(MR.strings.pref_lettering_uppercase),
+                        subtitle = stringResource(MR.strings.pref_lettering_uppercase_summary),
                     ),
                 ),
             ),
