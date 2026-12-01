@@ -176,6 +176,7 @@ private fun UpdatesAppBar(
                         title = stringResource(MR.strings.action_filter),
                         icon = MaterialSymbols.Rounded.FilterList,
                         iconTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
+                        checked = hasFilters,
                         onClick = onFilterClicked,
                     ),
                     AppBar.Action(

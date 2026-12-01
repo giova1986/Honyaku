@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -209,16 +210,26 @@ fun AppBarActions(
             state = rememberTooltipState(),
             focusable = false,
         ) {
-            IconButton(
-                shapes = IconButtonDefaults.shapes(),
-                onClick = it.onClick,
-                enabled = it.enabled,
-            ) {
-                Icon(
-                    imageVector = it.icon,
-                    tint = it.iconTint ?: LocalContentColor.current,
-                    contentDescription = it.title,
-                )
+            if (it.checked) {
+                FilledTonalIconButton(
+                    onClick = it.onClick,
+                    shapes = IconButtonDefaults.shapes(shape = IconButtonDefaults.smallSquareShape),
+                    enabled = it.enabled,
+                ) {
+                    Icon(imageVector = it.icon, contentDescription = it.title)
+                }
+            } else {
+                IconButton(
+                    shapes = IconButtonDefaults.shapes(),
+                    onClick = it.onClick,
+                    enabled = it.enabled,
+                ) {
+                    Icon(
+                        imageVector = it.icon,
+                        tint = it.iconTint ?: LocalContentColor.current,
+                        contentDescription = it.title,
+                    )
+                }
             }
         }
     }
@@ -445,6 +456,8 @@ sealed interface AppBar {
         val iconTint: Color? = null,
         val onClick: () -> Unit,
         val enabled: Boolean = true,
+        /** Draws the action as a filled square, for a toggle that is on such as active filters. */
+        val checked: Boolean = false,
     ) : AppBarAction
 
     data class OverflowAction(
