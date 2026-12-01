@@ -26,6 +26,7 @@ import eu.kanade.presentation.reader.settings.rememberGeminiModels
 import eu.kanade.presentation.reader.settings.rememberGroqModels
 import eu.kanade.presentation.reader.settings.rememberOpenRouterModels
 import eu.kanade.tachiyomi.ui.reader.translation.DownloadedModel
+import eu.kanade.tachiyomi.ui.reader.translation.LetteringFont
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
@@ -103,6 +104,16 @@ data object SettingsTranslationScreen : SearchableSettings {
                 preference = readerPref.mangaOcr,
                 title = stringResource(MR.strings.pref_manga_ocr),
                 subtitle = stringResource(MR.strings.pref_manga_ocr_summary),
+            ),
+            Preference.PreferenceItem.ListPreference(
+                preference = readerPref.letteringFont,
+                entries = LetteringFont.entries.associateWith { it.title },
+                title = stringResource(MR.strings.pref_lettering_font),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.letteringUppercase,
+                title = stringResource(MR.strings.pref_lettering_uppercase),
+                subtitle = stringResource(MR.strings.pref_lettering_uppercase_summary),
             ),
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.translationEngine,

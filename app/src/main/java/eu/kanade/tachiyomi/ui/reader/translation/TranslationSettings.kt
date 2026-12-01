@@ -9,6 +9,7 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property keepHonorifics whether language models keep honorifics such as -san as they are.
  * @property soundEffects whether Gemini also translates the sound effects drawn into the art.
  * @property fallback whether the other online engines with a key are asked when [engine] fails, before ML Kit.
+ * @property uppercase whether translations are lettered in capitals, as many scanlations are.
  */
 data class TranslationSettings(
     val enabled: Boolean,
@@ -27,6 +28,8 @@ data class TranslationSettings(
     val groqModel: String,
     val deeplApiKey: String,
     val fallback: Boolean,
+    val letteringFont: LetteringFont,
+    val uppercase: Boolean,
 )
 
 /**

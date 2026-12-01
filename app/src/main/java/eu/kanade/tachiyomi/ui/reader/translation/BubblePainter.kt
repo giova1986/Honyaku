@@ -22,35 +22,52 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Paints translations over a page in [typeface], and sound effects in [soundEffectTypeface]. Where the text sits on a flat colour, as in most speech bubbles,
- * only the original letters are painted out and the translation follows the bubble's own outline; elsewhere the
- * art under the text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to
- * the bubble when one was found. Sound effects are lettered with an outline over the art, as scanlators do, since
- * covering them would cover the drawing.
+ * Paints translations over a page. Where the text sits on a flat colour, as in most speech bubbles, only the
+ * original letters are painted out and the translation follows the bubble's own outline; elsewhere the art under the
+ * text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to the bubble when
+ * one was found. Sound effects are lettered in [soundEffectTypeface] with an outline over the art, as scanlators do,
+ * since covering them would cover the drawing.
  *
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
  * them, and returns whether it could.
  */
 class BubblePainter(
-    private val typeface: Typeface,
     private val soundEffectTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
 ) {
 
+    /** How translations are lettered: in [typeface], and in capitals when [uppercase]. */
+    class LetteringStyle(val typeface: Typeface, val uppercase: Boolean)
+
     /**
-     * Paints [translations] on [bitmap], hyphenating them as words of [language], a BCP 47 tag.
+     * Paints [translations] on [bitmap] in [style], hyphenating them as words of [language], a BCP 47 tag. Returns
+     * the text size the page's dialogue fits in, as a share of the page's width, or null without dialogue; given
+     * back as [chapterSize] for the next pages of a chapter, it keeps the size from changing from page to page.
      */
-    fun paint(bitmap: Bitmap, translations: List<TranslatedText>, language: String) {
+    fun paint(
+        bitmap: Bitmap,
+        translations: List<TranslatedText>,
+        language: String,
+        style: LetteringStyle,
+        chapterSize: Float?,
+    ): Float? {
         val locale = Locale.forLanguageTag(language)
+        val texts = translations.map { if (style.uppercase && !it.soundEffect) it.text.uppercase(locale) else it.text }
+        val tones = translations.map(::toneOf)
         // Worked out before painting, as a painted bubble may border the next one
         val shapes = translations.map { if (it.soundEffect) null else shapeOf(bitmap, it) }
-        val paint = textPaint(locale)
-        val fitted = translations.mapIndexed { index, translation ->
-            shapes[index]?.let { fitSize(translation.text, paint, it.text, it.silhouette) }
+        val paint = textPaint(locale, style.typeface)
+        val fitted = shapes.mapIndexed { index, shape ->
+            shape ?: return@mapIndexed null
+            paint.isFakeBoldText = tones[index] == Tone.SHOUT
+            fitSize(texts[index], paint, shape.text, shape.silhouette, alignmentOf(tones[index]))
         }
-        // Letterers keep one size on a page, so a bubble with little text doesn't shout
-        val pageSize = fitted.filterNotNull().takeIf { it.isNotEmpty() }
-            ?.let { min(it.median() * PAGE_SIZE_SLACK, bitmap.width * MAX_TEXT_SIZE_TO_WIDTH) }
+        // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
+        val dialogue = fitted.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
+        val pageSize = dialogue.takeIf { it.isNotEmpty() }?.median()?.div(bitmap.width)
+        val size = listOfNotNull(pageSize, chapterSize).minOrNull()
+            ?.let { min(it * PAGE_SIZE_SLACK, MAX_TEXT_SIZE_TO_WIDTH) * bitmap.width }
+            ?: Float.MAX_VALUE
         val canvas = Canvas(bitmap)
         translations.forEachIndexed { index, translation ->
             val shape = shapes[index]
@@ -59,9 +76,32 @@ class BubblePainter(
                 return@forEachIndexed
             }
             val onArt = erase(bitmap, canvas, shape)
-            val size = min(fitted[index]!!, pageSize ?: Float.MAX_VALUE).coerceAtLeast(MIN_TEXT_SIZE)
-            letter(canvas, shape, translation.text, size, locale, onArt)
+            val tone = tones[index]
+            val scale = when (tone) {
+                Tone.SHOUT -> SHOUT_SCALE
+                Tone.WHISPER -> WHISPER_SCALE
+                else -> 1f
+            }
+            val textSize = min(fitted[index]!!, size * scale).coerceAtLeast(MIN_TEXT_SIZE)
+            letter(canvas, shape, texts[index], textSize, paint, tone, onArt)
         }
+        return pageSize
+    }
+
+    /**
+     * The tone of [translation], taking an original with several exclamation marks for a shout when the engine
+     * didn't say, as only Gemini sees the bubbles.
+     */
+    private fun toneOf(translation: TranslatedText): Tone {
+        if (translation.tone != Tone.SPEECH) return translation.tone
+        val exclamations = translation.original.count { it == '!' || it == '！' }
+        return if (exclamations >= SHOUT_EXCLAMATIONS) Tone.SHOUT else Tone.SPEECH
+    }
+
+    private val Tone.regular get() = this == Tone.SPEECH || this == Tone.CAPTION
+
+    private fun alignmentOf(tone: Tone): Layout.Alignment {
+        return if (tone == Tone.CAPTION) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_CENTER
     }
 
     /**
@@ -82,8 +122,11 @@ class BubblePainter(
         val square: Boolean,
     )
 
-    /** The pixels of [region] to paint out, row by row. */
-    private class Glyphs(val region: Rect, val mask: BooleanArray)
+    /**
+     * The pixels of [region] to paint out, row by row, and those of letters [touching] the outline, which need the
+     * art drawn again.
+     */
+    private class Glyphs(val region: Rect, val mask: BooleanArray, val touching: BooleanArray?)
 
     /** The span a line of text has between [top] and [bottom], as its left and right, both in page coordinates. */
     private fun interface Silhouette {
@@ -104,7 +147,7 @@ class BubblePainter(
             val clip = RectF(bubble).apply { inset(width() * OUTLINE_INSET / 2, height() * OUTLINE_INSET / 2) }
             val inOval = lines.mapNotNull { line -> RectF(line).takeIf { it.intersect(oval) } }
             val background = backgroundOf(bitmap, oval, oval)
-            val traced = trace(bitmap, Rect(bubble), background, lines, bubble = true)
+            val traced = trace(bitmap, Rect(bubble), background, lines, bubble = true, translation.lines)
             return Shape(
                 background = background,
                 ink = inkOf(traced?.ink, background),
@@ -135,7 +178,7 @@ class BubblePainter(
             ceil(area.right).toInt(),
             ceil(area.bottom).toInt(),
         )
-        val traced = trace(bitmap, region, background, lines, bubble = false)
+        val traced = trace(bitmap, region, background, lines, bubble = false, emptyList())
         return Shape(
             background = background,
             ink = inkOf(traced?.ink, background),
@@ -155,10 +198,17 @@ class BubblePainter(
     /**
      * The letters within [region] of [bitmap], told from its flat [background] as what differs from it without
      * reaching the region's edge, where a bubble's outline and the art do. For a [bubble], also the inside of its
-     * outline, for the translation to follow it. Null when the background isn't flat enough to tell them apart,
-     * such as text over the art or a gradient.
+     * outline, for the translation to follow it, and what of the text on the [exactLines] touches the outline. Null
+     * when the background isn't flat enough to tell them apart, such as text over the art or a gradient.
      */
-    private fun trace(bitmap: Bitmap, region: Rect, background: Int, lines: List<RectF>, bubble: Boolean): Traced? {
+    private fun trace(
+        bitmap: Bitmap,
+        region: Rect,
+        background: Int,
+        lines: List<RectF>,
+        bubble: Boolean,
+        exactLines: List<Rect>,
+    ): Traced? {
         if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return null
         val width = region.width()
         val height = region.height()
@@ -204,13 +254,40 @@ class BubblePainter(
         repeat(GLYPH_GROWTH) { grow(mask, outside, width, height, null) }
         val faint = BooleanArray(pixels.size) { colorDistance(pixels[it], background) >= FAINT_DISTANCE }
         repeat(FAINT_GROWTH) { grow(mask, outside, width, height, faint) }
-        val glyphs = Glyphs(Rect(region), mask)
+        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, outside))
         if (!bubble) return Traced(glyphs, ink, null, null)
 
         val inside = BooleanArray(pixels.size) { !outside[it] }
         if (inside.count { it } < pixels.size * MIN_INSIDE_SHARE) return Traced(glyphs, ink, null, null)
         val (text, silhouette) = outline(inside, letters, region) ?: return Traced(glyphs, ink, null, null)
         return Traced(glyphs, ink, text, silhouette)
+    }
+
+    /**
+     * The letters on [lines] within [region] that touch the outline, which can't be told from it by colour, grown a
+     * little to take their soft edges, or null when there are too few to matter.
+     */
+    private fun touching(lines: List<Rect>, region: Rect, similar: BooleanArray, outside: BooleanArray): BooleanArray? {
+        val width = region.width()
+        val height = region.height()
+        val touching = BooleanArray(similar.size)
+        var area = 0
+        lines.forEach { line ->
+            val left = (line.left - region.left).coerceIn(0, width)
+            val right = (line.right - region.left).coerceIn(0, width)
+            val top = (line.top - region.top).coerceIn(0, height)
+            val bottom = (line.bottom - region.top).coerceIn(0, height)
+            for (y in top until bottom) {
+                for (x in left until right) {
+                    val index = y * width + x
+                    area++
+                    if (!similar[index] && outside[index]) touching[index] = true
+                }
+            }
+        }
+        if (touching.count { it } < area * MIN_TOUCHING) return null
+        repeat(GLYPH_GROWTH) { grow(touching, BooleanArray(similar.size), width, height, null) }
+        return touching
     }
 
     /**
@@ -407,6 +484,7 @@ class BubblePainter(
             val background = shape.background or OPAQUE
             glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
             bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            glyphs.touching?.let { inpaint(bitmap, region, it) }
             return false
         }
         if (redraw(bitmap, shape)) return true
@@ -455,32 +533,44 @@ class BubblePainter(
         return inpaint(bitmap, region, hole)
     }
 
-    private fun textPaint(locale: Locale) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = this@BubblePainter.typeface
+    private fun textPaint(locale: Locale, typeface: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
         textLocale = locale
+        strokeJoin = Paint.Join.ROUND
     }
 
     /**
-     * Letters [text] in [shape], with a halo [onArt] for it to read over the drawing.
+     * Letters [text] in [shape] with [paint] in its [tone], with a halo [onArt] for it to read over the drawing.
      */
-    private fun letter(canvas: Canvas, shape: Shape, text: String, size: Float, locale: Locale, onArt: Boolean) {
-        val paint = textPaint(locale).apply {
-            textSize = size
-            strokeJoin = Paint.Join.ROUND
+    private fun letter(
+        canvas: Canvas,
+        shape: Shape,
+        text: String,
+        size: Float,
+        paint: TextPaint,
+        tone: Tone,
+        onArt: Boolean,
+    ) {
+        paint.textSize = size
+        paint.isFakeBoldText = tone == Tone.SHOUT
+        val ink = if (tone == Tone.WHISPER) {
+            ColorUtils.blendARGB(shape.ink, shape.background, WHISPER_FADE)
+        } else {
+            shape.ink
         }
         val area = shape.text
-        val layout = layout(text, paint, area, shape.silhouette).layout
+        val layout = layout(text, paint, area, shape.silhouette, alignmentOf(tone)).layout
         canvas.save()
         canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
         // The layout draws with the paint it was made with, so the halo goes first and the letters over it
         if (onArt) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = size * HALO
-            paint.color = if (ColorUtils.calculateLuminance(shape.ink) > 0.5) Color.BLACK else Color.WHITE
+            paint.color = if (ColorUtils.calculateLuminance(ink) > 0.5) Color.BLACK else Color.WHITE
             layout.draw(canvas)
             paint.style = Paint.Style.FILL
         }
-        paint.color = shape.ink
+        paint.color = ink
         layout.draw(canvas)
         canvas.restore()
     }
@@ -498,10 +588,7 @@ class BubblePainter(
     }
 
     private fun letterSoundEffect(canvas: Canvas, area: RectF, text: String, locale: Locale) {
-        val paint = textPaint(locale).apply {
-            typeface = soundEffectTypeface
-            strokeJoin = Paint.Join.ROUND
-        }
+        val paint = textPaint(locale, soundEffectTypeface)
         paint.textSize = fitSize(text, paint, area, null)
         val layout = layout(text, paint, area, null).layout
         canvas.save()
@@ -521,12 +608,18 @@ class BubblePainter(
      * The largest size [text] fits [area] in, shaped to [silhouette] when given, breaking words only where they
      * hyphenate.
      */
-    private fun fitSize(text: String, paint: TextPaint, area: RectF, silhouette: Silhouette?): Float {
+    private fun fitSize(
+        text: String,
+        paint: TextPaint,
+        area: RectF,
+        silhouette: Silhouette?,
+        alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER,
+    ): Float {
         var low = MIN_TEXT_SIZE
         var high = max(MIN_TEXT_SIZE, area.height())
         while (high - low > 1f) {
             paint.textSize = (low + high) / 2
-            val lettering = layout(text, paint, area, silhouette)
+            val lettering = layout(text, paint, area, silhouette, alignment)
             val fits = lettering.layout.height <= area.height() && keepsWords(lettering, text, paint)
             if (fits) low = paint.textSize else high = paint.textSize
         }
@@ -540,9 +633,15 @@ class BubblePainter(
      * [text] laid out in [area], with each line as wide as [silhouette] allows at its height. As the lines depend on
      * their widths, the widths are worked out again from the lines a couple of times.
      */
-    private fun layout(text: String, paint: TextPaint, area: RectF, silhouette: Silhouette?): Lettering {
+    private fun layout(
+        text: String,
+        paint: TextPaint,
+        area: RectF,
+        silhouette: Silhouette?,
+        alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER,
+    ): Lettering {
         val width = area.width().roundToInt().coerceAtLeast(1)
-        var lettering = Lettering(layout(text, paint, width, null, null), null)
+        var lettering = Lettering(layout(text, paint, width, null, null, alignment), null)
         if (silhouette == null) return lettering
         repeat(SHAPE_PASSES) {
             val layout = lettering.layout
@@ -557,16 +656,23 @@ class BubblePainter(
                 rights[line] = (area.right - to).roundToInt().coerceIn(0, maxIndent)
             }
             lettering = Lettering(
-                layout(text, paint, width, lefts, rights),
+                layout(text, paint, width, lefts, rights, alignment),
                 IntArray(lefts.size) { width - lefts[it] - rights[it] },
             )
         }
         return lettering
     }
 
-    private fun layout(text: String, paint: TextPaint, width: Int, lefts: IntArray?, rights: IntArray?): StaticLayout {
+    private fun layout(
+        text: String,
+        paint: TextPaint,
+        width: Int,
+        lefts: IntArray?,
+        rights: IntArray?,
+        alignment: Layout.Alignment,
+    ): StaticLayout {
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setAlignment(alignment)
             .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
             .setIncludePad(false)
@@ -643,5 +749,10 @@ class BubblePainter(
         const val INPAINT_CONTEXT = 0.25f
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
+        const val MIN_TOUCHING = 0.01f
+        const val SHOUT_SCALE = 1.3f
+        const val WHISPER_SCALE = 0.85f
+        const val WHISPER_FADE = 0.35f
+        const val SHOUT_EXCLAMATIONS = 2
     }
 }

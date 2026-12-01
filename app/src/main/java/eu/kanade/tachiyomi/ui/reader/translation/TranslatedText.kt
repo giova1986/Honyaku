@@ -11,6 +11,7 @@ import kotlin.math.min
  *
  * @property soundEffect whether it is a sound effect drawn into the art, lettered over the art instead of covering it.
  * @property note what the translation can't carry, such as a pun or a cultural reference, for the reader to look up.
+ * @property tone how the bubble speaks, which its lettering follows.
  */
 data class TranslatedText(
     val bounds: Rect,
@@ -20,7 +21,11 @@ data class TranslatedText(
     val bubble: Rect? = null,
     val soundEffect: Boolean = false,
     val note: String = "",
+    val tone: Tone = Tone.SPEECH,
 )
+
+/** How a bubble speaks: shouting is lettered bigger and bolder, a whisper smaller and fainter, a caption flush left. */
+enum class Tone { SPEECH, SHOUT, WHISPER, CAPTION }
 
 /**
  * The share of [inner] that lies within [outer].

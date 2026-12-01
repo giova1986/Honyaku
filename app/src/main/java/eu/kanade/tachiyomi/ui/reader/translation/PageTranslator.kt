@@ -68,8 +68,13 @@ class PageTranslator(
     private val mangaOcr = MangaOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
     private val inpainter = Inpainter(client, directory)
+    private val fonts = LetteringFont.entries.associateWith {
+        ResourcesCompat.getFont(context, it.font) ?: Typeface.DEFAULT_BOLD
+    }
+
+    /** The text size of each chapter's translated pages, as a share of their width, for the next to keep to it. */
+    private val chapterSizes = ConcurrentHashMap<Long, MutableList<Float>>()
     private val painter = BubblePainter(
-        ResourcesCompat.getFont(context, R.font.comic_neue_bold) ?: Typeface.DEFAULT_BOLD,
         ResourcesCompat.getFont(context, R.font.bangers) ?: Typeface.DEFAULT_BOLD,
     ) { bitmap, region, hole ->
         // Without the model, such as before its first download while offline, the text is covered instead
@@ -158,7 +163,8 @@ class PageTranslator(
         val hash = image.peek().readByteString().sha256().hex()
         val name = "${chapter?.mangaId ?: 0}-$hash-${settings.pageKey()}"
         if (chapter != null && pageIndex != null) shown[chapter.id to pageIndex] = name
-        val saved = File(pages, "$name.jpg")
+        // The texts don't depend on how they're painted, so changing that paints pages again without an engine
+        val saved = File(pages, "$name-${settings.paintingKey()}.jpg")
         val texts = File(pages, "$name.json")
         if (saved.exists()) {
             saved.setLastModified(System.currentTimeMillis())
@@ -179,7 +185,11 @@ class PageTranslator(
                     mutableProblems.tryEmit(TranslationProblem.NoText)
                     return image to complete
                 }
-                painter.paint(bitmap, translations, settings.to)
+                val style = BubblePainter.LetteringStyle(fonts.getValue(settings.letteringFont), settings.uppercase)
+                val sizes = chapter?.let { chapterSizes.getOrPut(it.id) { mutableListOf() } }
+                val chapterSize = sizes?.let { synchronized(it) { it.sorted().getOrNull(it.size / 2) } }
+                val pageSize = painter.paint(bitmap, translations, settings.to, style, chapterSize)
+                if (sizes != null && pageSize != null) synchronized(sizes) { sizes += pageSize }
                 val translated = Buffer().also {
                     bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it.outputStream())
                 }
@@ -212,7 +222,7 @@ class PageTranslator(
     fun correct(chapterId: Long, pageIndex: Int, translations: List<TranslatedText>) {
         val name = shown[chapterId to pageIndex] ?: return
         writeTexts(File(pages, "$name.json"), translations)
-        File(pages, "$name.jpg").delete()
+        paintedPages(name).forEach(File::delete)
         revision.update { it + 1 }
     }
 
@@ -222,7 +232,7 @@ class PageTranslator(
     fun retranslate(chapterId: Long, pageIndex: Int) {
         val name = shown[chapterId to pageIndex] ?: return
         File(pages, "$name.json").delete()
-        File(pages, "$name.jpg").delete()
+        paintedPages(name).forEach(File::delete)
         revision.update { it + 1 }
     }
 
@@ -471,6 +481,7 @@ class PageTranslator(
         val bubble: List<Int>? = null,
         val soundEffect: Boolean = false,
         val note: String = "",
+        val tone: Tone = Tone.SPEECH,
     ) {
         fun toTranslatedText(): TranslatedText {
             val bounds = rectOf(bounds)
@@ -482,6 +493,7 @@ class PageTranslator(
                 bubble = bubble?.let(::rectOf),
                 soundEffect = soundEffect,
                 note = note,
+                tone = tone,
             )
         }
 
@@ -494,6 +506,7 @@ class PageTranslator(
                 bubble = translation.bubble?.let(::valuesOf),
                 soundEffect = translation.soundEffect,
                 note = translation.note,
+                tone = translation.tone,
             )
 
             private fun valuesOf(rect: Rect) = listOf(rect.left, rect.top, rect.right, rect.bottom)
@@ -501,6 +514,14 @@ class PageTranslator(
             private fun rectOf(values: List<Int>) = Rect(values[0], values[1], values[2], values[3])
         }
     }
+
+    /** The pages painted from the texts saved as [name], in any way they were painted. */
+    private fun paintedPages(name: String): List<File> {
+        return pages.listFiles().orEmpty().filter { it.extension == "jpg" && it.name.startsWith("$name-") }
+    }
+
+    /** How a page is painted, so changing it paints pages again from their saved texts. */
+    private fun TranslationSettings.paintingKey(): String = "$PAINTING-${letteringFont.name}-$uppercase"
 
     /**
      * What a translated page depends on besides the image and the glossary, so changing any of it translates pages
@@ -517,7 +538,7 @@ class PageTranslator(
             TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
             TranslationEngine.LOCAL_LLM -> "qwen-$mangaOcr-$keepHonorifics"
         }
-        return "$PAINTING-${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return "${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
     }
 
     /**
@@ -579,6 +600,6 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p6"
+        const val PAINTING = "p7"
     }
 }

@@ -607,6 +607,9 @@
     <string name="pref_keep_honorifics">Keep honorifics</string>
     <string name="pref_keep_honorifics_summary">Leaves -san, -kun, -nim and the like attached to names, as scanlations do.</string>
     <string name="pref_translate_sfx">Translate sound effects</string>
+    <string name="pref_lettering_font">Lettering font</string>
+    <string name="pref_lettering_uppercase">Letter in capitals</string>
+    <string name="pref_lettering_uppercase_summary">Translations in capital letters, as many scanlations do.</string>
     <string name="pref_translate_sfx_summary">Gemini letters them over the art with an outline, as scanlators do.</string>
     <string name="pref_translation_sound_effect">Sound effect</string>
     <string name="pref_translation_note">Translator\'s note: %1$s</string>

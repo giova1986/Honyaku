@@ -495,6 +495,9 @@
     <string name="pref_keep_honorifics">Mantieni gli onorifici</string>
     <string name="pref_keep_honorifics_summary">Lascia -san, -kun, -nim e simili attaccati ai nomi, come negli scanlation.</string>
     <string name="pref_translate_sfx">Traduci gli effetti sonori</string>
+    <string name="pref_lettering_font">Font del lettering</string>
+    <string name="pref_lettering_uppercase">Lettering in maiuscolo</string>
+    <string name="pref_lettering_uppercase_summary">Le traduzioni in lettere maiuscole, come in molte scanlation.</string>
     <string name="pref_translate_sfx_summary">Gemini li scrive sopra il disegno con un contorno, come fanno gli scanlator.</string>
     <string name="pref_translation_sound_effect">Effetto sonoro</string>
     <string name="pref_translation_note">Nota del traduttore: %1$s</string>

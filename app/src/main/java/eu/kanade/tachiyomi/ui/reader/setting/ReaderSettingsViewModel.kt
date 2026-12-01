@@ -295,6 +295,8 @@ class ReaderSettingsViewModel(
         preferences.groqModel,
         preferences.deeplApiKey,
         preferences.translationFallback,
+        preferences.letteringFont,
+        preferences.letteringUppercase,
     ) {
         translationSettings()
     }
