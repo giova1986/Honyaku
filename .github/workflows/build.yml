@@ -180,16 +180,30 @@ jobs:
         env:
           IMAGE: 'system-images;android-34;google_apis;x86_64'
         run: |
-          sdkmanager=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-          yes | "$sdkmanager" --licenses > /dev/null
-          "$sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
+          # Where both avdmanager and the emulator look, which they don't agree on by default
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd --force -n test -k "$IMAGE" -d pixel_6 -p "$ANDROID_AVD_HOME/test.avd"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          booted='until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d "\r")" = 1 ]; do sleep 5; done'
-          if ! timeout 900 sh -c "adb wait-for-device && $booted"; then
-            echo "::error::The emulator didn't start"
+          emulator=$!
+          for _ in $(seq 180); do
+            if ! kill -0 "$emulator" 2> /dev/null; then
+              echo "::error::The emulator stopped"
+              cat emulator.log
+              exit 1
+            fi
+            [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+            sleep 5
+          done
+          if [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" != 1 ]; then
+            echo "::error::The emulator didn't start in 15 minutes"
             tail -100 emulator.log
             exit 1
           fi
