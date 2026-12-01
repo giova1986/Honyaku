@@ -167,7 +167,7 @@ class PageTranslator(
                     mutableProblems.tryEmit(TranslationProblem.NoText)
                     return image to complete
                 }
-                painter.paint(bitmap, translations)
+                painter.paint(bitmap, translations, settings.to)
                 val translated = Buffer().also {
                     bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it.outputStream())
                 }
@@ -566,6 +566,6 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p2"
+        const val PAINTING = "p3"
     }
 }
