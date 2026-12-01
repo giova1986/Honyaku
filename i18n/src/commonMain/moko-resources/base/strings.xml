@@ -512,6 +512,9 @@
     <string name="pref_translation_group_general">General</string>
     <string name="pref_translation_group_reading">Reading the text</string>
     <string name="pref_translation_group_lettering">Lettering</string>
+    <string name="pref_saved_translations">Saved translations</string>
+    <string name="pref_saved_translations_delete">Delete saved translations</string>
+    <string name="pref_saved_translations_delete_summary">The translated pages and the lines remembered for each series are deleted, and pages are translated again when shown.</string>
     <string name="pref_translation_summary">Speech bubble language, translator, Gemini key</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_group_featured">Featured</string>

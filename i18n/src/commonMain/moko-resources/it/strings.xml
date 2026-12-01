@@ -396,6 +396,9 @@
     <string name="pref_translation_group_general">Generale</string>
     <string name="pref_translation_group_reading">Lettura del testo</string>
     <string name="pref_translation_group_lettering">Lettering</string>
+    <string name="pref_saved_translations">Traduzioni salvate</string>
+    <string name="pref_saved_translations_delete">Elimina le traduzioni salvate</string>
+    <string name="pref_saved_translations_delete_summary">Le pagine tradotte e le frasi ricordate per ogni serie vengono eliminate, e le pagine vengono tradotte di nuovo quando le apri.</string>
     <string name="pref_translation_summary">Lingua dei fumetti, traduttore, chiave Gemini</string>
     <string name="pref_category_ereader">E-reader</string>
     <string name="pref_group_featured">In evidenza</string>
