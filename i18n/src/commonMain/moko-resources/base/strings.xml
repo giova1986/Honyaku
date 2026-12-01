@@ -542,6 +542,8 @@
     <string name="pref_detect_bubbles">Detect speech bubbles</string>
     <string name="pref_detect_bubbles_summary">Reads the text of each speech bubble together before translating it, with a model that runs on this device. It downloads once, about 11 MB.</string>
     <string name="pref_manga_ocr">Read Japanese with manga-ocr</string>
+    <string name="pref_paddle_ocr">Read Korean and Chinese with PaddleOCR</string>
+    <string name="pref_paddle_ocr_summary">PaddleOCR reads the lines ML Kit finds again, usually more accurately for these scripts, on the device. A one time download of about 15 MB per language.</string>
     <string name="pref_manga_ocr_summary">A model trained on manga reads vertical text, furigana and hand lettering better, on the device. It needs bubble detection and a one time download of about 120 MB.</string>
     <string name="translation_on">Translation on</string>
     <string name="translation_off">Translation off</string>
@@ -586,6 +588,7 @@
     <string name="pref_downloaded_model_delete">Delete this model from the phone? It\'s downloaded again the next time a page needs it.</string>
     <string name="downloaded_model_qwen">Qwen 2.5 (translation on the phone)</string>
     <string name="downloaded_model_bubbles">Bubble detector</string>
+    <string name="downloaded_model_paddle_ocr">PaddleOCR (reading Korean and Chinese)</string>
     <string name="downloaded_model_manga_ocr">manga-ocr (reading Japanese)</string>
     <string name="downloaded_model_inpainter">MI-GAN (cleaning text off the art)</string>
     <string name="downloaded_model_opus_mt">Offline+: %1$s to English</string>

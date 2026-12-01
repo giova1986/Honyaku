@@ -6,6 +6,7 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property to the ML Kit translate language code of the language pages are translated to.
  * @property detectBubbles whether text is grouped by the speech bubbles a model finds, rather than by ML Kit alone.
  * @property mangaOcr whether Japanese text the bubble detector finds is read by manga-ocr rather than ML Kit.
+ * @property paddleOcr whether the lines of Korean and Chinese text ML Kit finds are read by PaddleOCR.
  * @property keepHonorifics whether language models keep honorifics such as -san as they are.
  * @property soundEffects whether Gemini also translates the sound effects drawn into the art.
  * @property fallback whether the other online engines with a key are asked when [engine] fails, before ML Kit.
@@ -18,6 +19,7 @@ data class TranslationSettings(
     val to: String,
     val detectBubbles: Boolean,
     val mangaOcr: Boolean,
+    val paddleOcr: Boolean,
     val keepHonorifics: Boolean,
     val soundEffects: Boolean,
     val geminiApiKey: String,

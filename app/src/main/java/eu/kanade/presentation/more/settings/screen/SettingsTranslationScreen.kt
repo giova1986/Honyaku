@@ -105,6 +105,11 @@ data object SettingsTranslationScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_manga_ocr),
                 subtitle = stringResource(MR.strings.pref_manga_ocr_summary),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.paddleOcr,
+                title = stringResource(MR.strings.pref_paddle_ocr),
+                subtitle = stringResource(MR.strings.pref_paddle_ocr_summary),
+            ),
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.letteringFont,
                 entries = LetteringFont.entries.associateWith { it.title },
@@ -320,6 +325,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             DownloadedModel.Kind.BUBBLE_DETECTOR -> stringResource(MR.strings.downloaded_model_bubbles)
             DownloadedModel.Kind.INPAINTER -> stringResource(MR.strings.downloaded_model_inpainter)
             DownloadedModel.Kind.MANGA_OCR -> stringResource(MR.strings.downloaded_model_manga_ocr)
+            DownloadedModel.Kind.PADDLE_OCR -> stringResource(MR.strings.downloaded_model_paddle_ocr)
             DownloadedModel.Kind.OPUS_MT -> stringResource(MR.strings.downloaded_model_opus_mt, language)
             DownloadedModel.Kind.ML_KIT -> stringResource(MR.strings.downloaded_model_ml_kit, language)
         }

@@ -291,6 +291,9 @@ class ReaderPreferences(
     /** Off by default, as its models are a download of about 120 MB. */
     val mangaOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_manga_ocr", false)
 
+    /** Off by default, as its model for each language is a download of about 15 MB. */
+    val paddleOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_paddle_ocr", false)
+
     /** Whether honorifics such as -san or -nim stay as they are, as many readers of scanlations expect. */
     val keepHonorifics: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_keep_honorifics", true)
 
@@ -360,6 +363,7 @@ class ReaderPreferences(
         to = translateTo.get(),
         detectBubbles = detectBubbles.get(),
         mangaOcr = mangaOcr.get(),
+        paddleOcr = paddleOcr.get(),
         keepHonorifics = keepHonorifics.get(),
         soundEffects = translateSoundEffects.get(),
         geminiApiKey = geminiApiKey.get(),

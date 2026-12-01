@@ -33,8 +33,16 @@ class MlKitTextTranslator : Closeable {
      * The text of [bitmap], untranslated: lines within one of [regions] are read together, while other lines are
      * grouped as ML Kit sees blocks of text.
      */
-    fun read(bitmap: Bitmap, source: TranslationSource, regions: List<TextRegion> = emptyList()): List<TranslatedText> {
-        val lines = recognize(bitmap, source)
+    fun read(
+        bitmap: Bitmap,
+        source: TranslationSource,
+        regions: List<TextRegion> = emptyList(),
+        reread: ((Rect) -> String?)? = null,
+    ): List<TranslatedText> {
+        // Another model may read the text better, from the lines ML Kit found
+        val lines = recognize(bitmap, source).map { line ->
+            reread?.invoke(line.bounds)?.let { line.copy(text = it) } ?: line
+        }
         if (lines.isEmpty()) return emptyList()
         // A bubble's text box would split its lines from the bubble they're grouped by
         val groups = regions.filter { it.kind != TextRegion.Kind.BUBBLE_TEXT }

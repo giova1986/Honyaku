@@ -32,6 +32,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.translation.Glossary
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
+import eu.kanade.tachiyomi.ui.reader.translation.PaddleOcr
 import eu.kanade.tachiyomi.ui.reader.translation.TranslatedText
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
@@ -105,6 +106,13 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
             pref = viewModel.preferences.mangaOcr,
         )
         Summary(stringResource(MR.strings.pref_manga_ocr_summary))
+    }
+    if (translateFrom in PaddleOcr.SOURCES) {
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_paddle_ocr),
+            pref = viewModel.preferences.paddleOcr,
+        )
+        Summary(stringResource(MR.strings.pref_paddle_ocr_summary))
     }
 
     SettingsChipRow(MR.strings.pref_translation_engine) {

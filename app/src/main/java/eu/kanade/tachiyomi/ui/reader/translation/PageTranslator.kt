@@ -66,6 +66,7 @@ class PageTranslator(
     private val google = GoogleTextTranslator(onlineClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
+    private val paddleOcr = PaddleOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
     private val inpainter = Inpainter(client, directory)
     private val fonts = LetteringFont.entries.associateWith {
@@ -130,7 +131,7 @@ class PageTranslator(
         appendLine("  Groq: ${settings.groqModel.ifBlank { "-" }}, key ${settings.groqApiKey.isNotBlank()}")
         appendLine("  DeepL key: ${settings.deeplApiKey.isNotBlank()}")
         appendLine(
-            "  Bubbles ${settings.detectBubbles}, manga-ocr ${settings.mangaOcr}, " +
+            "  Bubbles ${settings.detectBubbles}, manga-ocr ${settings.mangaOcr}, PaddleOCR ${settings.paddleOcr}, " +
                 "sound effects ${settings.soundEffects}, font ${settings.letteringFont}",
         )
         appendLine()
@@ -273,6 +274,7 @@ class PageTranslator(
         detector.close()
         inpainter.close()
         mangaOcr.close()
+        paddleOcr.close()
         opusMt.close()
         LocalLanguageModel.release(onLocalModelReady)
     }
@@ -579,15 +581,17 @@ class PageTranslator(
      * again.
      */
     private fun TranslationSettings.pageKey(): String {
+        // PaddleOCR only adds to the key when on, so pages translated before it are still found
+        val ocrKey = if (paddleOcr) "$mangaOcr-paddle" else "$mangaOcr"
         val engineKey = when (engine) {
-            TranslationEngine.ML_KIT -> "mlkit-$mangaOcr"
+            TranslationEngine.ML_KIT -> "mlkit-$ocrKey"
             TranslationEngine.GEMINI -> "gemini-${geminiModel.trim()}-$keepHonorifics-$soundEffects"
-            TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$mangaOcr-$keepHonorifics"
-            TranslationEngine.GROQ -> "groq-${groqModel.trim()}-$mangaOcr-$keepHonorifics"
-            TranslationEngine.DEEPL -> "deepl-$mangaOcr"
-            TranslationEngine.GOOGLE -> "google-$mangaOcr"
-            TranslationEngine.OFFLINE_PLUS -> "opusmt-$mangaOcr"
-            TranslationEngine.LOCAL_LLM -> "qwen-$mangaOcr-$keepHonorifics"
+            TranslationEngine.OPENROUTER -> "openrouter-${openRouterModel.trim()}-$ocrKey-$keepHonorifics"
+            TranslationEngine.GROQ -> "groq-${groqModel.trim()}-$ocrKey-$keepHonorifics"
+            TranslationEngine.DEEPL -> "deepl-$ocrKey"
+            TranslationEngine.GOOGLE -> "google-$ocrKey"
+            TranslationEngine.OFFLINE_PLUS -> "opusmt-$ocrKey"
+            TranslationEngine.LOCAL_LLM -> "qwen-$ocrKey-$keepHonorifics"
         }
         return "${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
     }
@@ -620,7 +624,31 @@ class PageTranslator(
                 record("manga-ocr", e)
             }
         }
-        return mlKit.read(bitmap, settings.from, regions)
+        val paddle = settings.paddleOcr && settings.from in PaddleOcr.SOURCES
+        val reread = if (paddle) paddleReader(bitmap, settings) else null
+        return mlKit.read(bitmap, settings.from, regions, reread)
+    }
+
+    /**
+     * Reads a line of [bitmap] with PaddleOCR, or gives null for ML Kit's reading to be kept, as for every line
+     * after PaddleOCR failed, such as before its download while offline.
+     */
+    private fun paddleReader(bitmap: Bitmap, settings: TranslationSettings): (Rect) -> String? {
+        var failed = false
+        return { bounds ->
+            if (failed) {
+                null
+            } else {
+                try {
+                    paddleOcr.readLine(bitmap, bounds, settings.from)
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "PaddleOCR failed, reading with ML Kit" }
+                    record("PaddleOCR", e)
+                    failed = true
+                    null
+                }
+            }
+        }
     }
 
     /**

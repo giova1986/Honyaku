@@ -286,6 +286,7 @@ class ReaderSettingsViewModel(
         preferences.translateTo,
         preferences.detectBubbles,
         preferences.mangaOcr,
+        preferences.paddleOcr,
         preferences.translationEngine,
         preferences.geminiApiKey,
         preferences.geminiModel,
