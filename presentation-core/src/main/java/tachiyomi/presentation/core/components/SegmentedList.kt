@@ -28,19 +28,3 @@ fun Modifier.segmentedItem(
     .padding(top = if (index == 0) 0.dp else 2.dp)
     .clip(segmentedShape(index, count))
     .background(color)
-
-/**
- * Index and group size of every element for which [isItem] holds, groups being runs of such elements between the
- * others (headers).
- */
-fun <T> List<T>.segmentPositions(isItem: (T) -> Boolean): Map<T, Pair<Int, Int>> {
-    val positions = HashMap<T, Pair<Int, Int>>()
-    var run = mutableListOf<T>()
-    fun flush() {
-        run.forEachIndexed { index, item -> positions[item] = index to run.size }
-        run = mutableListOf()
-    }
-    forEach { if (isItem(it)) run.add(it) else flush() }
-    flush()
-    return positions
-}

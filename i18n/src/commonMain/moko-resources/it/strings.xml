@@ -1005,8 +1005,4 @@
     <string name="download_ahead_title">Tieni pronti i prossimi capitoli</string>
     <string name="download_ahead_summary">Mentre leggi un capitolo scaricato, i %1$d successivi si scaricano da soli.</string>
     <string name="download_failed_retry">Download non riuscito</string>
-    <string name="history_this_week">Questa settimana</string>
-    <string name="updates_auto_translate">Scarica e traduci da solo</string>
-    <string name="updates_auto_translate_summary">I nuovi capitoli delle serie che segui arrivano già tradotti</string>
-    <string name="download_translate_summary">I capitoli arrivano già tradotti, da leggere tradotti anche senza rete</string>
 </resources>

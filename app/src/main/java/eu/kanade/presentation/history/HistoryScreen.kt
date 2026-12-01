@@ -1,16 +1,10 @@
 package eu.kanade.presentation.history
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -19,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -39,15 +32,10 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.components.segmentPositions
-import tachiyomi.presentation.core.components.segmentedItem
-import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 
 @Composable
 fun HistoryScreen(
@@ -127,20 +115,9 @@ private fun HistoryScreenContent(
         UiPreferences.timeFormat(timeFormat, locale.platformLocale, is24HourSystem)
     }
 
-    val positions = remember(history) { history.segmentPositions { it is HistoryUiModel.Item } }
-    val chaptersThisWeek = remember(history) {
-        val weekAgo = Clock.System.now() - 7.days
-        history.count { it is HistoryUiModel.Item && it.item.readAt?.let { readAt -> readAt > weekAgo } == true }
-    }
-
     FastScrollLazyColumn(
         contentPadding = contentPadding,
     ) {
-        if (chaptersThisWeek > 0) {
-            item(key = "history-week") {
-                WeekCard(chapters = chaptersThisWeek)
-            }
-        }
         items(
             items = history,
             key = { "history-${it.hashCode()}" },
@@ -160,11 +137,8 @@ private fun HistoryScreenContent(
                 }
                 is HistoryUiModel.Item -> {
                     val value = item.item
-                    val (index, count) = positions[item] ?: (0 to 1)
                     HistoryItem(
-                        modifier = Modifier
-                            .animateItem()
-                            .segmentedItem(index, count, MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.animateItem(),
                         history = value,
                         timeFormatter = timeFormatter,
                         onClickCover = { onClickCover(value) },
@@ -175,28 +149,6 @@ private fun HistoryScreenContent(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun WeekCard(chapters: Int) {
-    Column(
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-    ) {
-        Text(
-            text = stringResource(MR.strings.history_this_week),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        Text(
-            text = pluralStringResource(MR.plurals.history_week_chapters, chapters, chapters),
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
     }
 }
 

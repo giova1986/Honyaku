@@ -120,9 +120,4 @@
         <item quantity="many">%d capitoli scaricati</item>
         <item quantity="other">%d capitoli scaricati</item>
     </plurals>
-    <plurals name="history_week_chapters">
-        <item quantity="one">%d capitolo</item>
-        <item quantity="many">%d capitoli</item>
-        <item quantity="other">%d capitoli</item>
-    </plurals>
 </resources>

@@ -1202,8 +1202,4 @@
     <string name="download_ahead_title">Keep the next chapters ready</string>
     <string name="download_ahead_summary">While you read a downloaded chapter, the next %1$d download on their own.</string>
     <string name="download_failed_retry">Download failed</string>
-    <string name="history_this_week">This week</string>
-    <string name="updates_auto_translate">Download and translate on their own</string>
-    <string name="updates_auto_translate_summary">New chapters of the series you follow arrive already translated</string>
-    <string name="download_translate_summary">Chapters arrive already translated, to read them translated offline too</string>
 </resources>

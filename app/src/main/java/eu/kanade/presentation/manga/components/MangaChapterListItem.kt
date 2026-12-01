@@ -85,14 +85,14 @@ fun MangaChapterListItem(
     )
 
     SwipeableActionsBox(
-        modifier = modifier.clipToBounds(),
+        modifier = Modifier.clipToBounds(),
         startActions = listOfNotNull(start),
         endActions = listOfNotNull(end),
         swipeThreshold = swipeActionThreshold,
         backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Row(
-            modifier = Modifier
+            modifier = modifier
                 .selectedBackground(selected)
                 .combinedClickable(
                     onClick = onClick,

@@ -1,6 +1,5 @@
 package eu.kanade.presentation.reader.appbars
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,16 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
@@ -30,8 +29,8 @@ import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
 import mihon.icons.custommaterialsymbols.rounded.CropOff
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Crop
+import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Settings
-import mihon.icons.materialsymbols.rounded.Translate
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -91,26 +90,29 @@ fun ReaderBottomBar(
     }
 }
 
-/** Translated / original switch as a connected button group; a long press on either side opens translation settings. */
+/** Translated / original switch; a long press on either side opens the translation settings. */
 @Composable
 private fun TranslationToggle(
     translationEnabled: Boolean,
     onClickTranslation: () -> Unit,
     onLongClickTranslation: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(3.dp),
+    ) {
         ToggleSegment(
             label = stringResource(MR.strings.label_translated),
             isSelected = translationEnabled,
-            leading = true,
-            icon = MaterialSymbols.Rounded.Translate,
+            icon = MaterialSymbols.Rounded.Public,
             onClick = { if (!translationEnabled) onClickTranslation() },
             onLongClick = onLongClickTranslation,
         )
         ToggleSegment(
             label = stringResource(MR.strings.label_original),
             isSelected = !translationEnabled,
-            leading = false,
             icon = null,
             onClick = { if (translationEnabled) onClickTranslation() },
             onLongClick = onLongClickTranslation,
@@ -122,37 +124,25 @@ private fun TranslationToggle(
 private fun ToggleSegment(
     label: String,
     isSelected: Boolean,
-    leading: Boolean,
     icon: ImageVector?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    // The selected side becomes a full pill; the other keeps its inner corners tight against it
-    val inner by animateDpAsState(if (isSelected) 20.dp else 6.dp, label = "segmentCorner")
-    val shape = if (leading) {
-        RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = inner, bottomEnd = inner)
-    } else {
-        RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = 20.dp, bottomEnd = 20.dp)
-    }
-    val container = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
-    val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val container = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .heightIn(min = 40.dp)
-            .clip(shape)
+            .clip(CircleShape)
             .background(container)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics { selected = isSelected }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+            Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
         }
         Text(text = label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = content)
     }
