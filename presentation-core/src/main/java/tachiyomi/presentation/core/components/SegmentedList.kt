@@ -28,3 +28,23 @@ fun Modifier.segmentedItem(
     .padding(top = if (index == 0) 0.dp else 2.dp)
     .clip(segmentedShape(index, count))
     .background(color)
+
+/**
+ * Position of each element of [items] within its run of consecutive elements that pass [isMember], and that run's
+ * size, so lists broken up by headers can draw each run as one [segmentedItem] group. Other elements get (0, 0).
+ */
+fun <T> segmentPositions(items: List<T>, isMember: (T) -> Boolean): List<Pair<Int, Int>> {
+    val positions = MutableList(items.size) { 0 to 0 }
+    var start = 0
+    while (start < items.size) {
+        if (!isMember(items[start])) {
+            start++
+            continue
+        }
+        var end = start
+        while (end < items.size && isMember(items[end])) end++
+        for (i in start until end) positions[i] = (i - start) to (end - start)
+        start = end
+    }
+    return positions
+}
