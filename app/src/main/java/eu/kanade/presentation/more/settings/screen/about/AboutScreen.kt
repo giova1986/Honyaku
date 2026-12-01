@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,10 +116,7 @@ fun AboutScreen() {
                         title = stringResource(MR.strings.check_for_updates),
                         widget = {
                             AnimatedVisibility(visible = isCheckingUpdates) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(28.dp),
-                                    strokeWidth = 3.dp,
-                                )
+                                LoadingIndicator(modifier = Modifier.size(28.dp))
                             }
                         },
                         onPreferenceClick = {
