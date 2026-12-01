@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Preview
+import tachiyomi.presentation.core.components.material.switchThumbIcon
 
 @Composable
 fun SwitchPreferenceWidget(
@@ -36,6 +37,7 @@ fun SwitchPreferenceWidget(
         widget = {
             Switch(
                 checked = checked,
+                thumbContent = switchThumbIcon(checked),
                 onCheckedChange = null,
                 enabled = enabled,
                 modifier = Modifier.padding(start = TrailingWidgetBuffer),

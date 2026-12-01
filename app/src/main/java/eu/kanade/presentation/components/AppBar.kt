@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -137,7 +138,7 @@ fun AppBar(
         TopAppBar(
             navigationIcon = {
                 if (isActionMode) {
-                    IconButton(onClick = onCancelActionMode) {
+                    IconButton(onClick = onCancelActionMode, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = stringResource(MR.strings.action_cancel),
@@ -145,7 +146,7 @@ fun AppBar(
                     }
                 } else {
                     navigateUp?.let {
-                        IconButton(onClick = it) {
+                        IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                             UpIcon(navigationIcon = navigationIcon)
                         }
                     }
@@ -209,6 +210,7 @@ fun AppBarActions(
             focusable = false,
         ) {
             IconButton(
+                shapes = IconButtonDefaults.shapes(),
                 onClick = it.onClick,
                 enabled = it.enabled,
             ) {
@@ -234,6 +236,7 @@ fun AppBarActions(
             focusable = false,
         ) {
             IconButton(
+                shapes = IconButtonDefaults.shapes(),
                 onClick = { showMenu = !showMenu },
             ) {
                 Icon(
@@ -375,6 +378,7 @@ fun SearchToolbar(
                         focusable = false,
                     ) {
                         IconButton(
+                            shapes = IconButtonDefaults.shapes(),
                             onClick = onClick,
                         ) {
                             Icon(
@@ -395,6 +399,7 @@ fun SearchToolbar(
                         focusable = false,
                     ) {
                         IconButton(
+                            shapes = IconButtonDefaults.shapes(),
                             onClick = {
                                 searchFieldState.clearText()
                                 onClick()

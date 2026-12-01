@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.switchThumbIcon
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -115,7 +116,11 @@ fun DownloadOverview(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = isDownloadAheadEnabled, onCheckedChange = onDownloadAheadChange)
+            Switch(
+                checked = isDownloadAheadEnabled,
+                thumbContent = switchThumbIcon(isDownloadAheadEnabled),
+                onCheckedChange = onDownloadAheadChange,
+            )
         }
     }
 }
