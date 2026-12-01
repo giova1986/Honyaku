@@ -107,6 +107,7 @@ fun NavigatorDisplay(
         defaultPopTransitionSpec(),
     predictivePopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.(Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    sharedTransitions: Boolean = false,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ) {
     val routes = navigator.backStack.toList()
@@ -123,19 +124,28 @@ fun NavigatorDisplay(
     }
     val entries = rememberDecoratedNavEntries(
         entries = navEntries,
-        entryDecorators = entryDecorators + rememberLeavingEntryInputNavEntryDecorator(),
+        entryDecorators = entryDecorators + rememberLeavingEntryInputNavEntryDecorator() +
+            listOfNotNull(rememberSharedVisibilityNavEntryDecorator().takeIf { sharedTransitions }),
     )
+    val display = @Composable { displayModifier: Modifier ->
+        NavDisplay(
+            entries = entries,
+            modifier = displayModifier,
+            onBack = { navigator.pop() },
+            sceneStrategies = sceneStrategies,
+            sizeTransform = sizeTransform,
+            transitionSpec = transitionSpec,
+            popTransitionSpec = popTransitionSpec,
+            predictivePopTransitionSpec = predictivePopTransitionSpec,
+        )
+    }
+    if (!sharedTransitions) {
+        display(modifier)
+        return
+    }
     SharedTransitionLayout(modifier) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            NavDisplay(
-                entries = entries,
-                onBack = { navigator.pop() },
-                sceneStrategies = sceneStrategies,
-                sizeTransform = sizeTransform,
-                transitionSpec = transitionSpec,
-                popTransitionSpec = popTransitionSpec,
-                predictivePopTransitionSpec = predictivePopTransitionSpec,
-            )
+            display(Modifier)
         }
     }
 }
