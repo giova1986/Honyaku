@@ -395,6 +395,10 @@
     <string name="pref_category_translation">Traduzione</string>
     <string name="pref_translation_summary">Lingua dei fumetti, traduttore, chiave Gemini</string>
     <string name="pref_category_ereader">E-reader</string>
+    <string name="pref_group_featured">In evidenza</string>
+    <string name="pref_group_reading">Lettura</string>
+    <string name="pref_group_content">Contenuti</string>
+    <string name="pref_group_system">Sistema</string>
     <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
     <string name="pref_ereader_mode">Modalità e-reader</string>
     <string name="pref_ereader_mode_summary">Tema bianco e nero, niente animazioni, lettura a pagine, refresh ogni 5 pagine</string>

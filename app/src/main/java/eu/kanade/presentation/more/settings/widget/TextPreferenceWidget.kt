@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ fun TextPreferenceWidget(
     icon: ImageVector? = null,
     iconTint: Color = MaterialTheme.colorScheme.primary,
     iconContainerColor: Color? = null,
+    iconContainerShape: Shape = CircleShape,
     widget: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
     onPreferenceClick: (() -> Unit)? = null,
@@ -57,7 +59,7 @@ fun TextPreferenceWidget(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .background(iconContainerColor, CircleShape),
+                            .background(iconContainerColor, iconContainerShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(imageVector = icon, tint = iconTint, contentDescription = null)

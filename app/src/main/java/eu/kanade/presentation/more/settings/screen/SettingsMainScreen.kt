@@ -1,19 +1,26 @@
 package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -30,6 +37,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.SettingsSearchRoute
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.ChromeReaderMode
 import mihon.icons.materialsymbols.rounded.Code
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
@@ -76,13 +84,23 @@ data object SettingsMainScreen : NavKey {
         val topBarState = rememberTopAppBarState()
 
         Scaffold(
-            topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(topBarState),
+            topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topBarState),
             topBar = { scrollBehavior ->
-                AppBar(
-                    title = stringResource(MR.strings.label_settings),
-                    navigateUp = {
-                        navigator.popTo { it == SettingsMainScreen }
-                        navigator.pop()
+                LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(MR.strings.label_settings)) },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                navigator.popTo { it == SettingsMainScreen }
+                                navigator.pop()
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                                contentDescription = stringResource(MR.strings.action_bar_up_description),
+                            )
+                        }
                     },
                     actions = {
                         AppBarActions(
@@ -95,6 +113,10 @@ data object SettingsMainScreen : NavKey {
                             ),
                         )
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = containerColor,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                     scrollBehavior = scrollBehavior,
                 )
             },
@@ -107,8 +129,8 @@ data object SettingsMainScreen : NavKey {
                         .takeIf { it > -1 } // Don't trigger if route for right side hasn't been added yet
                         ?.also {
                             LaunchedEffect(Unit) {
-                                // One spacer sits before every group but the first
-                                state.animateScrollToItem(it + groups.indexOfFirst { group -> items[it] in group })
+                                // A caption sits before every group
+                                state.animateScrollToItem(it + 1 + groups.indexOfFirst { group -> items[it] in group })
                                 if (it > 0) {
                                     // Lift scroll
                                     topBarState.contentOffset = topBarState.heightOffsetLimit
@@ -124,8 +146,18 @@ data object SettingsMainScreen : NavKey {
                     contentPadding = contentPadding,
                 ) {
                     groups.forEachIndexed { groupIndex, group ->
-                        if (groupIndex > 0) {
-                            item { Spacer(Modifier.height(16.dp)) }
+                        item {
+                            Text(
+                                text = stringResource(groupCaptions[groupIndex]),
+                                modifier = Modifier.padding(
+                                    start = 32.dp,
+                                    end = 32.dp,
+                                    top = if (groupIndex == 0) 4.dp else 20.dp,
+                                    bottom = 8.dp,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                         itemsIndexed(
                             items = group,
@@ -143,6 +175,7 @@ data object SettingsMainScreen : NavKey {
                                 subtitle = item.formatSubtitle(),
                                 icon = item.icon,
                                 iconContainerColor = item.tone.container(),
+                                iconContainerShape = item.tone.shape(),
                                 iconTint = item.tone.content(),
                                 onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
                             )
@@ -167,16 +200,26 @@ data object SettingsMainScreen : NavKey {
         val tone: Tone = Tone.Primary,
     )
 
-    /** Colour family of an item's icon circle, so related settings read as one group. */
+    /** Colour and shape family of an item's icon, so related settings read as one group. */
     private enum class Tone {
         Primary,
+        Secondary,
         Tertiary,
         Neutral,
         ;
 
         @Composable
+        fun shape(): Shape = when (this) {
+            Primary -> MaterialShapes.Clover4Leaf
+            Secondary -> MaterialShapes.Flower
+            Tertiary -> MaterialShapes.Cookie9Sided
+            Neutral -> MaterialShapes.Sunny
+        }.toShape()
+
+        @Composable
         fun container(): Color = when (this) {
             Primary -> MaterialTheme.colorScheme.primaryContainer
+            Secondary -> MaterialTheme.colorScheme.secondaryContainer
             Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
             Neutral -> MaterialTheme.colorScheme.surfaceContainerHighest
         }
@@ -184,6 +227,7 @@ data object SettingsMainScreen : NavKey {
         @Composable
         fun content(): Color = when (this) {
             Primary -> MaterialTheme.colorScheme.onPrimaryContainer
+            Secondary -> MaterialTheme.colorScheme.onSecondaryContainer
             Tertiary -> MaterialTheme.colorScheme.onTertiaryContainer
             Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
         }
@@ -232,18 +276,21 @@ data object SettingsMainScreen : NavKey {
                 subtitleRes = MR.strings.pref_downloads_summary,
                 icon = MaterialSymbols.Rounded.Download,
                 screen = SettingsDownloadScreen,
+                tone = Tone.Secondary,
             ),
             Item(
                 titleRes = MR.strings.pref_category_tracking,
                 subtitleRes = MR.strings.pref_tracking_summary,
                 icon = MaterialSymbols.Rounded.Sync,
                 screen = SettingsTrackingScreen,
+                tone = Tone.Secondary,
             ),
             Item(
                 titleRes = MR.strings.browse,
                 subtitleRes = MR.strings.pref_browse_summary,
                 icon = MaterialSymbols.Rounded.Explore,
                 screen = SettingsBrowseScreen,
+                tone = Tone.Secondary,
             ),
         ),
         listOf(
@@ -278,6 +325,13 @@ data object SettingsMainScreen : NavKey {
                 tone = Tone.Neutral,
             ),
         ),
+    )
+
+    private val groupCaptions = listOf(
+        MR.strings.pref_group_featured,
+        MR.strings.pref_group_reading,
+        MR.strings.pref_group_content,
+        MR.strings.pref_group_system,
     )
 
     private val items = groups.flatten()
