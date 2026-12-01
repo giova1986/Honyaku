@@ -22,7 +22,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.Locale
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -39,6 +43,9 @@ class GeminiTextTranslator(
     /** The latest lines translated in each chapter, oldest first. */
     private val chapterLines = ConcurrentHashMap<Long, ArrayDeque<String>>()
 
+    private val pending = mutableListOf<Job>()
+    private val sending = ReentrantLock(true)
+
     /**
      * The translations of [bitmap], and the names Gemini found with how it translated them, for [glossary] to keep.
      */
@@ -53,7 +60,7 @@ class GeminiTextTranslator(
         val names = mutableMapOf<String, String>()
         forEachTile(bitmap) { top, tile ->
             val context = lines?.let { synchronized(it) { it.joinToString("\n") } }.orEmpty()
-            val page = request(tile, settings, context, glossary)
+            val page = request(tile, settings, chapterId, context, glossary)
             page.names.forEach { names[it.original.trim()] = it.translation.trim() }
             val bubbles = page.bubbles
             bubbles.mapNotNullTo(translations) { bubble ->
@@ -87,17 +94,72 @@ class GeminiTextTranslator(
         return translations to names
     }
 
-    private fun request(image: Bitmap, settings: TranslationSettings, context: String, glossary: Glossary): Page {
+    /**
+     * Gemini's reading of [image]. Pages asked for while another request waits its turn are sent together with it,
+     * up to [MAX_BATCH], which spends one request of the free tier's few per minute on several pages and lets
+     * Gemini see them in order.
+     */
+    private fun request(
+        image: Bitmap,
+        settings: TranslationSettings,
+        chapterId: Long?,
+        context: String,
+        glossary: Glossary,
+    ): Page {
+        val job = Job(encode(image), settings, chapterId, context, glossary)
+        synchronized(pending) { pending += job }
+        try {
+            while (!job.result.isDone) {
+                sending.withLock {
+                    if (!job.result.isDone) sendBatch(job)
+                }
+            }
+        } finally {
+            synchronized(pending) { pending -= job }
+        }
+        return try {
+            job.result.get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+
+    /**
+     * Sends [job] with the pages waiting that can go with it, taken once its turn comes so more have gathered.
+     */
+    private fun sendBatch(job: Job) {
+        var batch: List<Job>? = null
+        try {
+            val pages = OnlineLimiter.of(TranslationEngine.GEMINI).run {
+                val jobs = batch ?: synchronized(pending) {
+                    val others = pending.filter { it !== job && it.goesWith(job) && !it.result.isDone }
+                    (listOf(job) + others.take(MAX_BATCH - 1)).also { pending.removeAll(it.toSet()) }
+                }.also { batch = it }
+                send(jobs)
+            }
+            batch.orEmpty().zip(pages).forEach { (sent, page) -> sent.result.complete(page) }
+        } catch (e: Exception) {
+            batch?.forEach { it.result.completeExceptionally(e) } ?: job.result.completeExceptionally(e)
+        }
+    }
+
+    private fun send(jobs: List<Job>): List<Page> {
+        val first = jobs.first()
+        val settings = first.settings
+        // The context of the page asked for last holds the most lines
+        val context = jobs.maxBy { it.context.length }.context
         val body = buildJsonObject {
             putJsonArray("contents") {
                 addJsonObject {
                     put("role", "user")
                     putJsonArray("parts") {
-                        addJsonObject { put("text", prompt(settings, context, glossary)) }
-                        addJsonObject {
-                            putJsonObject("inline_data") {
-                                put("mime_type", "image/jpeg")
-                                put("data", encode(image))
+                        addJsonObject { put("text", prompt(settings, context, first.glossary, jobs.size)) }
+                        jobs.forEach { job ->
+                            addJsonObject {
+                                putJsonObject("inline_data") {
+                                    put("mime_type", "image/jpeg")
+                                    put("data", job.image)
+                                }
                             }
                         }
                     }
@@ -123,24 +185,26 @@ class GeminiTextTranslator(
             .header("x-goog-api-key", settings.geminiApiKey.trim())
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        val result = OnlineLimiter.of(TranslationEngine.GEMINI).run {
-            client.newCall(request).execute().use { response ->
-                val text = response.body.string()
-                rateLimitOf(response, text)?.let { throw it }
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${errorMessage(text)}")
-                json.decodeFromString<GenerateContentResponse>(text)
-            }
+        val result = client.newCall(request).execute().use { response ->
+            val text = response.body.string()
+            rateLimitOf(response, text)?.let { throw it }
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${errorMessage(text)}")
+            json.decodeFromString<GenerateContentResponse>(text)
         }
         result.promptFeedback?.blockReason?.let { throw IOException("Blocked: $it") }
-        val candidate = result.candidates.firstOrNull() ?: return Page()
+        val candidate = result.candidates.firstOrNull() ?: return jobs.map { Page() }
         val answer = candidate.content?.parts?.joinToString("") { it.text.orEmpty() }
         if (answer.isNullOrBlank()) {
             if (candidate.finishReason != null && candidate.finishReason != "STOP") {
                 throw IOException("Stopped: ${candidate.finishReason}")
             }
-            return Page()
+            return jobs.map { Page() }
         }
-        return json.decodeFromString<Page>(answer)
+        val pages = json.decodeFromString<Pages>(answer)
+        // Garbled, so the pages are asked for again, as transient failures are
+        require(pages.pages.size == jobs.size) { "Gemini answered ${pages.pages.size} pages for ${jobs.size}" }
+        // Names are for the whole batch, and each page passes them on to the glossary
+        return pages.pages.map { Page(it.bubbles, pages.names) }
     }
 
     /**
@@ -155,12 +219,18 @@ class GeminiTextTranslator(
         return (message ?: body).take(MAX_ERROR_LENGTH)
     }
 
-    private fun prompt(settings: TranslationSettings, context: String, glossary: Glossary): String {
+    private fun prompt(settings: TranslationSettings, context: String, glossary: Glossary, count: Int): String {
         val from = Locale.forLanguageTag(settings.from.language).getDisplayName(Locale.ENGLISH)
         val to = Locale.forLanguageTag(settings.to).getDisplayName(Locale.ENGLISH)
         return buildString {
-            append("This is a page of a manga or comic, mostly written in $from. ")
-            append("Find every speech bubble, thought bubble, caption and narration box that holds text, ")
+            if (count == 1) {
+                append("This is a page of a manga or comic, mostly written in $from. Find")
+            } else {
+                append("These are $count consecutive pages of a manga or comic, in reading order, mostly written in ")
+                append("$from. Answer pages with exactly one entry per image, in the same order, each holding only ")
+                append("that image's bubbles, with boxes relative to that image. On each page, find")
+            }
+            append(" every speech bubble, thought bubble, caption and narration box that holds text, ")
             append("in reading order, leaving out watermarks, site names and scanlator credits")
             if (settings.soundEffects) {
                 append(". Also find the sound effects drawn into the art, with kind \"$KIND_SOUND_EFFECT\" and a ")
@@ -176,7 +246,7 @@ class GeminiTextTranslator(
             append("letters than $to, so word it as concisely as a scanlator would, dropping filler before meaning. ")
             append("Only when the translation loses a pun, a play on words, a cultural reference or a meaning the ")
             append("reader should know, give a one-sentence translator's note in $to as note; else leave it empty. ")
-            append("Also list in names every character, place or other proper name on the page, with how you ")
+            append("Also list in names every character, place or other proper name on the pages, with how you ")
             append("translated it.")
             if (glossary.terms.isNotEmpty()) {
                 append("\n\nAlways translate these names and terms as given, as original = translation:\n")
@@ -222,6 +292,27 @@ class GeminiTextTranslator(
     @Serializable
     private data class Part(val text: String? = null)
 
+    /** A page waiting to be sent, as the JPEG in Base64 since the tile it was cut from is recycled. */
+    private class Job(
+        val image: String,
+        val settings: TranslationSettings,
+        val chapterId: Long?,
+        val context: String,
+        val glossary: Glossary,
+    ) {
+        val result = CompletableFuture<Page>()
+
+        fun goesWith(other: Job): Boolean {
+            return chapterId == other.chapterId && settings == other.settings && glossary == other.glossary
+        }
+    }
+
+    @Serializable
+    private data class Pages(val pages: List<PageBubbles> = emptyList(), val names: List<Name> = emptyList())
+
+    @Serializable
+    private data class PageBubbles(val bubbles: List<Bubble> = emptyList())
+
     @Serializable
     private data class Page(val bubbles: List<Bubble> = emptyList(), val names: List<Name> = emptyList())
 
@@ -251,35 +342,45 @@ class GeminiTextTranslator(
         const val UPLOAD_QUALITY = 85
         const val MAX_CONTEXT_LINES = 80
         const val KIND_SOUND_EFFECT = "sfx"
+        const val MAX_BATCH = 4
 
         val RESPONSE_SCHEMA = buildJsonObject {
             put("type", "OBJECT")
             putJsonObject("properties") {
-                putJsonObject("bubbles") {
+                putJsonObject("pages") {
                     put("type", "ARRAY")
                     putJsonObject("items") {
                         put("type", "OBJECT")
                         putJsonObject("properties") {
-                            putJsonObject("box_2d") {
+                            putJsonObject("bubbles") {
                                 put("type", "ARRAY")
-                                putJsonObject("items") { put("type", "INTEGER") }
-                            }
-                            putJsonObject("original") { put("type", "STRING") }
-                            putJsonObject("translation") { put("type", "STRING") }
-                            putJsonObject("kind") {
-                                put("type", "STRING")
-                                putJsonArray("enum") {
-                                    add("text")
-                                    add(KIND_SOUND_EFFECT)
+                                putJsonObject("items") {
+                                    put("type", "OBJECT")
+                                    putJsonObject("properties") {
+                                        putJsonObject("box_2d") {
+                                            put("type", "ARRAY")
+                                            putJsonObject("items") { put("type", "INTEGER") }
+                                        }
+                                        putJsonObject("original") { put("type", "STRING") }
+                                        putJsonObject("translation") { put("type", "STRING") }
+                                        putJsonObject("kind") {
+                                            put("type", "STRING")
+                                            putJsonArray("enum") {
+                                                add("text")
+                                                add(KIND_SOUND_EFFECT)
+                                            }
+                                        }
+                                        putJsonObject("note") { put("type", "STRING") }
+                                    }
+                                    putJsonArray("required") {
+                                        add("box_2d")
+                                        add("original")
+                                        add("translation")
+                                    }
                                 }
                             }
-                            putJsonObject("note") { put("type", "STRING") }
                         }
-                        putJsonArray("required") {
-                            add("box_2d")
-                            add("original")
-                            add("translation")
-                        }
+                        putJsonArray("required") { add("bubbles") }
                     }
                 }
                 putJsonObject("names") {
@@ -298,7 +399,7 @@ class GeminiTextTranslator(
                 }
             }
             putJsonArray("required") {
-                add("bubbles")
+                add("pages")
                 add("names")
             }
         }
