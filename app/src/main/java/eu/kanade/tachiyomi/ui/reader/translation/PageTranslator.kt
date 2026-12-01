@@ -70,6 +70,7 @@ class PageTranslator(
     private val inpainter = Inpainter(client, directory)
     private val painter = BubblePainter(
         ResourcesCompat.getFont(context, R.font.comic_neue_bold) ?: Typeface.DEFAULT_BOLD,
+        ResourcesCompat.getFont(context, R.font.bangers) ?: Typeface.DEFAULT_BOLD,
     ) { bitmap, region, hole ->
         // Without the model, such as before its first download while offline, the text is covered instead
         try {

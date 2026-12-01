@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Paints translations over a page in [typeface]. Where the text sits on a flat colour, as in most speech bubbles,
+ * Paints translations over a page in [typeface], and sound effects in [soundEffectTypeface]. Where the text sits on a flat colour, as in most speech bubbles,
  * only the original letters are painted out and the translation follows the bubble's own outline; elsewhere the
  * art under the text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to
  * the bubble when one was found. Sound effects are lettered with an outline over the art, as scanlators do, since
@@ -33,6 +33,7 @@ import kotlin.math.sqrt
  */
 class BubblePainter(
     private val typeface: Typeface,
+    private val soundEffectTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
 ) {
 
@@ -497,7 +498,10 @@ class BubblePainter(
     }
 
     private fun letterSoundEffect(canvas: Canvas, area: RectF, text: String, locale: Locale) {
-        val paint = textPaint(locale).apply { strokeJoin = Paint.Join.ROUND }
+        val paint = textPaint(locale).apply {
+            typeface = soundEffectTypeface
+            strokeJoin = Paint.Join.ROUND
+        }
         paint.textSize = fitSize(text, paint, area, null)
         val layout = layout(text, paint, area, null).layout
         canvas.save()
