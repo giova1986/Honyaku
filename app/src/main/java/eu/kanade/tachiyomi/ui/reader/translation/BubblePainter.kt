@@ -171,17 +171,19 @@ class BubblePainter(
 
         val inLines = BooleanArray(pixels.size)
         lines.forEach { line ->
-            val left = (floor(line.left).toInt() - region.left).coerceIn(0, width)
-            val right = (ceil(line.right).toInt() - region.left).coerceIn(0, width)
-            val top = (floor(line.top).toInt() - region.top).coerceIn(0, height)
-            val bottom = (ceil(line.bottom).toInt() - region.top).coerceIn(0, height)
+            // A bubble reaches further, as the engines' lines may miss part of the lettering, while art its outline
+            // encloses, such as a sweat drop, stays
+            val reach = if (bubble) min(line.width(), line.height()) * BUBBLE_LINE_REACH else 0f
+            val left = (floor(line.left - reach).toInt() - region.left).coerceIn(0, width)
+            val right = (ceil(line.right + reach).toInt() - region.left).coerceIn(0, width)
+            val top = (floor(line.top - reach).toInt() - region.top).coerceIn(0, height)
+            val bottom = (ceil(line.bottom + reach).toInt() - region.top).coerceIn(0, height)
             for (y in top until bottom) inLines.fill(true, y * width + left, y * width + right)
         }
         val lineArea = inLines.count { it }
         if (lineArea == 0) return null
 
-        // In a bubble anything its outline encloses is lettering, as the detector's lines may miss part of it
-        val letters = BooleanArray(pixels.size) { !similar[it] && !outside[it] && (bubble || inLines[it]) }
+        val letters = BooleanArray(pixels.size) { !similar[it] && !outside[it] && inLines[it] }
         val letterCount = letters.count { it }
         // Letters touching an outline or the art, or a busy background, leave too little to be the text
         if (letterCount < lineArea * MIN_INK) return null
@@ -195,9 +197,12 @@ class BubblePainter(
             inkSamples.map(Color::green).median(),
             inkSamples.map(Color::blue).median(),
         )
-        // Grown into the background only, for the letters' soft edges, never over an outline
+        // Grown into the background only, never over an outline: a little for the letters' soft edges, then on
+        // through what is still faintly off the background, as the halo a JPEG leaves would show as a ghost
         val mask = letters.copyOf()
-        repeat(GLYPH_GROWTH) { grow(mask, outside, width, height) }
+        repeat(GLYPH_GROWTH) { grow(mask, outside, width, height, null) }
+        val faint = BooleanArray(pixels.size) { colorDistance(pixels[it], background) >= FAINT_DISTANCE }
+        repeat(FAINT_GROWTH) { grow(mask, outside, width, height, faint) }
         val glyphs = Glyphs(Rect(region), mask)
         if (!bubble) return Traced(glyphs, ink, null, null)
 
@@ -241,16 +246,22 @@ class BubblePainter(
         return reached
     }
 
-    private fun grow(mask: BooleanArray, blocked: BooleanArray, width: Int, height: Int) {
+    /**
+     * Grows [mask] by a pixel into what isn't [blocked], and is [allowed] when given.
+     */
+    private fun grow(mask: BooleanArray, blocked: BooleanArray, width: Int, height: Int, allowed: BooleanArray?) {
         val previous = mask.copyOf()
+        fun reach(index: Int) {
+            if (!blocked[index] && (allowed == null || allowed[index])) mask[index] = true
+        }
         for (index in previous.indices) {
             if (!previous[index]) continue
             val x = index % width
             val y = index / width
-            if (x > 0 && !blocked[index - 1]) mask[index - 1] = true
-            if (x < width - 1 && !blocked[index + 1]) mask[index + 1] = true
-            if (y > 0 && !blocked[index - width]) mask[index - width] = true
-            if (y < height - 1 && !blocked[index + width]) mask[index + width] = true
+            if (x > 0) reach(index - 1)
+            if (x < width - 1) reach(index + 1)
+            if (y > 0) reach(index - width)
+            if (y < height - 1) reach(index + width)
         }
     }
 
@@ -615,6 +626,9 @@ class BubblePainter(
         const val MIN_FLAT_SHARE = 0.8f
         const val MIN_INSIDE_SHARE = 0.3f
         const val GLYPH_GROWTH = 2
+        const val FAINT_GROWTH = 4
+        const val FAINT_DISTANCE = 12
+        const val BUBBLE_LINE_REACH = 0.5f
         const val BUBBLE_MARGIN = 0.07f
         const val MIN_BUBBLE_MARGIN = 2f
         const val MIN_INK_CONTRAST = 3.0
