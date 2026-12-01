@@ -299,6 +299,7 @@ class ReaderSettingsViewModel(
         preferences.translationFallback,
         preferences.letteringFont,
         preferences.letteringUppercase,
+        preferences.translationMemory,
     ) {
         translationSettings()
     }

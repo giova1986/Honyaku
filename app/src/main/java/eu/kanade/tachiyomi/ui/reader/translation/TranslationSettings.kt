@@ -11,6 +11,7 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property soundEffects whether Gemini also translates the sound effects drawn into the art.
  * @property fallback whether the other online engines with a key are asked when [engine] fails, before ML Kit.
  * @property uppercase whether translations are lettered in capitals, as many scanlations are.
+ * @property memory whether lines a series translated before are used again rather than sent to an engine.
  */
 data class TranslationSettings(
     val enabled: Boolean,
@@ -32,6 +33,7 @@ data class TranslationSettings(
     val fallback: Boolean,
     val letteringFont: LetteringFont,
     val uppercase: Boolean,
+    val memory: Boolean,
 )
 
 /**

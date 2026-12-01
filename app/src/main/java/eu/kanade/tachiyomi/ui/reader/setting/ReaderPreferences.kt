@@ -308,6 +308,9 @@ class ReaderPreferences(
     /** Whether translations are lettered in capitals, as many scanlations are. */
     val letteringUppercase: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_uppercase", false)
 
+    /** Whether lines a series translated before are used again, so they read the same and cost no request. */
+    val translationMemory: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_memory", true)
+
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
@@ -376,6 +379,7 @@ class ReaderPreferences(
         fallback = translationFallback.get(),
         letteringFont = letteringFont.get(),
         uppercase = letteringUppercase.get(),
+        memory = translationMemory.get(),
     )
 
     fun seriesEngineOf(mangaId: Long): TranslationEngine? {

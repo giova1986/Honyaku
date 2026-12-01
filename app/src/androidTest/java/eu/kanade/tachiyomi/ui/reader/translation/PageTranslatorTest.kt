@@ -105,6 +105,7 @@ class PageTranslatorTest {
         fallback = false,
         letteringFont = LetteringFont.COMIC_NEUE,
         uppercase = false,
+        memory = false,
     )
 
     private companion object {

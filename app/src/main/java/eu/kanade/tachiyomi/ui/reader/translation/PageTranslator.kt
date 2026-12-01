@@ -533,12 +533,12 @@ class PageTranslator(
         translate: (List<String>) -> List<String>,
     ): List<TranslatedText> {
         if (texts.isEmpty()) return emptyList()
-        val recalled = texts.map { text -> chapter?.let { memory.recall(it.mangaId, settings.to, text.text) } }
+        val recalled = recall(texts, settings, chapter)
         val missing = texts.indices.filter { recalled[it] == null }
         val fresh = if (missing.isEmpty()) emptyList() else translate(missing.map { texts[it].text })
         val translations = recalled.toMutableList()
         missing.forEachIndexed { i, index -> translations[index] = fresh.getOrNull(i).orEmpty() }
-        if (chapter != null) {
+        if (chapter != null && settings.memory) {
             val learned = missing.mapIndexed { i, index -> texts[index].text to fresh.getOrNull(i).orEmpty() }
             memory.remember(chapter.mangaId, settings.to, learned)
         }
@@ -555,14 +555,21 @@ class PageTranslator(
         chapter: Chapter?,
         glossary: Glossary,
     ): List<TranslatedText> {
-        val recalled = texts.map { text -> chapter?.let { memory.recall(it.mangaId, settings.to, text.text) } }
+        val recalled = recall(texts, settings, chapter)
         val known = texts.zip(recalled).mapNotNull { (text, translation) -> translation?.let { text.copy(text = it) } }
         val unknown = texts.filterIndexed { index, _ -> recalled[index] == null }
         return known + mlKit.translate(unknown, settings, glossary)
     }
 
+    /** How [chapter]'s series translated each of [texts] before, when [settings] use the memory and it did. */
+    private fun recall(texts: List<TranslatedText>, settings: TranslationSettings, chapter: Chapter?): List<String?> {
+        if (chapter == null || !settings.memory) return texts.map { null }
+        return texts.map { memory.recall(chapter.mangaId, settings.to, it.text) }
+    }
+
     /** Keeps the lines Gemini translated for [chapter]'s series, leaving out sound effects drawn into the art. */
     private fun remember(chapter: Chapter, settings: TranslationSettings, translations: List<TranslatedText>) {
+        if (!settings.memory) return
         val lines = translations.filter { !it.soundEffect }.map { it.original to it.text }
         memory.remember(chapter.mangaId, settings.to, lines)
     }

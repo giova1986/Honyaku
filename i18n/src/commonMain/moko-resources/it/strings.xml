@@ -396,6 +396,8 @@
     <string name="pref_translation_group_general">Generale</string>
     <string name="pref_translation_group_reading">Lettura del testo</string>
     <string name="pref_translation_group_lettering">Lettering</string>
+    <string name="pref_translation_memory">Memoria delle traduzioni</string>
+    <string name="pref_translation_memory_summary">Le frasi già tradotte in una serie vengono riusate, così restano uguali in ogni capitolo e non costano richieste. Gemini traduce sempre da capo.</string>
     <string name="pref_saved_translations">Traduzioni salvate</string>
     <string name="pref_saved_translations_delete">Elimina le traduzioni salvate</string>
     <string name="pref_saved_translations_delete_summary">Le pagine tradotte e le frasi ricordate per ogni serie vengono eliminate, e le pagine vengono tradotte di nuovo quando le apri.</string>

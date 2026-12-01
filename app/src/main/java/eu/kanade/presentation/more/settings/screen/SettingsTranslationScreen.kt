@@ -116,6 +116,11 @@ data object SettingsTranslationScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
                         visible = engine in ONLINE_ENGINES,
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationMemory,
+                        title = stringResource(MR.strings.pref_translation_memory),
+                        subtitle = stringResource(MR.strings.pref_translation_memory_summary),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

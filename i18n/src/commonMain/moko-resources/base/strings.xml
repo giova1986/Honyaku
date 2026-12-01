@@ -512,6 +512,8 @@
     <string name="pref_translation_group_general">General</string>
     <string name="pref_translation_group_reading">Reading the text</string>
     <string name="pref_translation_group_lettering">Lettering</string>
+    <string name="pref_translation_memory">Translation memory</string>
+    <string name="pref_translation_memory_summary">Lines a series translated before are used again, so they read the same in every chapter and cost no request. Gemini always translates afresh.</string>
     <string name="pref_saved_translations">Saved translations</string>
     <string name="pref_saved_translations_delete">Delete saved translations</string>
     <string name="pref_saved_translations_delete_summary">The translated pages and the lines remembered for each series are deleted, and pages are translated again when shown.</string>
