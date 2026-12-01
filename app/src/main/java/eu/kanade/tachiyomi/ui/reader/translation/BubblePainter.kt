@@ -570,6 +570,8 @@ class BubblePainter(
             .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
             .setIncludePad(false)
+            // Letterers set lines closer than the font's own spacing
+            .setLineSpacing(0f, LINE_SPACING)
             .setIndents(lefts, rights)
             .build()
     }
@@ -640,5 +642,6 @@ class BubblePainter(
         const val MAX_TEXT_SIZE_TO_WIDTH = 0.045f
         const val INPAINT_CONTEXT = 0.25f
         const val HALO = 0.15f
+        const val LINE_SPACING = 0.9f
     }
 }
