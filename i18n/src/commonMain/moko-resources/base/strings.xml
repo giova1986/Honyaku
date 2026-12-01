@@ -529,6 +529,8 @@
     <string name="pref_translate_pages_summary">The text of speech bubbles is read and translated on this device. Each language is downloaded once, then translation works offline.</string>
     <string name="pref_translate_downloads">Translate downloaded chapters</string>
     <string name="pref_translate_downloads_summary">Each chapter is translated as soon as it\'s downloaded, so its pages are ready when you read them. Translated pages are kept, up to 500 MB.</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
     <string name="action_translate">Translate</string>
     <string name="action_translate_next_chapters">Translate next %1$d downloaded chapters</string>
     <string name="translate_next_none">Download chapters first to translate them</string>

@@ -3,24 +3,30 @@ package eu.kanade.presentation.library
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.ArrowDownward
+import mihon.icons.materialsymbols.rounded.ArrowUpward
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.roundedfilled.Photo
+import mihon.icons.materialsymbols.roundedfilled.ViewCompact
+import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -31,10 +37,11 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BaseSortItem
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
-import tachiyomi.presentation.core.components.SettingsChipRow
+import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
+import tachiyomi.presentation.core.components.material.ConnectedButtonGroup
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -182,6 +189,28 @@ private fun ColumnScope.SortPage(
         )
     }
 
+    if (sortingMode != LibrarySort.Type.Random) {
+        ConnectedButtonGroup(
+            options = listOf(LibrarySort.Direction.Ascending, LibrarySort.Direction.Descending),
+            selected = if (sortDescending) LibrarySort.Direction.Descending else LibrarySort.Direction.Ascending,
+            onSelect = { viewModel.setSort(category, sortingMode, it) },
+            label = {
+                val ascending = it == LibrarySort.Direction.Ascending
+                stringResource(if (ascending) MR.strings.sort_ascending else MR.strings.sort_descending)
+            },
+            icon = {
+                if (it == LibrarySort.Direction.Ascending) {
+                    MaterialSymbols.Rounded.ArrowUpward
+                } else {
+                    MaterialSymbols.Rounded.ArrowDownward
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = 8.dp),
+        )
+    }
+
     options.map { (titleRes, mode) ->
         if (mode == LibrarySort.Type.Random) {
             BaseSortItem(
@@ -229,15 +258,25 @@ private fun ColumnScope.DisplayPage(
     viewModel: LibrarySettingsViewModel,
 ) {
     val displayMode by viewModel.libraryPreferences.displayMode.collectAsState()
-    SettingsChipRow(MR.strings.action_display_mode) {
-        displayModes.map { (titleRes, mode) ->
-            FilterChip(
-                selected = displayMode == mode,
-                onClick = { viewModel.setDisplayMode(mode) },
-                label = { Text(stringResource(titleRes)) },
-            )
-        }
-    }
+    HeadingItem(MR.strings.action_display_mode)
+    ConnectedButtonGroup(
+        options = displayModes.map { it.second },
+        selected = displayMode,
+        onSelect = viewModel::setDisplayMode,
+        label = { mode -> stringResource(displayModes.first { it.second == mode }.first) },
+        icon = { mode ->
+            when (mode) {
+                LibraryDisplayMode.CompactGrid -> MaterialSymbols.RoundedFilled.ViewCompact
+                LibraryDisplayMode.ComfortableGrid -> MaterialSymbols.RoundedFilled.ViewModule
+                LibraryDisplayMode.CoverOnlyGrid -> MaterialSymbols.RoundedFilled.Photo
+                LibraryDisplayMode.List -> MaterialSymbols.AutoMirroredRoundedFilled.ViewList
+            }
+        },
+        iconOnly = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SettingsItemsPaddings.Horizontal),
+    )
 
     if (displayMode != LibraryDisplayMode.List) {
         val configuration = LocalConfiguration.current

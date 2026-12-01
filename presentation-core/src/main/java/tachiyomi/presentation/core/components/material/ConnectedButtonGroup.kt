@@ -11,6 +11,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +27,8 @@ fun <T> ConnectedButtonGroup(
     onSelect: (T) -> Unit,
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
+    icon: ((T) -> ImageVector)? = null,
+    iconOnly: Boolean = false,
 ) {
     Row(
         modifier = modifier,
@@ -45,15 +48,21 @@ fun <T> ConnectedButtonGroup(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
             ) {
-                if (checked) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(ToggleButtonDefaults.IconSize),
-                    )
-                    Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                val optionIcon = icon?.invoke(option)
+                if (iconOnly && optionIcon != null) {
+                    Icon(imageVector = optionIcon, contentDescription = label(option))
+                } else {
+                    val leading = if (checked) MaterialSymbols.Rounded.Check else optionIcon
+                    if (leading != null) {
+                        Icon(
+                            imageVector = leading,
+                            contentDescription = null,
+                            modifier = Modifier.size(ToggleButtonDefaults.IconSize),
+                        )
+                        Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                    }
+                    Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
