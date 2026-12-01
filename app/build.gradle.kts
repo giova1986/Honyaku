@@ -37,7 +37,7 @@ android {
     defaultConfig {
         applicationId = "app.honyaku"
 
-        versionCode = 46
+        versionCode = 47
         versionName = "0.21.3"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
