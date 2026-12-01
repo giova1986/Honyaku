@@ -108,6 +108,8 @@ class MlKitTextTranslator : Closeable {
         val lines = mutableListOf<Line>()
         var blockId = 0
         forEachTile(bitmap) { top, tile ->
+            // Such as a page only a few pixels wide, which ML Kit refuses
+            if (tile.width < MIN_IMAGE_SIZE || tile.height < MIN_IMAGE_SIZE) return@forEachTile
             val text = process(tile, source)
             text.textBlocks.forEach { block ->
                 blockId++
@@ -184,6 +186,9 @@ class MlKitTextTranslator : Closeable {
 
     private companion object {
         const val MIN_OVERLAP = 0.5f
+
+        /** The smallest side ML Kit reads an image with. */
+        const val MIN_IMAGE_SIZE = 32
         const val MODEL_WAIT_SECONDS = 30L
         const val MODEL_RETRY_MILLIS = 60_000L
         const val MODEL_MISSING = "ML Kit language model not downloaded, it needs a connection once"
