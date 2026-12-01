@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
@@ -30,11 +33,13 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.InterruptedIOException
 import java.time.LocalTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -151,6 +156,14 @@ class PageTranslator(
         LocalLanguageModel.acquire(onLocalModelReady)
     }
 
+    private val closed = AtomicBoolean(false)
+
+    /**
+     * Bounds the pages translated at once, each holding its decoded image, as the viewers ask for every page
+     * again when the settings change while the earlier ones are still being translated.
+     */
+    private val working = Semaphore(MAX_PAGES_AT_ONCE, true)
+
     private val retries = Executors.newSingleThreadScheduledExecutor()
     private val retryScheduled = AtomicBoolean(false)
 
@@ -161,14 +174,16 @@ class PageTranslator(
      * [image] translated when [settings] enable it, or [image] itself when it can't be: an animated image, or a
      * failure such as the language model not downloading while offline, so the page still shows. A page of
      * [chapter] gets the chapter's earlier pages as context where the engine uses it, and its series' glossary.
-     * Giving the [pageIndex] lets its translation be corrected.
+     * Giving the [pageIndex] lets its translation be corrected. A page no longer [wanted] once its turn comes, such
+     * as one of a viewer that was closed or remade, is given back untranslated.
      */
     fun translatePage(
         image: BufferedSource,
         settings: TranslationSettings,
         chapter: Chapter?,
         pageIndex: Int? = null,
-    ): BufferedSource = render(image, settings, chapter, pageIndex).first
+        wanted: () -> Boolean = { true },
+    ): BufferedSource = render(image, settings, chapter, pageIndex, wanted).first
 
     /**
      * Translates [image] of [chapter] ahead of reading, and returns whether it's now saved, so it shows translated
@@ -184,8 +199,9 @@ class PageTranslator(
         settings: TranslationSettings,
         chapter: Chapter?,
         pageIndex: Int?,
+        wanted: () -> Boolean = { true },
     ): Pair<BufferedSource, Boolean> {
-        if (!settings.enabled) return image to false
+        if (!settings.enabled || closed.get()) return image to false
         useNnapi = settings.nnapi
         if (ImageUtil.isAnimatedAndSupported(image)) return image to true
         val hash = image.peek().readByteString().sha256().hex()
@@ -194,11 +210,39 @@ class PageTranslator(
         // The texts don't depend on how they're painted, so changing that paints pages again without an engine
         val saved = File(pages, "$name-${settings.paintingKey()}.jpg")
         val texts = File(pages, "$name.json")
-        if (saved.exists()) {
+        readSaved(saved, texts)?.let { return it to true }
+        working.acquire()
+        try {
+            if (closed.get() || !wanted()) return image to false
+            // Another viewer may have translated it meanwhile
+            readSaved(saved, texts)?.let { return it to true }
+            return paintPage(image, settings, chapter, name, saved, texts)
+        } finally {
+            working.release()
+        }
+    }
+
+    /** The page painted in [saved], or null when it isn't, such as after it was evicted to free space. */
+    private fun readSaved(saved: File, texts: File): BufferedSource? {
+        if (!saved.exists()) return null
+        return try {
             saved.setLastModified(System.currentTimeMillis())
             texts.setLastModified(System.currentTimeMillis())
-            return Buffer().apply { saved.source().use { writeAll(it) } } to true
+            Buffer().apply { saved.source().use { writeAll(it) } }
+        } catch (e: IOException) {
+            logcat(LogPriority.WARN, e) { "Could not read a saved page" }
+            null
         }
+    }
+
+    private fun paintPage(
+        image: BufferedSource,
+        settings: TranslationSettings,
+        chapter: Chapter?,
+        name: String,
+        saved: File,
+        texts: File,
+    ): Pair<BufferedSource, Boolean> {
         return try {
             val options = BitmapFactory.Options().apply { inMutable = true }
             val bitmap = BitmapFactory.decodeStream(image.peek().inputStream(), null, options) ?: return image to false
@@ -218,6 +262,8 @@ class PageTranslator(
                 val chapterSize = sizes?.let { synchronized(it) { it.sorted().getOrNull(it.size / 2) } }
                 val pageSize = painter.paint(bitmap, translations, settings.to, style, chapterSize)
                 if (sizes != null && pageSize != null) synchronized(sizes) { sizes += pageSize }
+                // JPEG has no transparency, which it would otherwise turn black
+                if (bitmap.hasAlpha()) Canvas(bitmap).drawColor(Color.WHITE, PorterDuff.Mode.DST_OVER)
                 val translated = Buffer().also {
                     bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it.outputStream())
                 }
@@ -308,7 +354,9 @@ class PageTranslator(
         revision.update { it + 1 }
     }
 
+    /** Frees the models, after the page each is translating, so call it off the main thread. */
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         retries.shutdownNow()
         mlKit.close()
         detector.close()
@@ -588,7 +636,8 @@ class PageTranslator(
     private fun save(page: BufferedSource, file: File, translations: List<TranslatedText>, texts: File) {
         pages.mkdirs()
         writeTexts(texts, translations)
-        val partial = File(pages, "${file.name}.part")
+        // Its own, as the reader and the translation of downloads can save the same page at once
+        val partial = File.createTempFile(file.name, ".part", pages)
         partial.sink().buffer().use { it.writeAll(page.peek()) }
         partial.renameTo(file)
 
@@ -776,6 +825,7 @@ class PageTranslator(
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
         const val PAINTING = "p7"
+        const val MAX_PAGES_AT_ONCE = 4
     }
 }
 

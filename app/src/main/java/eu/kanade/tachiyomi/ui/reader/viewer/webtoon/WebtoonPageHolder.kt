@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -190,7 +191,9 @@ class WebtoonPageHolder(
                 // Translating waits on ML Kit's own threads
                 val source = withContext(Dispatchers.IO) {
                     val chapter = page?.chapter?.chapter
-                    viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page?.index)
+                    viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page?.index) {
+                        isActive
+                    }
                 }
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 Pair(source, isAnimated)

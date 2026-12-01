@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.OkHttpClient
 import tachiyomi.core.common.preference.Preference
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -403,7 +404,8 @@ class ReaderSettingsViewModel(
     }
 
     override fun onCleared() {
-        pageTranslator.close()
+        // Closing waits for the pages being translated, which would hold the main thread for seconds
+        thread(name = "PageTranslator close") { pageTranslator.close() }
     }
 
     private data class ViewerMode(

@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -169,7 +170,9 @@ class PagerPageHolder(
                     // Translating waits on ML Kit's own threads
                     withContext(Dispatchers.IO) {
                         val chapter = page.chapter.chapter
-                        viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page.index)
+                        viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page.index) {
+                            isActive
+                        }
                     }
                 }
                 val source = when {
