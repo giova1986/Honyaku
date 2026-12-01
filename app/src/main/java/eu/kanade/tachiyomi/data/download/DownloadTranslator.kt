@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
+import android.os.BatteryManager
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -12,12 +13,14 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
+import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,19 +72,25 @@ class DownloadTranslator(
     init {
         scope.launch(Dispatchers.IO) {
             for (first in queue) {
-                // One translator for a run of chapters, as it loads its models once
-                PageTranslator(context, networkHelper.client, SeriesGlossaries(readerPreferences)).use { translator ->
-                    var request: Request? = first
-                    while (request != null) {
-                        try {
-                            translate(request, translator)
-                        } catch (e: Throwable) {
-                            if (e is CancellationException) throw e
-                            logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
-                            val id = request.chapter.id
-                            running.update { it - id }
+                var next: Request? = first
+                while (next != null) {
+                    // Waited for without the translator, whose models would hold the memory meanwhile
+                    if (next?.automatic == true) awaitAllowed()
+                    // One translator for a run of chapters, as it loads its models once
+                    val glossaries = SeriesGlossaries(readerPreferences)
+                    PageTranslator(context, networkHelper.client, glossaries).use { translator ->
+                        while (true) {
+                            val request = next ?: break
+                            if (request.automatic && !allowed()) break
+                            try {
+                                translate(request, translator)
+                            } catch (e: Throwable) {
+                                if (e is CancellationException) throw e
+                                logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
+                                running.update { it - request.chapter.id }
+                            }
+                            next = queue.tryReceive().getOrNull()
                         }
-                        request = queue.tryReceive().getOrNull()
                     }
                 }
             }
@@ -94,7 +103,7 @@ class DownloadTranslator(
      */
     fun enqueue(download: Download) {
         if (!readerPreferences.translatePages.get() || !readerPreferences.translateDownloads.get()) return
-        add(Request(download.manga, download.source, download.chapter))
+        add(Request(download.manga, download.source, download.chapter, automatic = true))
     }
 
     /**
@@ -179,7 +188,29 @@ class DownloadTranslator(
         }
     }
 
-    private data class Request(val manga: Manga, val source: Source, val chapter: Chapter)
+    /** Whether the translation of downloads may start now, on Wi-Fi or while charging when the user wants it. */
+    private fun allowed(): Boolean {
+        if (readerPreferences.translateDownloadsOnWifi.get() && !context.isConnectedToWifi()) return false
+        val battery = context.getSystemService(BatteryManager::class.java)
+        if (readerPreferences.translateDownloadsWhileCharging.get() && battery?.isCharging == false) return false
+        return true
+    }
+
+    private suspend fun awaitAllowed() {
+        while (!allowed()) delay(CONDITIONS_CHECK_MILLIS)
+    }
+
+    /** A chapter to translate, [automatic] when it's because it was downloaded rather than the user asking. */
+    private data class Request(
+        val manga: Manga,
+        val source: Source,
+        val chapter: Chapter,
+        val automatic: Boolean = false,
+    )
+
+    private companion object {
+        const val CONDITIONS_CHECK_MILLIS = 60_000L
+    }
 }
 
 /** Where the translation ahead of a downloaded chapter is. */

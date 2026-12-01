@@ -67,6 +67,7 @@ data object SettingsTranslationScreen : SearchableSettings {
         val groqModels = rememberGroqModels(groqKey)
         val deeplKey by readerPref.deeplApiKey.collectAsState()
         val fallback by readerPref.translationFallback.collectAsState()
+        val translateDownloads by readerPref.translateDownloads.collectAsState()
         // With the switch on, the keys of the other online engines are set here too
         val shown = { e: TranslationEngine -> engine == e || (fallback && engine in ONLINE_ENGINES) }
         LaunchedEffect(Unit) { LocalLanguageModel.refresh(context) }
@@ -99,6 +100,16 @@ data object SettingsTranslationScreen : SearchableSettings {
                         preference = readerPref.translateDownloads,
                         title = stringResource(MR.strings.pref_translate_downloads),
                         subtitle = stringResource(MR.strings.pref_translate_downloads_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translateDownloadsOnWifi,
+                        title = stringResource(MR.strings.pref_translate_downloads_wifi),
+                        visible = translateDownloads,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translateDownloadsWhileCharging,
+                        title = stringResource(MR.strings.pref_translate_downloads_charging),
+                        visible = translateDownloads,
                     ),
                 ),
             ),

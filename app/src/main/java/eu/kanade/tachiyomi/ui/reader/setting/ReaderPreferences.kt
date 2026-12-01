@@ -314,6 +314,18 @@ class ReaderPreferences(
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
+    /** Whether downloaded chapters wait for Wi-Fi to be translated, sparing mobile data. */
+    val translateDownloadsOnWifi: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_translate_downloads_wifi",
+        false,
+    )
+
+    /** Whether downloaded chapters wait for the phone to charge to be translated, sparing the battery. */
+    val translateDownloadsWhileCharging: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_translate_downloads_charging",
+        false,
+    )
+
     /** Ids of the downloaded chapters whose every page was translated ahead and saved. */
     val translatedChapters: Preference<Set<String>> = preferenceStore.getStringSet("pref_translated_chapters")
 
