@@ -530,6 +530,8 @@
     <string name="pref_translate_downloads">Translate downloaded chapters</string>
     <string name="pref_translate_downloads_summary">Each chapter is translated as soon as it\'s downloaded, so its pages are ready when you read them. Translated pages are kept, up to 500 MB.</string>
     <string name="action_translate">Translate</string>
+    <string name="action_translate_next_chapters">Translate next %1$d downloaded chapters</string>
+    <string name="translate_next_none">Download chapters first to translate them</string>
     <string name="chapter_translation_queued">Waiting to translate</string>
     <string name="chapter_translation_progress">Translating %1$d/%2$d</string>
     <string name="chapter_translated">Translated</string>
