@@ -311,6 +311,9 @@ class ReaderPreferences(
     /** Whether lines a series translated before are used again, so they read the same and cost no request. */
     val translationMemory: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_memory", true)
 
+    /** Off by default, as some phones run the models slower or wrongly on their accelerator. */
+    val translationNnapi: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_nnapi", false)
+
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
@@ -392,6 +395,7 @@ class ReaderPreferences(
         letteringFont = letteringFont.get(),
         uppercase = letteringUppercase.get(),
         memory = translationMemory.get(),
+        nnapi = translationNnapi.get(),
     )
 
     fun seriesEngineOf(mangaId: Long): TranslationEngine? {

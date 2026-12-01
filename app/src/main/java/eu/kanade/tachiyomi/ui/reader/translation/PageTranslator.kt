@@ -186,6 +186,7 @@ class PageTranslator(
         pageIndex: Int?,
     ): Pair<BufferedSource, Boolean> {
         if (!settings.enabled) return image to false
+        useNnapi = settings.nnapi
         if (ImageUtil.isAnimatedAndSupported(image)) return image to true
         val hash = image.peek().readByteString().sha256().hex()
         val name = "${chapter?.mangaId ?: 0}-$hash-${settings.pageKey()}"

@@ -398,6 +398,8 @@
     <string name="pref_translation_group_lettering">Lettering</string>
     <string name="pref_translate_downloads_wifi">Traduci i download solo in Wi-Fi</string>
     <string name="pref_translate_downloads_charging">Traduci i download solo sotto carica</string>
+    <string name="pref_translation_nnapi">Usa l\'acceleratore del telefono</string>
+    <string name="pref_translation_nnapi_summary">Esegue i modelli dei balloon, della lettura del testo e della cancellazione sul chip IA del telefono tramite NNAPI dove può, che può essere più veloce e consumare meno batteria. Sperimentale: se le pagine diventano più lente o sbagliate, disattivalo. Vale dalla prossima apertura del lettore.</string>
     <string name="pref_translation_memory">Memoria delle traduzioni</string>
     <string name="pref_translation_memory_summary">Le frasi già tradotte in una serie vengono riusate, così restano uguali in ogni capitolo e non costano richieste. Gemini traduce sempre da capo.</string>
     <string name="pref_saved_translations">Traduzioni salvate</string>

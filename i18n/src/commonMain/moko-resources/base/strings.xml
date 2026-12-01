@@ -514,6 +514,8 @@
     <string name="pref_translation_group_lettering">Lettering</string>
     <string name="pref_translate_downloads_wifi">Translate downloads only on Wi-Fi</string>
     <string name="pref_translate_downloads_charging">Translate downloads only while charging</string>
+    <string name="pref_translation_nnapi">Use the phone\'s accelerator</string>
+    <string name="pref_translation_nnapi_summary">Runs the bubble, text reading and inpainting models on the phone\'s AI chip through NNAPI where it can, which can be faster and lighter on the battery. Experimental: if pages get slower or wrong, turn it off. Takes effect when the reader is opened again.</string>
     <string name="pref_translation_memory">Translation memory</string>
     <string name="pref_translation_memory_summary">Lines a series translated before are used again, so they read the same in every chapter and cost no request. Gemini always translates afresh.</string>
     <string name="pref_saved_translations">Saved translations</string>

@@ -263,6 +263,11 @@ data object SettingsTranslationScreen : SearchableSettings {
                         title = stringResource(MR.strings.pref_paddle_ocr),
                         subtitle = stringResource(MR.strings.pref_paddle_ocr_summary),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationNnapi,
+                        title = stringResource(MR.strings.pref_translation_nnapi),
+                        subtitle = stringResource(MR.strings.pref_translation_nnapi_summary),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

@@ -300,6 +300,7 @@ class ReaderSettingsViewModel(
         preferences.letteringFont,
         preferences.letteringUppercase,
         preferences.translationMemory,
+        preferences.translationNnapi,
     ) {
         translationSettings()
     }
