@@ -3,7 +3,11 @@ package eu.kanade.presentation.more
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -29,6 +33,7 @@ import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.material.toggleShape
 import tachiyomi.presentation.core.components.segmentedItem
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -74,6 +79,7 @@ fun MoreScreen(
                     subtitle = stringResource(MR.strings.downloaded_only_summary),
                     icon = MaterialSymbols.Rounded.CloudOff,
                     iconContainerColor = if (downloadedOnly) toggleOn else toggleOff,
+                    iconContainerShape = toggleShape(downloadedOnly),
                     iconTint = if (downloadedOnly) toggleOnTint else toggleOffTint,
                     checked = downloadedOnly,
                     onCheckedChanged = onDownloadedOnlyChange,
@@ -86,6 +92,7 @@ fun MoreScreen(
                     subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
                     icon = MaterialSymbols.Rounded.Eyeglasses2,
                     iconContainerColor = if (incognitoMode) toggleOn else toggleOff,
+                    iconContainerShape = toggleShape(incognitoMode),
                     iconTint = if (incognitoMode) toggleOnTint else toggleOffTint,
                     checked = incognitoMode,
                     onCheckedChanged = onIncognitoModeChange,
@@ -98,6 +105,7 @@ fun MoreScreen(
                     subtitle = stringResource(MR.strings.pref_show_adult_content_summary),
                     icon = MaterialSymbols.Rounded.VisibilityOff,
                     iconContainerColor = if (showAdultContent) toggleOn else toggleOff,
+                    iconContainerShape = toggleShape(showAdultContent),
                     iconTint = if (showAdultContent) toggleOnTint else toggleOffTint,
                     checked = showAdultContent,
                     onCheckedChanged = onShowAdultContentChange,
@@ -110,6 +118,7 @@ fun MoreScreen(
                     subtitle = stringResource(MR.strings.pref_ereader_summary),
                     icon = MaterialSymbols.Rounded.LocalLibrary,
                     iconContainerColor = if (eReaderMode) toggleOn else toggleOff,
+                    iconContainerShape = toggleShape(eReaderMode),
                     iconTint = if (eReaderMode) toggleOnTint else toggleOffTint,
                     checked = eReaderMode,
                     onCheckedChanged = onEReaderModeChange,
@@ -147,6 +156,12 @@ fun MoreScreen(
                     },
                     icon = MaterialSymbols.Rounded.Download,
                     onClick = onClickDownloadQueue,
+                    style = MoreLinkStyle.Content,
+                    widget = if (downloadQueueState is DownloadQueueState.Downloading) {
+                        { LinearWavyProgressIndicator(modifier = Modifier.width(72.dp)) }
+                    } else {
+                        null
+                    },
                 )
             }
             item {
@@ -155,6 +170,7 @@ fun MoreScreen(
                     count = 4,
                     title = stringResource(MR.strings.categories),
                     icon = MaterialSymbols.AutoMirroredRounded.Label,
+                    style = MoreLinkStyle.Content,
                     onClick = onClickCategories,
                 )
             }
@@ -164,6 +180,7 @@ fun MoreScreen(
                     count = 4,
                     title = stringResource(MR.strings.label_stats),
                     icon = MaterialSymbols.Rounded.QueryStats,
+                    style = MoreLinkStyle.Content,
                     onClick = onClickStats,
                 )
             }
@@ -173,6 +190,7 @@ fun MoreScreen(
                     count = 4,
                     title = stringResource(MR.strings.label_data_storage),
                     icon = MaterialSymbols.Rounded.Storage,
+                    style = MoreLinkStyle.Content,
                     onClick = onClickDataAndStorage,
                 )
             }
@@ -228,14 +246,30 @@ private fun MoreLink(
     icon: ImageVector,
     onClick: () -> Unit,
     subtitle: String? = null,
+    style: MoreLinkStyle = MoreLinkStyle.App,
+    widget: (@Composable () -> Unit)? = null,
 ) {
+    val content = style == MoreLinkStyle.Content
     TextPreferenceWidget(
         modifier = Modifier.segmentedItem(index, count, MaterialTheme.colorScheme.surfaceContainer),
         title = title,
         subtitle = subtitle,
         icon = icon,
-        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+        iconContainerColor = if (content) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        iconContainerShape = if (content) MaterialShapes.Flower.toShape() else MaterialShapes.Sunny.toShape(),
+        iconTint = if (content) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        widget = widget,
         onPreferenceClick = onClick,
     )
 }
+
+/** Matches the colour and shape of the same kind of entry in settings. */
+private enum class MoreLinkStyle { Content, App }

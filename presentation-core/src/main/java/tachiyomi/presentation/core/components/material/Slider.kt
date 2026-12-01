@@ -3,7 +3,6 @@ package tachiyomi.presentation.core.components.material
 import androidx.annotation.IntRange
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Label
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Slider
@@ -19,7 +18,6 @@ import androidx.compose.ui.Modifier
 import kotlin.math.roundToInt
 
 /** Shows the value in a pill above the thumb while it is dragged, like the expressive slider. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Slider(
     value: Int,
