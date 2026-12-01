@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
+import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +123,12 @@ class DownloadTranslator(
     private suspend fun translate(request: Request, translator: PageTranslator) {
         val (manga, source, chapter) = request
         val settings = readerPreferences.translationSettings(manga.id).copy(enabled = true)
+            .forSourceLanguage(source.lang)
+        // A source already in the language pages are translated to has nothing to translate
+        if (!settings.enabled) {
+            running.update { it - chapter.id }
+            return
+        }
         val chapterFile = provider.findChapterDir(chapter.name, chapter.scanlator, chapter.url, manga.title, source)
         if (chapterFile == null) {
             running.update { it - chapter.id }

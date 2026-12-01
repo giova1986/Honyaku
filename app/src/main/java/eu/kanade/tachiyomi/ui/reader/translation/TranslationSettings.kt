@@ -35,6 +35,18 @@ data class TranslationSettings(
 )
 
 /**
+ * These settings for a series from a source in [language], a source's code such as "it", "pt-BR" or "all": off
+ * when the source is already in the language pages are translated to, and reading the source's language when
+ * it's one pages can be read in, whatever the user picked for other sources.
+ */
+fun TranslationSettings.forSourceLanguage(language: String?): TranslationSettings {
+    val code = language?.substringBefore('-')?.lowercase() ?: return this
+    if (code == to.substringBefore('-').lowercase()) return copy(enabled = false)
+    val source = TranslationSource.entries.find { it.language == code } ?: return this
+    return copy(from = source)
+}
+
+/**
  * How a language model is told to handle honorifics, in English like the rest of the prompt.
  */
 internal fun TranslationSettings.honorificsRule(): String {

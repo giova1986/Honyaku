@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
+import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
 import eu.kanade.tachiyomi.ui.reader.viewer.LongStripSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.NavigationSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.PagedSettings
@@ -302,6 +303,9 @@ class ReaderSettingsViewModel(
         translationSettings()
     }
 
+    /** The language of the source of the series being read, once known. */
+    private val sourceLanguage = readerViewModel.state.map { it.source?.lang }.distinctUntilChanged()
+
     /** Changes when the series being read is given its own engine. */
     private val seriesEngine = mangaFlow.flatMapLatest { manga ->
         manga?.let { preferences.seriesTranslationEngine(it.id).changes() } ?: flowOf("")
@@ -310,14 +314,15 @@ class ReaderSettingsViewModel(
     /**
      * Settings of the translation of pages, which every viewer but the WebGPU ones applies.
      */
-    val translation = combine(typedTranslation, seriesEngine) { settings, _ -> settings.forSeries() }
+    val translation = combine(typedTranslation, seriesEngine, sourceLanguage) { settings, _, _ -> settings.forSeries() }
         // The keys and models are typed in, so pages aren't remade at every letter
         .debounce(1.seconds)
         .stateIn(viewModelScope, SharingStarted.Eagerly, typedTranslation.value.forSeries())
 
     private fun TranslationSettings.forSeries(): TranslationSettings {
-        val engine = readerViewModel.state.value.manga?.let { preferences.seriesEngineOf(it.id) } ?: return this
-        return copy(engine = engine)
+        val state = readerViewModel.state.value
+        val engine = state.manga?.let { preferences.seriesEngineOf(it.id) } ?: engine
+        return copy(engine = engine).forSourceLanguage(state.source?.lang)
     }
 
     /**
