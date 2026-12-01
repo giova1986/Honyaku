@@ -37,6 +37,7 @@ fun OnboardingScreen(
             ThemeStep(),
             StorageStep(),
             PermissionStep(),
+            TranslationStep(),
             GuidesStep(onRestoreBackup = onRestoreBackup),
         )
     }
