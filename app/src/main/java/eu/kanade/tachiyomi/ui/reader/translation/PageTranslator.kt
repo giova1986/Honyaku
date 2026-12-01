@@ -67,9 +67,20 @@ class PageTranslator(
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
+    private val inpainter = Inpainter(client, directory)
     private val painter = BubblePainter(
         ResourcesCompat.getFont(context, R.font.comic_neue_bold) ?: Typeface.DEFAULT_BOLD,
-    )
+    ) { bitmap, region, hole ->
+        // Without the model, such as before its first download while offline, the text is covered instead
+        try {
+            inpainter.inpaint(bitmap, region, hole)
+            true
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Inpainting failed" }
+            record("Inpainting", e)
+            false
+        }
+    }
     private val pages = File(directory, "pages")
 
     private val mutableProblems = MutableSharedFlow<TranslationProblem>(
@@ -226,6 +237,7 @@ class PageTranslator(
         retries.shutdownNow()
         mlKit.close()
         detector.close()
+        inpainter.close()
         mangaOcr.close()
         opusMt.close()
         LocalLanguageModel.release(onLocalModelReady)
@@ -566,6 +578,6 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p3"
+        const val PAINTING = "p4"
     }
 }

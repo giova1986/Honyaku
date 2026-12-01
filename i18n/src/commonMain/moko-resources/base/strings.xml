@@ -580,6 +580,7 @@
     <string name="downloaded_model_qwen">Qwen 2.5 (translation on the phone)</string>
     <string name="downloaded_model_bubbles">Bubble detector</string>
     <string name="downloaded_model_manga_ocr">manga-ocr (reading Japanese)</string>
+    <string name="downloaded_model_inpainter">MI-GAN (cleaning text off the art)</string>
     <string name="downloaded_model_opus_mt">Offline+: %1$s to English</string>
     <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">DeepL API key</string>

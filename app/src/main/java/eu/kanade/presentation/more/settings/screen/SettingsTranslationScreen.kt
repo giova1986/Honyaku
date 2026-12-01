@@ -307,6 +307,7 @@ data object SettingsTranslationScreen : SearchableSettings {
         return when (model.kind) {
             DownloadedModel.Kind.QWEN -> stringResource(MR.strings.downloaded_model_qwen)
             DownloadedModel.Kind.BUBBLE_DETECTOR -> stringResource(MR.strings.downloaded_model_bubbles)
+            DownloadedModel.Kind.INPAINTER -> stringResource(MR.strings.downloaded_model_inpainter)
             DownloadedModel.Kind.MANGA_OCR -> stringResource(MR.strings.downloaded_model_manga_ocr)
             DownloadedModel.Kind.OPUS_MT -> stringResource(MR.strings.downloaded_model_opus_mt, language)
             DownloadedModel.Kind.ML_KIT -> stringResource(MR.strings.downloaded_model_ml_kit, language)

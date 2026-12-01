@@ -24,10 +24,17 @@ import kotlin.math.sqrt
 /**
  * Paints translations over a page in [typeface]. Where the text sits on a flat colour, as in most speech bubbles,
  * only the original letters are painted out and the translation follows the bubble's own outline; elsewhere the
- * text is covered with the colour around it, shaped to the bubble when one was found. Sound effects are lettered
- * with an outline over the art, as scanlators do, since covering them would cover the drawing.
+ * art under the text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to
+ * the bubble when one was found. Sound effects are lettered with an outline over the art, as scanlators do, since
+ * covering them would cover the drawing.
+ *
+ * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
+ * them, and returns whether it could.
  */
-class BubblePainter(private val typeface: Typeface) {
+class BubblePainter(
+    private val typeface: Typeface,
+    private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
+) {
 
     /**
      * Paints [translations] on [bitmap], hyphenating them as words of [language], a BCP 47 tag.
@@ -50,9 +57,9 @@ class BubblePainter(private val typeface: Typeface) {
                 letterSoundEffect(canvas, soundEffectArea(translation, bitmap.width), translation.text, locale)
                 return@forEachIndexed
             }
-            erase(bitmap, canvas, shape)
+            val onArt = erase(bitmap, canvas, shape)
             val size = min(fitted[index]!!, pageSize ?: Float.MAX_VALUE).coerceAtLeast(MIN_TEXT_SIZE)
-            letter(canvas, shape, translation.text, size, locale)
+            letter(canvas, shape, translation.text, size, locale, onArt)
         }
     }
 
@@ -136,7 +143,7 @@ class BubblePainter(private val typeface: Typeface) {
             glyphs = traced?.glyphs,
             cover = area,
             oval = null,
-            lines = emptyList(),
+            lines = lines,
             clip = null,
             square = true,
         )
@@ -375,7 +382,10 @@ class BubblePainter(private val typeface: Typeface) {
             abs(Color.blue(a) - Color.blue(b))
     }
 
-    private fun erase(bitmap: Bitmap, canvas: Canvas, shape: Shape) {
+    /**
+     * Takes the original text of [shape] off the page, and returns whether the translation now goes over the art.
+     */
+    private fun erase(bitmap: Bitmap, canvas: Canvas, shape: Shape): Boolean {
         val glyphs = shape.glyphs
         if (glyphs != null) {
             // Read again, as an earlier translation may have painted part of the region
@@ -385,8 +395,9 @@ class BubblePainter(private val typeface: Typeface) {
             val background = shape.background or OPAQUE
             glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
             bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
-            return
+            return false
         }
+        if (redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
         if (shape.oval != null) {
             canvas.drawOval(shape.oval, fill)
@@ -402,6 +413,34 @@ class BubblePainter(private val typeface: Typeface) {
             val radius = min(shape.cover.width(), shape.cover.height()) * CORNER_RATIO
             canvas.drawRoundRect(shape.cover, radius, radius, fill)
         }
+        return false
+    }
+
+    /**
+     * Has the art drawn again where the lines of [shape] were, within the outline of a round bubble, and returns
+     * whether it was.
+     */
+    private fun redraw(bitmap: Bitmap, shape: Shape): Boolean {
+        if (shape.lines.isEmpty()) return false
+        val bounds = RectF(shape.lines.first())
+        shape.lines.forEach { bounds.union(it) }
+        val margin = max(bounds.width(), bounds.height()) * INPAINT_CONTEXT
+        val region = Rect(
+            floor(bounds.left - margin).toInt(),
+            floor(bounds.top - margin).toInt(),
+            ceil(bounds.right + margin).toInt(),
+            ceil(bounds.bottom + margin).toInt(),
+        )
+        if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return false
+        val width = region.width()
+        val roundClip = shape.clip.takeIf { !shape.square }
+        val hole = BooleanArray(width * region.height()) { index ->
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            shape.lines.any { it.contains(x, y) } && (roundClip == null || inOval(roundClip, x, y))
+        }
+        if (hole.none { it }) return false
+        return inpaint(bitmap, region, hole)
     }
 
     private fun textPaint(locale: Locale) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -409,15 +448,27 @@ class BubblePainter(private val typeface: Typeface) {
         textLocale = locale
     }
 
-    private fun letter(canvas: Canvas, shape: Shape, text: String, size: Float, locale: Locale) {
+    /**
+     * Letters [text] in [shape], with a halo [onArt] for it to read over the drawing.
+     */
+    private fun letter(canvas: Canvas, shape: Shape, text: String, size: Float, locale: Locale, onArt: Boolean) {
         val paint = textPaint(locale).apply {
-            color = shape.ink
             textSize = size
+            strokeJoin = Paint.Join.ROUND
         }
         val area = shape.text
         val layout = layout(text, paint, area, shape.silhouette).layout
         canvas.save()
         canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
+        // The layout draws with the paint it was made with, so the halo goes first and the letters over it
+        if (onArt) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = size * HALO
+            paint.color = if (ColorUtils.calculateLuminance(shape.ink) > 0.5) Color.BLACK else Color.WHITE
+            layout.draw(canvas)
+            paint.style = Paint.Style.FILL
+        }
+        paint.color = shape.ink
         layout.draw(canvas)
         canvas.restore()
     }
@@ -569,5 +620,7 @@ class BubblePainter(private val typeface: Typeface) {
         const val MIN_INK_CONTRAST = 3.0
         const val PAGE_SIZE_SLACK = 1.15f
         const val MAX_TEXT_SIZE_TO_WIDTH = 0.045f
+        const val INPAINT_CONTEXT = 0.25f
+        const val HALO = 0.15f
     }
 }
