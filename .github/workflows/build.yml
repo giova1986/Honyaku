@@ -28,6 +28,9 @@ jobs:
   build:
     name: Build & Test App
     runs-on: 'ubuntu-26.04'
+    permissions:
+      # To publish the APK as a release
+      contents: write
 
     steps:
       - name: Checkout
@@ -115,6 +118,28 @@ jobs:
         with:
           path: Honyaku.apk
           archive: false
+
+      # The app's updater offers the latest release, tagged with the versionCode, to install over the installed one.
+      # Only APKs signed with the Honyaku key are published, as others wouldn't install over it.
+      - name: Publish the APK as a release
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ ! -f keystore.properties ]; then
+            echo "Not signed with the Honyaku key, so not published"
+            exit 0
+          fi
+          code=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          if gh release view "h$code" > /dev/null 2>&1; then
+            echo "::warning::Release h$code exists already, so the app won't offer this build: raise versionCode"
+            exit 0
+          fi
+          gh release create "h$code" Honyaku.apk --target "$HEAD_SHA" --title "Honyaku $code" --notes "$TITLE"
 
       - name: Upload mapping
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
