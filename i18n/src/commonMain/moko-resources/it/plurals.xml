@@ -125,9 +125,4 @@
         <item quantity="many">%d capitoli</item>
         <item quantity="other">%d capitoli</item>
     </plurals>
-    <plurals name="library_search_in">
-        <item quantity="one">Cerca in %d serie</item>
-        <item quantity="many">Cerca in %d serie</item>
-        <item quantity="other">Cerca in %d serie</item>
-    </plurals>
 </resources>

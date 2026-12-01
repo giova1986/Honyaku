@@ -126,8 +126,4 @@
         <item quantity="one">%d chapter</item>
         <item quantity="other">%d chapters</item>
     </plurals>
-    <plurals name="library_search_in">
-        <item quantity="one">Search %d series</item>
-        <item quantity="other">Search %d series</item>
-    </plurals>
 </resources>
