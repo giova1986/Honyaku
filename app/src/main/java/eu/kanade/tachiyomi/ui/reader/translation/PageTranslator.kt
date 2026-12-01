@@ -388,7 +388,14 @@ class PageTranslator(
             TranslationEngine.GEMINI -> {
                 val (found, names) = gemini.translate(bitmap, settings, chapter?.id, glossary)
                 chapter?.let { glossaries.learn(it.mangaId, names) }
-                inBubbles(found, regions)
+                val translations = inBubbles(found, regions)
+                if (!isIncomplete(translations, regions)) return translations
+                // Asked once more, keeping whichever answer covers more of the page
+                record("Gemini (page half translated, asked again)", IllegalStateException("${found.size} texts"))
+                val (again, moreNames) = gemini.translate(bitmap, settings, chapter?.id, glossary)
+                chapter?.let { glossaries.learn(it.mangaId, moreNames) }
+                val second = inBubbles(again, regions)
+                if (covered(second, regions) > covered(translations, regions)) second else translations
             }
             TranslationEngine.OPENROUTER -> {
                 val texts = readTexts()
@@ -450,6 +457,27 @@ class PageTranslator(
                     missing.zip(mlKit.translate(fallback, settings.from.language, settings.to)).toMap()
                 }
                 withTranslations(texts, translations.mapIndexed { index, text -> text ?: filled.getValue(index) })
+            }
+        }
+    }
+
+    /**
+     * Whether Gemini left out much of the text the detector found on the page, or gave lines back untranslated,
+     * which a second answer usually doesn't.
+     */
+    private fun isIncomplete(translations: List<TranslatedText>, regions: List<TextRegion>): Boolean {
+        val untranslated = translations.count { it.original.isNotEmpty() && it.text == it.original }
+        if (translations.isNotEmpty() && untranslated * 2 >= translations.size) return true
+        val texts = regions.count { !it.isBubble }
+        return texts >= MIN_TEXTS_TO_CHECK && covered(translations, regions) * 2 < texts
+    }
+
+    /** How many of the texts the detector found on the page [translations] cover. */
+    private fun covered(translations: List<TranslatedText>, regions: List<TextRegion>): Int {
+        return regions.filter { !it.isBubble }.count { region ->
+            translations.any { translation ->
+                val area = translation.bubble ?: translation.bounds
+                overlap(region.bounds, area) >= MIN_TEXT_COVER
             }
         }
     }
@@ -617,6 +645,8 @@ class PageTranslator(
         const val MAX_ERRORS = 20
         const val MAX_CAUSES = 4
         const val MAX_FRAMES = 8
+        const val MIN_TEXTS_TO_CHECK = 3
+        const val MIN_TEXT_COVER = 0.3f
         const val ONLINE_READ_TIMEOUT_SECONDS = 120L
         const val ONLINE_CALL_TIMEOUT_SECONDS = 180L
         const val RETRY_AFTER_FAILURE_MILLIS = 30_000L
