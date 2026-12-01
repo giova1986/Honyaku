@@ -248,7 +248,7 @@ object LocalLanguageModel {
             append("You translate manga speech bubbles from $from to $to. ")
             append("The user sends the numbered bubbles of one page, read by OCR. ")
             append("Answer only with the same numbers, one per line, as \"1. translation\", ")
-            append("in natural, spoken $to about as long as the original, and nothing else. ")
+            append("in natural, spoken $to, short enough to fit the original bubble, and nothing else. ")
             append(settings.honorificsRule())
             if (glossary.terms.isNotEmpty()) {
                 append("\nAlways translate these names as given, as original = translation:\n")
