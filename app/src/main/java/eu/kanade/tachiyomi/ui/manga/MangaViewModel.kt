@@ -867,6 +867,22 @@ class MangaViewModel(
         toggleAllSelection(false)
     }
 
+    /** Translates the next [count] unread chapters that are already downloaded, in reading order. */
+    fun translateNextChapters(count: Int) {
+        val manga = successState?.manga ?: return
+        val chapters = allChapters.orEmpty()
+            .filter { (chapter, dlStatus) -> !chapter.read && dlStatus == Download.State.DOWNLOADED }
+            .map { it.chapter }
+            .sortedWith(getChapterSort(manga))
+            .let { if (manga.sortDescending()) it.reversed() else it }
+            .take(count)
+        if (chapters.isEmpty()) {
+            context.toast(MR.strings.translate_next_none)
+            return
+        }
+        translateChapters(chapters)
+    }
+
     /**
      * Has the downloaded [chapters] translated and saved, so they read translated later, offline too.
      */

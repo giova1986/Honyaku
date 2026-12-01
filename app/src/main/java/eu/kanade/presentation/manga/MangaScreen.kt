@@ -22,17 +22,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MediumExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +72,9 @@ import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -76,8 +85,8 @@ import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.shouldExpandFAB
 import tachiyomi.source.local.isLocal
 import kotlin.time.Instant
 
@@ -105,6 +114,7 @@ fun MangaScreen(
     onFilterButtonClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
+    onTranslateNextClicked: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
 
     // For cover dialog
@@ -161,6 +171,7 @@ fun MangaScreen(
             onFilterClicked = onFilterButtonClicked,
             onRefresh = onRefresh,
             onContinueReading = onContinueReading,
+            onTranslateNextClicked = onTranslateNextClicked,
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
@@ -200,6 +211,7 @@ fun MangaScreen(
             onFilterButtonClicked = onFilterButtonClicked,
             onRefresh = onRefresh,
             onContinueReading = onContinueReading,
+            onTranslateNextClicked = onTranslateNextClicked,
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
@@ -245,6 +257,7 @@ private fun MangaScreenSmallImpl(
     onFilterClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
+    onTranslateNextClicked: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
 
     // For cover dialog
@@ -337,21 +350,12 @@ private fun MangaScreenSmallImpl(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            MediumExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        text = stringResource(
-                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                        ),
-                    )
-                },
-                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
-                onClick = onContinueReading,
-                expanded = chapterListState.shouldExpandFAB(),
-                modifier = Modifier.animateFloatingActionButton(
-                    visible = isFABVisible,
-                    alignment = Alignment.BottomEnd,
-                ),
+            SeriesFabMenu(
+                visible = isFABVisible,
+                hasReadChapters = state.hasReadChapters,
+                onContinueReading = onContinueReading,
+                onDownloadNext = onDownloadActionClicked?.let { { it(DownloadAction.NEXT_5_CHAPTERS) } },
+                onTranslateNext = onTranslateNextClicked,
             )
         },
     ) { contentPadding ->
@@ -489,6 +493,7 @@ fun MangaScreenLargeImpl(
     onFilterButtonClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
+    onTranslateNextClicked: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
 
     // For cover dialog
@@ -579,21 +584,12 @@ fun MangaScreenLargeImpl(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            MediumExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        text = stringResource(
-                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                        ),
-                    )
-                },
-                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
-                onClick = onContinueReading,
-                expanded = chapterListState.shouldExpandFAB(),
-                modifier = Modifier.animateFloatingActionButton(
-                    visible = isFABVisible,
-                    alignment = Alignment.BottomEnd,
-                ),
+            SeriesFabMenu(
+                visible = isFABVisible,
+                hasReadChapters = state.hasReadChapters,
+                onContinueReading = onContinueReading,
+                onDownloadNext = onDownloadActionClicked?.let { { it(DownloadAction.NEXT_5_CHAPTERS) } },
+                onTranslateNext = onTranslateNextClicked,
             )
         },
     ) { contentPadding ->
@@ -841,5 +837,72 @@ private fun onChapterItemClick(
         chapterItem.selected -> onToggleSelection(false)
         isAnyChapterSelected -> onToggleSelection(true)
         else -> onChapterClicked(chapterItem.chapter)
+    }
+}
+
+/** The resume button as an expressive FAB menu that also downloads or translates the next chapters. */
+@Composable
+private fun SeriesFabMenu(
+    visible: Boolean,
+    hasReadChapters: Boolean,
+    onContinueReading: () -> Unit,
+    onDownloadNext: (() -> Unit)?,
+    onTranslateNext: () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    BackHandler(expanded) { expanded = false }
+    LaunchedEffect(visible) { if (!visible) expanded = false }
+
+    FloatingActionButtonMenu(
+        expanded = expanded,
+        button = {
+            ToggleFloatingActionButton(
+                checked = expanded,
+                onCheckedChange = { expanded = it },
+                modifier = Modifier.animateFloatingActionButton(visible = visible, alignment = Alignment.BottomEnd),
+            ) {
+                val progress = { checkedProgress }
+                Icon(
+                    imageVector = if (checkedProgress > 0.5f) {
+                        MaterialSymbols.Rounded.Close
+                    } else {
+                        MaterialSymbols.RoundedFilled.PlayArrow
+                    },
+                    contentDescription = null,
+                    modifier = with(ToggleFloatingActionButtonDefaults) { Modifier.animateIcon(progress) },
+                )
+            }
+        },
+    ) {
+        FloatingActionButtonMenuItem(
+            onClick = {
+                expanded = false
+                onContinueReading()
+            },
+            text = {
+                Text(stringResource(if (hasReadChapters) MR.strings.action_resume else MR.strings.action_start))
+            },
+            icon = { Icon(MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+        )
+        if (onDownloadNext != null) {
+            FloatingActionButtonMenuItem(
+                onClick = {
+                    expanded = false
+                    onDownloadNext()
+                },
+                text = {
+                    Text(pluralStringResource(MR.plurals.download_amount, NEXT_CHAPTERS_COUNT, NEXT_CHAPTERS_COUNT))
+                },
+                icon = { Icon(MaterialSymbols.Rounded.Download, contentDescription = null) },
+            )
+        }
+        FloatingActionButtonMenuItem(
+            onClick = {
+                expanded = false
+                onTranslateNext()
+            },
+            text = { Text(stringResource(MR.strings.action_translate_next_chapters, NEXT_CHAPTERS_COUNT)) },
+            icon = { Icon(MaterialSymbols.Rounded.Translate, contentDescription = null) },
+        )
     }
 }
