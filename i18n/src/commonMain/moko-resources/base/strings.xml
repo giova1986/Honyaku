@@ -617,6 +617,7 @@
     <string name="pref_translation_correct_none">This page hasn\'t been translated yet.</string>
     <string name="pref_translation_errors">Recent errors</string>
     <string name="pref_translation_errors_summary">The full text of the latest translation errors, to copy and send.</string>
+    <string name="pref_translation_share_report">Share report</string>
     <string name="pref_translation_errors_none">No errors since the reader was opened.</string>
     <string name="label_translated">Translated</string>
     <string name="label_original">Original</string>

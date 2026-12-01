@@ -28,12 +28,16 @@ class CrashLogUtil(
     private val networkPreferences: NetworkPreferences,
 ) {
 
-    suspend fun dumpLogs(exception: Throwable? = null) = withContext(Dispatchers.IO) {
+    /**
+     * Shares a file with the app's debug info, [extra] such as a feature's own report, [exception] and the log.
+     */
+    suspend fun dumpLogs(exception: Throwable? = null, extra: String? = null) = withContext(Dispatchers.IO) {
         try {
             val file = context.createFileInCacheDir("mihon_crash_logs.txt")
 
             file.appendText(getDebugInfo() + "\n\n")
             getExtensionsInfo()?.let { file.appendText("$it\n\n") }
+            extra?.let { file.appendText("$it\n\n") }
             exception?.let { file.appendText("$it\n\n") }
 
             val logPriority = if (networkPreferences.verboseLogging.get()) "V" else "E"

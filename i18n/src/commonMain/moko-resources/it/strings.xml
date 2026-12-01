@@ -505,6 +505,7 @@
     <string name="pref_translation_correct_none">Questa pagina non è ancora stata tradotta.</string>
     <string name="pref_translation_errors">Errori recenti</string>
     <string name="pref_translation_errors_summary">Il testo completo degli ultimi errori di traduzione, da copiare e inviare.</string>
+    <string name="pref_translation_share_report">Condividi rapporto</string>
     <string name="pref_translation_errors_none">Nessun errore da quando hai aperto il lettore.</string>
     <string name="label_translated">Tradotto</string>
     <string name="label_original">Originale</string>

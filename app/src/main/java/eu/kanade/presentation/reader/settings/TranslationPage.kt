@@ -180,6 +180,8 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
 @Composable
 private fun ErrorsItem(viewModel: ReaderSettingsViewModel) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val crashLogUtil = remember { context.appGraph.crashLogUtil }
     var errors by remember { mutableStateOf<List<String>?>(null) }
 
     Column(
@@ -221,8 +223,20 @@ private fun ErrorsItem(viewModel: ReaderSettingsViewModel) {
             }
         },
         dismissButton = {
-            TextButton(onClick = { errors = null }) {
-                Text(stringResource(MR.strings.action_close))
+            Row {
+                // The log holds the full stack traces, and the settings say how the pages were translated
+                TextButton(
+                    onClick = {
+                        val report = viewModel.pageTranslator.report(viewModel.translation.value)
+                        scope.launch { crashLogUtil.dumpLogs(extra = report) }
+                        errors = null
+                    },
+                ) {
+                    Text(stringResource(MR.strings.pref_translation_share_report))
+                }
+                TextButton(onClick = { errors = null }) {
+                    Text(stringResource(MR.strings.action_close))
+                }
             }
         },
     )

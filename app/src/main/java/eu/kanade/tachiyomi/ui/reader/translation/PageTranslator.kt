@@ -115,6 +115,29 @@ class PageTranslator(
         }
     }
 
+    /**
+     * What a report of a translation problem needs: how pages are translated, without the keys, and the latest
+     * errors.
+     */
+    fun report(settings: TranslationSettings): String = buildString {
+        appendLine("Translation")
+        appendLine("  Engine: ${settings.engine}, fallback ${settings.fallback}")
+        appendLine("  From ${settings.from} to ${settings.to}")
+        appendLine("  Gemini: ${settings.geminiModel.ifBlank { "-" }}, key ${settings.geminiApiKey.isNotBlank()}")
+        appendLine(
+            "  OpenRouter: ${settings.openRouterModel.ifBlank { "-" }}, key ${settings.openRouterApiKey.isNotBlank()}",
+        )
+        appendLine("  Groq: ${settings.groqModel.ifBlank { "-" }}, key ${settings.groqApiKey.isNotBlank()}")
+        appendLine("  DeepL key: ${settings.deeplApiKey.isNotBlank()}")
+        appendLine(
+            "  Bubbles ${settings.detectBubbles}, manga-ocr ${settings.mangaOcr}, " +
+                "sound effects ${settings.soundEffects}, font ${settings.letteringFont}",
+        )
+        appendLine()
+        appendLine("Recent translation errors")
+        recentErrors.ifEmpty { listOf("None") }.forEach { appendLine(it.prependIndent("  ")) }
+    }
+
     /** Bumped when translated pages change without the settings changing, so the viewers show them again. */
     val revision = MutableStateFlow(0)
 
