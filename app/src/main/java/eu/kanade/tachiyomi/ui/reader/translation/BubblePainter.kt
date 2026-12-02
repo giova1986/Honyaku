@@ -75,7 +75,8 @@ class BubblePainter(
                 letterSoundEffect(canvas, soundEffectArea(translation, bitmap.width), translation.text, locale)
                 return@forEachIndexed
             }
-            val onArt = erase(bitmap, canvas, shape)
+            // In a bubble the art drawn again is the bubble's own inside, which the letters read on as they are
+            val onArt = erase(bitmap, canvas, shape) && shape.oval == null
             val tone = tones[index]
             val scale = when (tone) {
                 Tone.SHOUT -> SHOUT_SCALE
@@ -231,9 +232,22 @@ class BubblePainter(
             val bottom = (ceil(line.bottom + reach).toInt() - region.top).coerceIn(0, height)
             for (y in top until bottom) inLines.fill(true, y * width + left, y * width + right)
         }
+        if (bubble && lines.isNotEmpty()) {
+            // A line the reader missed next to those it read would stay on the page under the translation
+            val block = RectF(lines.first())
+            lines.forEach { block.union(it) }
+            val reach = lines.map { min(it.width(), it.height()) }.median() * MISSED_LINE_REACH
+            val left = (floor(block.left - reach).toInt() - region.left).coerceIn(0, width)
+            val right = (ceil(block.right + reach).toInt() - region.left).coerceIn(0, width)
+            val top = (floor(block.top - reach).toInt() - region.top).coerceIn(0, height)
+            val bottom = (ceil(block.bottom + reach).toInt() - region.top).coerceIn(0, height)
+            for (y in top until bottom) inLines.fill(true, y * width + left, y * width + right)
+        }
         val lineArea = inLines.count { it }
         if (lineArea == 0) return null
 
+        // A see-through bubble or one with a gradient has no one colour to paint the letters out with
+        if (bubble && !isFlatBubble(similar, inLines, width, height)) return null
         val letters = BooleanArray(pixels.size) { !similar[it] && !outside[it] && inLines[it] }
         val letterCount = letters.count { it }
         // Letters touching an outline or the art, or a busy background, leave too little to be the text
@@ -242,7 +256,10 @@ class BubblePainter(
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
         }
+        // The cores of the letters, as their soft edges are blended with the background
         val inkSamples = pixels.filterIndexed { index, _ -> letters[index] }
+            .sortedByDescending { colorDistance(it, background) }
+            .let { it.take(max(1, it.size / 2)) }
         val ink = Color.rgb(
             inkSamples.map(Color::red).median(),
             inkSamples.map(Color::green).median(),
@@ -259,8 +276,47 @@ class BubblePainter(
 
         val inside = BooleanArray(pixels.size) { !outside[it] }
         if (inside.count { it } < pixels.size * MIN_INSIDE_SHARE) return Traced(glyphs, ink, null, null)
-        val (text, silhouette) = outline(inside, letters, region) ?: return Traced(glyphs, ink, null, null)
+        // Lines the inside leaves out would keep their letters and squeeze the translation into the rest
+        if (heldShare(exactLines, region, inside) < MIN_HELD_LINES) return null
+        // An inside that doesn't hold the original letters isn't the bubble's, and would squeeze the translation
+        val (text, silhouette) = outline(inside, letters, region) ?: return null
         return Traced(glyphs, ink, text, silhouette)
+    }
+
+    /** The share of the pixels of [lines] that lie [inside], a grid covering [region]. */
+    private fun heldShare(lines: List<Rect>, region: Rect, inside: BooleanArray): Float {
+        val width = region.width()
+        var held = 0
+        var all = 0
+        lines.forEach { line ->
+            val bounds = Rect(line)
+            if (!bounds.intersect(region)) return@forEach
+            for (y in bounds.top until bounds.bottom) {
+                for (x in bounds.left until bounds.right) {
+                    all++
+                    if (inside[(y - region.top) * width + x - region.left]) held++
+                }
+            }
+        }
+        return if (all == 0) 1f else held.toFloat() / all
+    }
+
+    /**
+     * Whether the inside of a bubble filling a [width] by [height] region is [similar] to its colour, away from the
+     * text [inLines].
+     */
+    private fun isFlatBubble(similar: BooleanArray, inLines: BooleanArray, width: Int, height: Int): Boolean {
+        val oval = RectF(0f, 0f, width.toFloat(), height.toFloat()).apply {
+            inset(width * OUTLINE_INSET * 2, height * OUTLINE_INSET * 2)
+        }
+        var flat = 0
+        var all = 0
+        for (index in similar.indices) {
+            if (inLines[index] || !inOval(oval, index % width + 0.5f, index / width + 0.5f)) continue
+            all++
+            if (similar[index]) flat++
+        }
+        return all == 0 || flat >= all * MIN_FLAT_BUBBLE
     }
 
     /**
@@ -373,6 +429,21 @@ class BubblePainter(
         }
         val rows = (0 until height).filter { lefts[it] >= 0 }
         if (rows.isEmpty()) return null
+        var letterRows = 0
+        var heldRows = 0
+        for (y in 0 until height) {
+            var first = -1
+            var last = -1
+            for (x in 0 until width) {
+                if (!letters[y * width + x]) continue
+                if (first < 0) first = x
+                last = x
+            }
+            if (first < 0) continue
+            letterRows++
+            if (lefts[y] in 0..first && rights[y] > last) heldRows++
+        }
+        if (heldRows < letterRows * MIN_HELD_ROWS) return null
         val outerLeft = rows.minOf { lefts[it] }
         val outerRight = rows.maxOf { rights[it] }
         val margin = min(outerRight - outerLeft, rows.last() - rows.first()) * BUBBLE_MARGIN + MIN_BUBBLE_MARGIN
@@ -523,7 +594,8 @@ class BubblePainter(
         )
         if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return false
         val width = region.width()
-        val roundClip = shape.clip.takeIf { !shape.square }
+        // Kept off the outline, which the art drawn again would otherwise trace a second time inside the bubble
+        val roundClip = shape.oval.takeIf { !shape.square }
         val hole = BooleanArray(width * region.height()) { index ->
             val x = region.left + index % width + 0.5f
             val y = region.top + index / width + 0.5f
@@ -737,6 +809,10 @@ class BubblePainter(
         const val MIN_INK = 0.03f
         const val MIN_FLAT_SHARE = 0.8f
         const val MIN_INSIDE_SHARE = 0.3f
+        const val MIN_FLAT_BUBBLE = 0.75f
+        const val MIN_HELD_ROWS = 0.8f
+        const val MIN_HELD_LINES = 0.85f
+        const val MISSED_LINE_REACH = 1.5f
         const val GLYPH_GROWTH = 2
         const val FAINT_GROWTH = 4
         const val FAINT_DISTANCE = 12
