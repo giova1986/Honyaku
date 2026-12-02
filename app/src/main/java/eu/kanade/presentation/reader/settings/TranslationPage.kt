@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.translation.Glossary
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
+import eu.kanade.tachiyomi.ui.reader.translation.PaddleOcr
 import eu.kanade.tachiyomi.ui.reader.translation.TranslatedText
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
@@ -48,10 +48,11 @@ import mihon.app.di.appGraph
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SelectItem
+import tachiyomi.presentation.core.components.SettingsChip
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.components.TextItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -64,7 +65,7 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     val translateTo by viewModel.preferences.translateTo.collectAsState()
     val engine by viewModel.preferences.translationEngine.collectAsState()
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_translate_pages),
         pref = viewModel.preferences.translatePages,
     )
@@ -79,12 +80,12 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
         ),
     )
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_translate_downloads),
         pref = viewModel.preferences.translateDownloads,
     )
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_detect_bubbles),
         pref = viewModel.preferences.detectBubbles,
     )
@@ -100,16 +101,23 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     )
 
     if (translateFrom == TranslationSource.JAPANESE) {
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_manga_ocr),
             pref = viewModel.preferences.mangaOcr,
         )
         Summary(stringResource(MR.strings.pref_manga_ocr_summary))
     }
+    if (translateFrom in PaddleOcr.SOURCES) {
+        SwitchItem(
+            label = stringResource(MR.strings.pref_paddle_ocr),
+            pref = viewModel.preferences.paddleOcr,
+        )
+        Summary(stringResource(MR.strings.pref_paddle_ocr_summary))
+    }
 
     SettingsChipRow(MR.strings.pref_translation_engine) {
         TranslationEngine.entries.forEach {
-            FilterChip(
+            SettingsChip(
                 selected = engine == it,
                 onClick = { viewModel.preferences.translationEngine.set(it) },
                 label = { Text(stringResource(it.titleRes)) },
@@ -124,7 +132,7 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     val activeEngine = TranslationEngine.entries.find { it.name == seriesEngine } ?: engine
     EngineOptions(viewModel, activeEngine)
     if (activeEngine in ONLINE_ENGINES) {
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_translation_fallback),
             pref = viewModel.preferences.translationFallback,
         )
@@ -135,14 +143,14 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
         activeEngine == TranslationEngine.GROQ ||
         activeEngine == TranslationEngine.LOCAL_LLM
     if (languageModel) {
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_keep_honorifics),
             pref = viewModel.preferences.keepHonorifics,
         )
         Summary(stringResource(MR.strings.pref_keep_honorifics_summary))
     }
     if (activeEngine == TranslationEngine.GEMINI) {
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_translate_sfx),
             pref = viewModel.preferences.translateSoundEffects,
         )
@@ -151,7 +159,7 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
 
     SettingsChipRow(MR.strings.pref_translate_from) {
         TranslationSource.entries.forEach { source ->
-            FilterChip(
+            SettingsChip(
                 selected = translateFrom == source,
                 onClick = { viewModel.preferences.translateFrom.set(source) },
                 label = { Text(languageName(source.language)) },
@@ -180,6 +188,8 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
 @Composable
 private fun ErrorsItem(viewModel: ReaderSettingsViewModel) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val crashLogUtil = remember { context.appGraph.crashLogUtil }
     var errors by remember { mutableStateOf<List<String>?>(null) }
 
     Column(
@@ -221,8 +231,20 @@ private fun ErrorsItem(viewModel: ReaderSettingsViewModel) {
             }
         },
         dismissButton = {
-            TextButton(onClick = { errors = null }) {
-                Text(stringResource(MR.strings.action_close))
+            Row {
+                // The log holds the full stack traces, and the settings say how the pages were translated
+                TextButton(
+                    onClick = {
+                        val report = viewModel.pageTranslator.report(viewModel.translation.value)
+                        scope.launch { crashLogUtil.dumpLogs(extra = report) }
+                        errors = null
+                    },
+                ) {
+                    Text(stringResource(MR.strings.pref_translation_share_report))
+                }
+                TextButton(onClick = { errors = null }) {
+                    Text(stringResource(MR.strings.action_close))
+                }
             }
         },
     )
@@ -342,13 +364,13 @@ private fun CorrectPageItem(viewModel: ReaderSettingsViewModel) {
 @Composable
 private fun SeriesEngineRow(preference: Preference<String>, selected: String) {
     SettingsChipRow(MR.strings.pref_series_engine) {
-        FilterChip(
+        SettingsChip(
             selected = selected.isEmpty(),
             onClick = { preference.set("") },
             label = { Text(stringResource(MR.strings.pref_series_engine_default)) },
         )
         TranslationEngine.entries.forEach {
-            FilterChip(
+            SettingsChip(
                 selected = selected == it.name,
                 onClick = { preference.set(it.name) },
                 label = { Text(stringResource(it.titleRes)) },

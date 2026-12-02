@@ -10,9 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.icerock.moko.resources.StringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Delete
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
+import tachiyomi.presentation.core.components.material.DialogShapeIcon
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -32,6 +35,7 @@ fun DeleteLibraryMangaDialog(
         )
     }
     AlertDialog(
+        icon = { DialogShapeIcon(MaterialSymbols.Rounded.Delete) },
         onDismissRequest = onDismissRequest,
         dismissButton = {
             TextButton(onClick = onDismissRequest) {

@@ -1,11 +1,13 @@
 package eu.kanade.presentation.more.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -15,6 +17,7 @@ import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import kotlinx.coroutines.delay
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+import tachiyomi.presentation.core.components.segmentedItem
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -60,11 +63,20 @@ fun PreferenceScreen(
                             )
                         }
                     }
-                    items(preference.preferenceItems) { item ->
-                        PreferenceItem(
-                            item = item,
-                            highlightKey = highlightKey,
-                        )
+                    val groupItems = preference.preferenceItems.filter { it.visible }
+                    itemsIndexed(groupItems) { index, item ->
+                        Box(
+                            modifier = Modifier.segmentedItem(
+                                index = index,
+                                count = groupItems.size,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                        ) {
+                            PreferenceItem(
+                                item = item,
+                                highlightKey = highlightKey,
+                            )
+                        }
                     }
                     item {
                         if (i < items.lastIndex) {
@@ -90,7 +102,7 @@ private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
         if (it is Preference.PreferenceGroup) {
             buildList<String?> {
                 add(it.title) // Header
-                addAll(it.preferenceItems.map { groupItem -> groupItem.title })
+                addAll(it.preferenceItems.filter { item -> item.visible }.map { groupItem -> groupItem.title })
                 add(null) // Spacer
             }
         } else {

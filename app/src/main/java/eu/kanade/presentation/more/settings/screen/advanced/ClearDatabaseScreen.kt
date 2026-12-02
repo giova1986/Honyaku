@@ -60,6 +60,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LazyColumnWithAction
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.material.switchThumbIcon
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -98,6 +99,7 @@ fun ClearDatabaseScreen() {
                                 )
                                 Switch(
                                     checked = keepReadManga,
+                                    thumbContent = switchThumbIcon(keepReadManga),
                                     onCheckedChange = { keepReadManga = it },
                                 )
                             }

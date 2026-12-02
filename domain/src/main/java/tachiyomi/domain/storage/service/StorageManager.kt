@@ -71,6 +71,11 @@ class StorageManager(
         return getChildDirectory(DOWNLOADS_PATH)
     }
 
+    /** Where chapters exported with their pages translated go. */
+    fun getTranslatedDirectory(): UniFile? {
+        return getChildDirectory(TRANSLATED_PATH)
+    }
+
     fun getLocalSourceDirectory(): UniFile? {
         return getChildDirectory(LOCAL_SOURCE_PATH)
     }
@@ -87,3 +92,4 @@ class StorageManager(
 private const val AUTOMATIC_BACKUPS_PATH = "autobackup"
 private const val DOWNLOADS_PATH = "downloads"
 private const val LOCAL_SOURCE_PATH = "local"
+private const val TRANSLATED_PATH = "translated"

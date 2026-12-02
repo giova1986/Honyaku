@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,6 +62,7 @@ import sh.calvin.reorderable.rememberScroller
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.segmentedShape
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -159,10 +161,10 @@ fun DownloadQueueList(
                 }
             }
             if (!isSectionDragging) {
-                items(
+                itemsIndexed(
                     items = section.downloads,
-                    key = { it.key },
-                ) { download ->
+                    key = { _, it -> it.key },
+                ) { index, download ->
                     ReorderableItem(
                         state = reorderableState,
                         key = download.key,
@@ -171,6 +173,7 @@ fun DownloadQueueList(
                         DownloadQueueItem(
                             download = download,
                             isDragging = isDragging,
+                            shape = segmentedShape(index, section.downloads.size),
                             modifier = if (isDragging || download.key == lastDraggedKey) {
                                 Modifier.keepInSection(
                                     lazyListState = lazyListState,
@@ -311,6 +314,7 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
     onCancel: () -> Unit,
     onCancelSeries: () -> Unit,
     onRetry: () -> Unit,
+    shape: Shape,
     modifier: Modifier = Modifier,
 ) {
     val status by download.statusFlow.collectAsState()
@@ -318,8 +322,9 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
     val animatedProgress by animateFloatAsState(progress?.fraction ?: 0f, label = "progress")
 
     Surface(
-        modifier = modifier,
-        color = listItemContainerColor(isDragging),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 1.dp),
+        shape = shape,
+        color = if (isDragging) listItemContainerColor(true) else MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = listItemElevation(isDragging),
     ) {
         Row(
@@ -371,7 +376,7 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
                         }
                     }
                 } else {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()

@@ -23,3 +23,6 @@ enum class MangaScreenItem {
     CHAPTER_HEADER,
     CHAPTER,
 }
+
+/** How many chapters the series FAB menu downloads or translates at once. */
+const val NEXT_CHAPTERS_COUNT = 5

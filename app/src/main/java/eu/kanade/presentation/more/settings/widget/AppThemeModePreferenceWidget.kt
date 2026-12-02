@@ -2,14 +2,11 @@ package eu.kanade.presentation.more.settings.widget
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import eu.kanade.domain.ui.model.ThemeMode
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.ConnectedButtonGroup
 import tachiyomi.presentation.core.i18n.stringResource
 
 private val options = mapOf(
@@ -25,24 +22,15 @@ internal fun AppThemeModePreferenceWidget(
 ) {
     BasePreferenceWidget(
         subcomponent = {
-            MultiChoiceSegmentedButtonRow(
+            ConnectedButtonGroup(
+                options = options.keys.toList(),
+                selected = value,
+                onSelect = onItemClick,
+                label = { stringResource(options.getValue(it)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PrefsHorizontalPadding),
-            ) {
-                options.onEachIndexed { index, (mode, labelRes) ->
-                    SegmentedButton(
-                        checked = mode == value,
-                        onCheckedChange = { onItemClick(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index,
-                            options.size,
-                        ),
-                    ) {
-                        Text(stringResource(labelRes))
-                    }
-                }
-            }
+            )
         },
     )
 }

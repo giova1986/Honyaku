@@ -114,6 +114,10 @@
         <item quantity="one">%1$d update failed</item>
         <item quantity="other">%1$d updates failed</item>
     </plurals>
+    <plurals name="translation_exported">
+        <item quantity="one">%d translated chapter saved in the storage folder, under translated</item>
+        <item quantity="other">%d translated chapters saved in the storage folder, under translated</item>
+    </plurals>
     <plurals name="translation_glossary_size">
         <item quantity="one">glossary of %d name</item>
         <item quantity="other">glossary of %d names</item>

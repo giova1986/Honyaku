@@ -27,9 +27,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import eu.kanade.core.preference.asToggleableState
 import eu.kanade.presentation.category.visualName
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Delete
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.DialogShapeIcon
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -162,6 +165,7 @@ fun CategoryDeleteDialog(
     category: String,
 ) {
     AlertDialog(
+        icon = { DialogShapeIcon(MaterialSymbols.Rounded.Delete) },
         onDismissRequest = onDismissRequest,
         confirmButton = {
             TextButton(onClick = {

@@ -6,9 +6,13 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property to the ML Kit translate language code of the language pages are translated to.
  * @property detectBubbles whether text is grouped by the speech bubbles a model finds, rather than by ML Kit alone.
  * @property mangaOcr whether Japanese text the bubble detector finds is read by manga-ocr rather than ML Kit.
+ * @property paddleOcr whether the lines of Korean and Chinese text ML Kit finds are read by PaddleOCR.
  * @property keepHonorifics whether language models keep honorifics such as -san as they are.
  * @property soundEffects whether Gemini also translates the sound effects drawn into the art.
  * @property fallback whether the other online engines with a key are asked when [engine] fails, before ML Kit.
+ * @property uppercase whether translations are lettered in capitals, as many scanlations are.
+ * @property memory whether lines a series translated before are used again rather than sent to an engine.
+ * @property nnapi whether models on the phone also run on its accelerator.
  */
 data class TranslationSettings(
     val enabled: Boolean,
@@ -17,6 +21,7 @@ data class TranslationSettings(
     val to: String,
     val detectBubbles: Boolean,
     val mangaOcr: Boolean,
+    val paddleOcr: Boolean,
     val keepHonorifics: Boolean,
     val soundEffects: Boolean,
     val geminiApiKey: String,
@@ -27,7 +32,23 @@ data class TranslationSettings(
     val groqModel: String,
     val deeplApiKey: String,
     val fallback: Boolean,
+    val letteringFont: LetteringFont,
+    val uppercase: Boolean,
+    val memory: Boolean,
+    val nnapi: Boolean,
 )
+
+/**
+ * These settings for a series from a source in [language], a source's code such as "it", "pt-BR" or "all": off
+ * when the source is already in the language pages are translated to, and reading the source's language when
+ * it's one pages can be read in, whatever the user picked for other sources.
+ */
+fun TranslationSettings.forSourceLanguage(language: String?): TranslationSettings {
+    val code = language?.substringBefore('-')?.lowercase() ?: return this
+    if (code == to.substringBefore('-').lowercase()) return copy(enabled = false)
+    val source = TranslationSource.entries.find { it.language == code } ?: return this
+    return copy(from = source)
+}
 
 /**
  * How a language model is told to handle honorifics, in English like the rest of the prompt.

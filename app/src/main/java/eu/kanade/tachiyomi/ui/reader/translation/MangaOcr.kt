@@ -59,19 +59,11 @@ class MangaOcr(private val client: OkHttpClient, private val directory: File) : 
 
     private fun load(): Models {
         val vocabulary = downloadOnce(client, directory, VOCAB_NAME, VOCAB_URL).readLines()
-        return OrtSession.SessionOptions().use { options ->
-            Models(
-                encoder = environment.createSession(
-                    downloadOnce(client, directory, ENCODER_NAME, ENCODER_URL).path,
-                    options,
-                ),
-                decoder = environment.createSession(
-                    downloadOnce(client, directory, DECODER_NAME, DECODER_URL).path,
-                    options,
-                ),
-                vocabulary = vocabulary,
-            )
-        }
+        return Models(
+            encoder = environment.createFastSession(downloadOnce(client, directory, ENCODER_NAME, ENCODER_URL).path),
+            decoder = environment.createFastSession(downloadOnce(client, directory, DECODER_NAME, DECODER_URL).path),
+            vocabulary = vocabulary,
+        )
     }
 
     private fun recognize(models: Models, crop: Bitmap): String {

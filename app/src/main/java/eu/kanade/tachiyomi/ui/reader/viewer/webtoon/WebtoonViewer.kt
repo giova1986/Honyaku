@@ -151,7 +151,8 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                     val position = recycler.getChildAdapterPosition(child)
                     val item = adapter.items.getOrNull(position)
                     if (item is ReaderPage) {
-                        activity.onPageLongTap(item)
+                        val point = (child as? ReaderPageImageView)?.imagePointAt(event.rawX, event.rawY)
+                        activity.onPageLongTap(item, point)
                         return@f true
                     }
                 }

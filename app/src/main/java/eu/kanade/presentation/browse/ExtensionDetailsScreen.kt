@@ -61,6 +61,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.material.switchThumbIcon
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -356,6 +357,7 @@ private fun DetailsHeader(
                 ) {
                     Switch(
                         checked = extIncognitoMode,
+                        thumbContent = switchThumbIcon(extIncognitoMode),
                         onCheckedChange = onExtIncognitoChange,
                         modifier = Modifier.padding(start = TrailingWidgetBuffer),
                     )
@@ -445,6 +447,7 @@ private fun SourceSwitchPreference(
 
                 Switch(
                     checked = source.enabled,
+                    thumbContent = switchThumbIcon(source.enabled),
                     onCheckedChange = null,
                     modifier = Modifier.padding(start = TrailingWidgetBuffer),
                 )

@@ -6,6 +6,7 @@ import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.ui.reader.translation.LetteringFont
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
@@ -290,14 +291,43 @@ class ReaderPreferences(
     /** Off by default, as its models are a download of about 120 MB. */
     val mangaOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_manga_ocr", false)
 
+    /** Off by default, as its model for each language is a download of about 15 MB. */
+    val paddleOcr: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_paddle_ocr", false)
+
     /** Whether honorifics such as -san or -nim stay as they are, as many readers of scanlations expect. */
     val keepHonorifics: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_keep_honorifics", true)
 
     /** Whether the sound effects drawn into the art are translated too, by the engines that see the page. */
     val translateSoundEffects: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx", false)
 
+    val letteringFont: Preference<LetteringFont> = preferenceStore.getEnum(
+        "pref_translation_lettering_font",
+        LetteringFont.COMIC_NEUE,
+    )
+
+    /** Whether translations are lettered in capitals, as many scanlations are. */
+    val letteringUppercase: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_uppercase", false)
+
+    /** Whether lines a series translated before are used again, so they read the same and cost no request. */
+    val translationMemory: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_memory", true)
+
+    /** Off by default, as some phones run the models slower or wrongly on their accelerator. */
+    val translationNnapi: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_nnapi", false)
+
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
+
+    /** Whether downloaded chapters wait for Wi-Fi to be translated, sparing mobile data. */
+    val translateDownloadsOnWifi: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_translate_downloads_wifi",
+        false,
+    )
+
+    /** Whether downloaded chapters wait for the phone to charge to be translated, sparing the battery. */
+    val translateDownloadsWhileCharging: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_translate_downloads_charging",
+        false,
+    )
 
     /** Ids of the downloaded chapters whose every page was translated ahead and saved. */
     val translatedChapters: Preference<Set<String>> = preferenceStore.getStringSet("pref_translated_chapters")
@@ -351,6 +381,7 @@ class ReaderPreferences(
         to = translateTo.get(),
         detectBubbles = detectBubbles.get(),
         mangaOcr = mangaOcr.get(),
+        paddleOcr = paddleOcr.get(),
         keepHonorifics = keepHonorifics.get(),
         soundEffects = translateSoundEffects.get(),
         geminiApiKey = geminiApiKey.get(),
@@ -361,6 +392,10 @@ class ReaderPreferences(
         groqModel = groqModel.get(),
         deeplApiKey = deeplApiKey.get(),
         fallback = translationFallback.get(),
+        letteringFont = letteringFont.get(),
+        uppercase = letteringUppercase.get(),
+        memory = translationMemory.get(),
+        nnapi = translationNnapi.get(),
     )
 
     fun seriesEngineOf(mangaId: Long): TranslationEngine? {

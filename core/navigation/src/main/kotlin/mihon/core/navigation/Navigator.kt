@@ -2,8 +2,11 @@ package mihon.core.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SizeTransform
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -91,6 +94,7 @@ fun rememberNavigator(root: NavKey): Navigator {
     return remember(backStack) { Navigator(backStack) }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NavigatorDisplay(
     navigator: Navigator,
@@ -103,6 +107,7 @@ fun NavigatorDisplay(
         defaultPopTransitionSpec(),
     predictivePopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.(Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+    sharedTransitions: Boolean = false,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ) {
     val routes = navigator.backStack.toList()
@@ -119,16 +124,28 @@ fun NavigatorDisplay(
     }
     val entries = rememberDecoratedNavEntries(
         entries = navEntries,
-        entryDecorators = entryDecorators + rememberLeavingEntryInputNavEntryDecorator(),
+        entryDecorators = entryDecorators + rememberLeavingEntryInputNavEntryDecorator() +
+            listOfNotNull(rememberSharedVisibilityNavEntryDecorator().takeIf { sharedTransitions }),
     )
-    NavDisplay(
-        entries = entries,
-        modifier = modifier,
-        onBack = { navigator.pop() },
-        sceneStrategies = sceneStrategies,
-        sizeTransform = sizeTransform,
-        transitionSpec = transitionSpec,
-        popTransitionSpec = popTransitionSpec,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
-    )
+    val display = @Composable { displayModifier: Modifier ->
+        NavDisplay(
+            entries = entries,
+            modifier = displayModifier,
+            onBack = { navigator.pop() },
+            sceneStrategies = sceneStrategies,
+            sizeTransform = sizeTransform,
+            transitionSpec = transitionSpec,
+            popTransitionSpec = popTransitionSpec,
+            predictivePopTransitionSpec = predictivePopTransitionSpec,
+        )
+    }
+    if (!sharedTransitions) {
+        display(modifier)
+        return
+    }
+    SharedTransitionLayout(modifier) {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            display(Modifier)
+        }
+    }
 }

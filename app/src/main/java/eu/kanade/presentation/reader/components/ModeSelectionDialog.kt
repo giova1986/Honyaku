@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +42,7 @@ fun ModeSelectionDialog(
                 ),
             ) {
                 onUseDefault?.let {
-                    OutlinedButton(onClick = it) {
+                    OutlinedButton(onClick = it, shapes = ButtonDefaults.shapes()) {
                         Text(text = stringResource(MR.strings.action_revert_to_default))
                     }
                 }
@@ -50,6 +51,7 @@ fun ModeSelectionDialog(
 
                 FilledTonalButton(
                     onClick = onApply,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),

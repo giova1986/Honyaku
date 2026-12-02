@@ -1,10 +1,15 @@
 package eu.kanade.presentation.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -12,8 +17,10 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -43,6 +50,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -137,7 +146,7 @@ fun AppBar(
         TopAppBar(
             navigationIcon = {
                 if (isActionMode) {
-                    IconButton(onClick = onCancelActionMode) {
+                    IconButton(onClick = onCancelActionMode, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = stringResource(MR.strings.action_cancel),
@@ -145,7 +154,7 @@ fun AppBar(
                     }
                 } else {
                     navigateUp?.let {
-                        IconButton(onClick = it) {
+                        IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                             UpIcon(navigationIcon = navigationIcon)
                         }
                     }
@@ -173,6 +182,7 @@ fun AppBarTitle(
         title?.let {
             Text(
                 text = it,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -208,15 +218,26 @@ fun AppBarActions(
             state = rememberTooltipState(),
             focusable = false,
         ) {
-            IconButton(
-                onClick = it.onClick,
-                enabled = it.enabled,
-            ) {
-                Icon(
-                    imageVector = it.icon,
-                    tint = it.iconTint ?: LocalContentColor.current,
-                    contentDescription = it.title,
-                )
+            if (it.checked) {
+                FilledTonalIconButton(
+                    onClick = it.onClick,
+                    shapes = IconButtonDefaults.shapes(shape = IconButtonDefaults.smallSquareShape),
+                    enabled = it.enabled,
+                ) {
+                    Icon(imageVector = it.icon, contentDescription = it.title)
+                }
+            } else {
+                IconButton(
+                    shapes = IconButtonDefaults.shapes(),
+                    onClick = it.onClick,
+                    enabled = it.enabled,
+                ) {
+                    Icon(
+                        imageVector = it.icon,
+                        tint = it.iconTint ?: LocalContentColor.current,
+                        contentDescription = it.title,
+                    )
+                }
             }
         }
     }
@@ -234,6 +255,7 @@ fun AppBarActions(
             focusable = false,
         ) {
             IconButton(
+                shapes = IconButtonDefaults.shapes(),
                 onClick = { showMenu = !showMenu },
             ) {
                 Icon(
@@ -316,10 +338,20 @@ fun SearchToolbar(
                 focusManager.moveFocus(FocusDirection.Next)
             }
 
+            // The field grows out of the search icon at the end of the bar, as an expressive pill
+            val appear = remember { Animatable(0f) }
+            val appearSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+            LaunchedEffect(Unit) { appear.animateTo(1f, appearSpec) }
             BasicTextField(
                 state = searchFieldState,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        val progress = appear.value
+                        scaleX = 0.4f + 0.6f * progress
+                        alpha = progress.coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(1f, 0.5f)
+                    }
                     .focusRequester(focusRequester)
                     .runOnEnterKeyPressed(action = searchAndClearFocus)
                     .showSoftKeyboard(remember { searchQuery.isEmpty() })
@@ -352,7 +384,13 @@ fun SearchToolbar(
                             ),
                         )
                     },
-                    container = {},
+                    container = {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                        )
+                    },
                 ),
             )
         },
@@ -375,6 +413,7 @@ fun SearchToolbar(
                         focusable = false,
                     ) {
                         IconButton(
+                            shapes = IconButtonDefaults.shapes(),
                             onClick = onClick,
                         ) {
                             Icon(
@@ -395,6 +434,7 @@ fun SearchToolbar(
                         focusable = false,
                     ) {
                         IconButton(
+                            shapes = IconButtonDefaults.shapes(),
                             onClick = {
                                 searchFieldState.clearText()
                                 onClick()
@@ -440,6 +480,8 @@ sealed interface AppBar {
         val iconTint: Color? = null,
         val onClick: () -> Unit,
         val enabled: Boolean = true,
+        /** Draws the action as a filled square, for a toggle that is on such as active filters. */
+        val checked: Boolean = false,
     ) : AppBarAction
 
     data class OverflowAction(

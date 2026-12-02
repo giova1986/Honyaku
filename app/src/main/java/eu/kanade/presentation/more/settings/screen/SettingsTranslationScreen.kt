@@ -26,10 +26,13 @@ import eu.kanade.presentation.reader.settings.rememberGeminiModels
 import eu.kanade.presentation.reader.settings.rememberGroqModels
 import eu.kanade.presentation.reader.settings.rememberOpenRouterModels
 import eu.kanade.tachiyomi.ui.reader.translation.DownloadedModel
+import eu.kanade.tachiyomi.ui.reader.translation.LetteringFont
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
+import eu.kanade.tachiyomi.ui.reader.translation.deleteSavedTranslations
 import eu.kanade.tachiyomi.ui.reader.translation.downloadedModels
+import eu.kanade.tachiyomi.ui.reader.translation.savedTranslationsBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,6 +67,7 @@ data object SettingsTranslationScreen : SearchableSettings {
         val groqModels = rememberGroqModels(groqKey)
         val deeplKey by readerPref.deeplApiKey.collectAsState()
         val fallback by readerPref.translationFallback.collectAsState()
+        val translateDownloads by readerPref.translateDownloads.collectAsState()
         // With the switch on, the keys of the other online engines are set here too
         val shown = { e: TranslationEngine -> engine == e || (fallback && engine in ONLINE_ENGINES) }
         LaunchedEffect(Unit) { LocalLanguageModel.refresh(context) }
@@ -74,46 +78,61 @@ data object SettingsTranslationScreen : SearchableSettings {
         }
 
         return listOf(
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.translatePages,
-                title = stringResource(MR.strings.pref_translate_pages),
-                subtitle = stringResource(MR.strings.pref_translate_pages_summary),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_translation_group_general),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translatePages,
+                        title = stringResource(MR.strings.pref_translate_pages),
+                        subtitle = stringResource(MR.strings.pref_translate_pages_summary),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.translateFrom,
+                        entries = TranslationSource.entries.associateWith { languageName(it.language) },
+                        title = stringResource(MR.strings.pref_translate_from),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.translateTo,
+                        entries = targets,
+                        title = stringResource(MR.strings.pref_translate_to),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translateDownloads,
+                        title = stringResource(MR.strings.pref_translate_downloads),
+                        subtitle = stringResource(MR.strings.pref_translate_downloads_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translateDownloadsOnWifi,
+                        title = stringResource(MR.strings.pref_translate_downloads_wifi),
+                        visible = translateDownloads,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translateDownloadsWhileCharging,
+                        title = stringResource(MR.strings.pref_translate_downloads_charging),
+                        visible = translateDownloads,
+                    ),
+                ),
             ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translateFrom,
-                entries = TranslationSource.entries.associateWith { languageName(it.language) },
-                title = stringResource(MR.strings.pref_translate_from),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translateTo,
-                entries = targets,
-                title = stringResource(MR.strings.pref_translate_to),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.translateDownloads,
-                title = stringResource(MR.strings.pref_translate_downloads),
-                subtitle = stringResource(MR.strings.pref_translate_downloads_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.detectBubbles,
-                title = stringResource(MR.strings.pref_detect_bubbles),
-                subtitle = stringResource(MR.strings.pref_detect_bubbles_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.mangaOcr,
-                title = stringResource(MR.strings.pref_manga_ocr),
-                subtitle = stringResource(MR.strings.pref_manga_ocr_summary),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translationEngine,
-                entries = TranslationEngine.entries.associateWith { stringResource(it.titleRes) },
+            Preference.PreferenceGroup(
                 title = stringResource(MR.strings.pref_translation_engine),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.translationFallback,
-                title = stringResource(MR.strings.pref_translation_fallback),
-                subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
-                visible = engine in ONLINE_ENGINES,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.translationEngine,
+                        entries = TranslationEngine.entries.associateWith { stringResource(it.titleRes) },
+                        title = stringResource(MR.strings.pref_translation_engine),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationFallback,
+                        title = stringResource(MR.strings.pref_translation_fallback),
+                        subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
+                        visible = engine in ONLINE_ENGINES,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationMemory,
+                        title = stringResource(MR.strings.pref_translation_memory),
+                        subtitle = stringResource(MR.strings.pref_translation_memory_summary),
+                    ),
+                ),
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_gemini),
@@ -226,7 +245,48 @@ data object SettingsTranslationScreen : SearchableSettings {
                     ),
                 ),
             ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_translation_group_reading),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.detectBubbles,
+                        title = stringResource(MR.strings.pref_detect_bubbles),
+                        subtitle = stringResource(MR.strings.pref_detect_bubbles_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.mangaOcr,
+                        title = stringResource(MR.strings.pref_manga_ocr),
+                        subtitle = stringResource(MR.strings.pref_manga_ocr_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.paddleOcr,
+                        title = stringResource(MR.strings.pref_paddle_ocr),
+                        subtitle = stringResource(MR.strings.pref_paddle_ocr_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationNnapi,
+                        title = stringResource(MR.strings.pref_translation_nnapi),
+                        subtitle = stringResource(MR.strings.pref_translation_nnapi_summary),
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_translation_group_lettering),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = readerPref.letteringFont,
+                        entries = LetteringFont.entries.associateWith { it.title },
+                        title = stringResource(MR.strings.pref_lettering_font),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.letteringUppercase,
+                        title = stringResource(MR.strings.pref_lettering_uppercase),
+                        subtitle = stringResource(MR.strings.pref_lettering_uppercase_summary),
+                    ),
+                ),
+            ),
             downloadedModelsGroup(),
+            savedTranslationsGroup(),
         )
     }
 
@@ -301,13 +361,69 @@ data object SettingsTranslationScreen : SearchableSettings {
         )
     }
 
+    /**
+     * The translated pages and remembered lines, deleted with a tap so every page is translated again, such as
+     * after an update that translates better.
+     */
+    @Composable
+    private fun savedTranslationsGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var revision by remember { mutableIntStateOf(0) }
+        var bytes by remember { mutableStateOf<Long?>(null) }
+        var deleting by remember { mutableStateOf(false) }
+        LaunchedEffect(revision) {
+            bytes = withContext(Dispatchers.IO) { savedTranslationsBytes(context) }
+        }
+
+        if (deleting) {
+            val dismiss = { deleting = false }
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(stringResource(MR.strings.pref_saved_translations_delete)) },
+                text = { Text(stringResource(MR.strings.pref_saved_translations_delete_summary)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            dismiss()
+                            scope.launch {
+                                withContext(Dispatchers.IO) { deleteSavedTranslations(context) }
+                                revision++
+                            }
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = dismiss) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_saved_translations),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.pref_saved_translations_delete),
+                    subtitle = bytes?.let { Formatter.formatFileSize(context, it) },
+                    onClick = { deleting = true },
+                ),
+            ),
+        )
+    }
+
     @Composable
     private fun modelName(model: DownloadedModel): String {
         val language = model.language?.let(::languageName).orEmpty()
         return when (model.kind) {
             DownloadedModel.Kind.QWEN -> stringResource(MR.strings.downloaded_model_qwen)
             DownloadedModel.Kind.BUBBLE_DETECTOR -> stringResource(MR.strings.downloaded_model_bubbles)
+            DownloadedModel.Kind.INPAINTER -> stringResource(MR.strings.downloaded_model_inpainter)
             DownloadedModel.Kind.MANGA_OCR -> stringResource(MR.strings.downloaded_model_manga_ocr)
+            DownloadedModel.Kind.PADDLE_OCR -> stringResource(MR.strings.downloaded_model_paddle_ocr)
             DownloadedModel.Kind.OPUS_MT -> stringResource(MR.strings.downloaded_model_opus_mt, language)
             DownloadedModel.Kind.ML_KIT -> stringResource(MR.strings.downloaded_model_ml_kit, language)
         }

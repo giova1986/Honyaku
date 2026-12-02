@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.data.updater
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.isFossBuildType
-import eu.kanade.tachiyomi.util.system.isNightlyBuildType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.domain.release.interactor.GetApplicationRelease
@@ -20,11 +19,13 @@ class AppUpdateChecker(
         // }
 
         return withContext(Dispatchers.IO) {
+            // Honyaku's releases are tagged with the versionCode, as its versionName stays Mihon's, so they're
+            // compared the way numbered nightly releases are
             val result = getApplicationRelease.await(
                 GetApplicationRelease.Arguments(
                     isFossBuildType,
-                    isNightlyBuildType,
-                    BuildConfig.COMMIT_COUNT.toInt(),
+                    true,
+                    BuildConfig.VERSION_CODE,
                     BuildConfig.VERSION_NAME,
                     GITHUB_REPO,
                     forceCheck,
@@ -36,20 +37,9 @@ class AppUpdateChecker(
     }
 }
 
-val GITHUB_REPO: String by lazy {
-    if (isNightlyBuildType) {
-        "mihonapp/mihon-preview"
-    } else {
-        "mihonapp/mihon"
-    }
-}
+const val GITHUB_REPO = "giova1986/Honyaku"
 
-val RELEASE_TAG: String by lazy {
-    if (isNightlyBuildType) {
-        "r${BuildConfig.COMMIT_COUNT}"
-    } else {
-        "v${BuildConfig.VERSION_NAME}"
-    }
-}
+/** The tag CI gives the release of this build. */
+val RELEASE_TAG: String by lazy { "h${BuildConfig.VERSION_CODE}" }
 
 val RELEASE_URL = "https://github.com/$GITHUB_REPO/releases/tag/$RELEASE_TAG"

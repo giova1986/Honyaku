@@ -126,8 +126,10 @@ import mihon.core.navigation.RestoreBackupRoute
 import mihon.core.navigation.SupportUsRoute
 import mihon.core.navigation.TrackInfoDialogRoute
 import mihon.core.navigation.appEntries
+import mihon.core.navigation.expressivePredictivePopTransition
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberOverlaySheetSceneStrategy
+import mihon.core.navigation.rememberRoundedExitNavEntryDecorator
 import mihon.core.navigation.rememberTwoPaneSettingsSceneStrategy
 import mihon.data.cache.ChapterCache
 import mihon.domain.database.repository.DatabaseRepository
@@ -304,14 +306,14 @@ class MainActivity : BaseActivity() {
                             sceneStrategies = listOf(twoPaneStrategy, overlaySheetSceneStrategy),
                             transitionSpec = { materialSharedAxisX(forward = true, slideDistance = slideDistance) },
                             popTransitionSpec = { materialSharedAxisX(forward = false, slideDistance = slideDistance) },
-                            predictivePopTransitionSpec = {
-                                materialSharedAxisX(forward = false, slideDistance = slideDistance)
-                            },
+                            predictivePopTransitionSpec = { expressivePredictivePopTransition() },
                             entryDecorators = listOf(
                                 rememberSaveableStateHolderNavEntryDecorator(),
                                 rememberViewModelStoreNavEntryDecorator(),
                                 resultEventBusNavEntryDecorator,
+                                rememberRoundedExitNavEntryDecorator(),
                             ),
+                            sharedTransitions = true,
                             entryProvider = entryProvider {
                                 appEntries()
                             },

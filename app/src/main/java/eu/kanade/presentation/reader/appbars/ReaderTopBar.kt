@@ -47,6 +47,7 @@ fun ReaderTopBar(
                                 MaterialSymbols.Rounded.Bookmark
                             },
                             onClick = onToggleBookmarked,
+                            checked = bookmarked,
                         ),
                     )
                     onOpenInWebView?.let {

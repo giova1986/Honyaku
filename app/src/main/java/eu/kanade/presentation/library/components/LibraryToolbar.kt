@@ -100,6 +100,7 @@ private fun LibraryRegularToolbar(
                         title = stringResource(MR.strings.action_filter),
                         icon = MaterialSymbols.Rounded.FilterList,
                         iconTint = filterTint,
+                        checked = hasFilters,
                         onClick = onClickFilter,
                     ),
                     AppBar.OverflowAction(

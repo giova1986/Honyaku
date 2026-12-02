@@ -393,8 +393,26 @@
     <string name="download_insufficient_space">Impossibile scaricare i capitoli a causa dello spazio di archiviazione insufficiente</string>
     <string name="pref_category_reading_mode">Modalità di lettura</string>
     <string name="pref_category_translation">Traduzione</string>
+    <string name="pref_translation_group_general">Generale</string>
+    <string name="pref_translation_group_reading">Lettura del testo</string>
+    <string name="pref_translation_group_lettering">Lettering</string>
+    <string name="pref_translate_downloads_wifi">Traduci i download solo in Wi-Fi</string>
+    <string name="pref_translate_downloads_charging">Traduci i download solo sotto carica</string>
+    <string name="pref_translation_nnapi">Usa l\'acceleratore del telefono</string>
+    <string name="pref_translation_nnapi_summary">Esegue i modelli dei balloon, della lettura del testo e della cancellazione sul chip IA del telefono tramite NNAPI dove può, che può essere più veloce e consumare meno batteria. Sperimentale: se le pagine diventano più lente o sbagliate, disattivalo. Vale dalla prossima apertura del lettore.</string>
+    <string name="pref_translation_memory">Memoria delle traduzioni</string>
+    <string name="pref_translation_memory_summary">Le frasi già tradotte in una serie vengono riusate, così restano uguali in ogni capitolo e non costano richieste. Gemini traduce sempre da capo.</string>
+    <string name="action_export_translated">Salva tradotto</string>
+    <string name="translation_export_started">Salvo i capitoli con le pagine tradotte. Le pagine non ancora tradotte vengono tradotte prima.</string>
+    <string name="pref_saved_translations">Traduzioni salvate</string>
+    <string name="pref_saved_translations_delete">Elimina le traduzioni salvate</string>
+    <string name="pref_saved_translations_delete_summary">Le pagine tradotte e le frasi ricordate per ogni serie vengono eliminate, e le pagine vengono tradotte di nuovo quando le apri.</string>
     <string name="pref_translation_summary">Lingua dei fumetti, traduttore, chiave Gemini</string>
     <string name="pref_category_ereader">E-reader</string>
+    <string name="pref_group_featured">In evidenza</string>
+    <string name="pref_group_reading">Lettura</string>
+    <string name="pref_group_content">Contenuti</string>
+    <string name="pref_group_system">Sistema</string>
     <string name="pref_ereader_summary">Schermo e-ink, refresh delle pagine, tasti pagina</string>
     <string name="pref_ereader_mode">Modalità e-reader</string>
     <string name="pref_ereader_mode_summary">Tema bianco e nero, niente animazioni, lettura a pagine, refresh ogni 5 pagine</string>
@@ -409,7 +427,11 @@
     <string name="pref_translate_pages_summary">Il testo dei fumetti viene letto e tradotto su questo dispositivo. Ogni lingua viene scaricata una volta, poi la traduzione funziona offline.</string>
     <string name="pref_translate_downloads">Traduci i capitoli scaricati</string>
     <string name="pref_translate_downloads_summary">Ogni capitolo viene tradotto appena scaricato, così le pagine sono pronte quando le leggi. Le pagine tradotte vengono conservate, fino a 500 MB.</string>
+    <string name="sort_ascending">Crescente</string>
+    <string name="sort_descending">Decrescente</string>
     <string name="action_translate">Traduci</string>
+    <string name="action_translate_next_chapters">Traduci i prossimi %1$d scaricati</string>
+    <string name="translate_next_none">Scarica prima i capitoli da tradurre</string>
     <string name="chapter_translation_queued">In attesa di traduzione</string>
     <string name="chapter_translation_progress">Traduzione %1$d/%2$d</string>
     <string name="chapter_translated">Tradotto</string>
@@ -418,6 +440,8 @@
     <string name="pref_detect_bubbles">Riconosci i fumetti</string>
     <string name="pref_detect_bubbles_summary">Legge insieme tutto il testo di ogni fumetto prima di tradurlo, con un modello che funziona su questo dispositivo. Si scarica una volta, circa 11 MB.</string>
     <string name="pref_manga_ocr">Leggi il giapponese con manga-ocr</string>
+    <string name="pref_paddle_ocr">Leggi coreano e cinese con PaddleOCR</string>
+    <string name="pref_paddle_ocr_summary">PaddleOCR rilegge le righe trovate da ML Kit, di solito con più precisione per queste lingue, sul telefono. Si scarica una volta, circa 15 MB per lingua.</string>
     <string name="pref_manga_ocr_summary">Un modello addestrato sui manga legge meglio testo verticale, furigana e scritte a mano, sul telefono. Serve il riconoscimento dei balloon e un download di circa 120 MB la prima volta.</string>
     <string name="translation_on">Traduzione attiva</string>
     <string name="translation_off">Traduzione disattivata</string>
@@ -425,6 +449,9 @@
     <string name="translation_failed">Traduzione non riuscita: %1$s. Testo completo in Traduzione › Errori recenti.</string>
     <string name="translation_rate_limited">%1$s per ora non accetta altre richieste (troppe al minuto o quota del giorno finita). Per i prossimi %2$d secondi traduco sul telefono. I modelli Flash-Lite hanno limiti gratuiti più alti.</string>
     <string name="translation_no_text">Nessun testo trovato in questa pagina. Controlla la lingua in Traduci da.</string>
+    <string name="onboarding_translation_description">Honyaku può tradurre i balloon delle pagine che leggi. Puoi cambiare tutto più avanti nelle impostazioni del lettore.</string>
+    <string name="onboarding_translation_gemini">Gemini traduce meglio ed è gratuito con una chiave di Google AI Studio. Creala, copiala e incollala qui.</string>
+    <string name="onboarding_translation_get_key">Crea una chiave Gemini gratuita</string>
     <string name="pref_translate_from">Traduci da</string>
     <string name="pref_translate_to">Traduci in</string>
     <string name="pref_translation_engine">Traduttore</string>
@@ -459,7 +486,9 @@
     <string name="pref_downloaded_model_delete">Eliminare questo modello dal telefono? Viene scaricato di nuovo la prossima volta che una pagina ne ha bisogno.</string>
     <string name="downloaded_model_qwen">Qwen 2.5 (traduzione sul telefono)</string>
     <string name="downloaded_model_bubbles">Rilevatore di balloon</string>
+    <string name="downloaded_model_paddle_ocr">PaddleOCR (lettura di coreano e cinese)</string>
     <string name="downloaded_model_manga_ocr">manga-ocr (lettura del giapponese)</string>
+    <string name="downloaded_model_inpainter">MI-GAN (pulizia del testo sui disegni)</string>
     <string name="downloaded_model_opus_mt">Offline+: da %1$s a inglese</string>
     <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">Chiave API di DeepL</string>
@@ -474,7 +503,7 @@
     <string name="pref_gemini_models_failed">Impossibile leggere i modelli (%1$s). Scrivi il nome del modello.</string>
     <string name="pref_translation_glossary">Glossario della serie</string>
     <string name="pref_translation_glossary_summary">%1$d nomi e termini tradotti sempre allo stesso modo</string>
-    <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Gemini aggiunge da solo i nomi che trova. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
+    <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Dopo una | puoi descrivere un personaggio, per esempio ♂ o ♀ per il genere, e i traduttori ne accordano le battute. I traduttori aggiungono da soli i nomi e i generi che trovano. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
     <string name="pref_translation_correct">Correggi questa pagina</string>
     <string name="pref_translation_correct_summary">Cambia la traduzione di un balloon nella pagina che stai leggendo. Per confrontarla con l\'originale tocca il mappamondo nel menu.</string>
     <string name="pref_dual_page_shift">Affianca la copertina alla pagina seguente</string>
@@ -486,6 +515,9 @@
     <string name="pref_keep_honorifics">Mantieni gli onorifici</string>
     <string name="pref_keep_honorifics_summary">Lascia -san, -kun, -nim e simili attaccati ai nomi, come negli scanlation.</string>
     <string name="pref_translate_sfx">Traduci gli effetti sonori</string>
+    <string name="pref_lettering_font">Font del lettering</string>
+    <string name="pref_lettering_uppercase">Lettering in maiuscolo</string>
+    <string name="pref_lettering_uppercase_summary">Le traduzioni in lettere maiuscole, come in molte scanlation.</string>
     <string name="pref_translate_sfx_summary">Gemini li scrive sopra il disegno con un contorno, come fanno gli scanlator.</string>
     <string name="pref_translation_sound_effect">Effetto sonoro</string>
     <string name="pref_translation_note">Nota del traduttore: %1$s</string>
@@ -493,6 +525,7 @@
     <string name="pref_translation_correct_none">Questa pagina non è ancora stata tradotta.</string>
     <string name="pref_translation_errors">Errori recenti</string>
     <string name="pref_translation_errors_summary">Il testo completo degli ultimi errori di traduzione, da copiare e inviare.</string>
+    <string name="pref_translation_share_report">Condividi rapporto</string>
     <string name="pref_translation_errors_none">Nessun errore da quando hai aperto il lettore.</string>
     <string name="label_translated">Tradotto</string>
     <string name="label_original">Originale</string>

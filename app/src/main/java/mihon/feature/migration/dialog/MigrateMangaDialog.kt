@@ -38,9 +38,12 @@ import kotlinx.coroutines.withContext
 import mihon.domain.migration.models.MigrationFlag
 import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.feature.common.utils.getLabel
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.SwapCalls
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
+import tachiyomi.presentation.core.components.material.DialogShapeIcon
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -71,6 +74,7 @@ internal fun MigrateMangaDialog(
     }
 
     AlertDialog(
+        icon = { DialogShapeIcon(MaterialSymbols.Rounded.SwapCalls) },
         onDismissRequest = onDismissRequest,
         title = {
             Text(text = stringResource(MR.strings.migration_dialog_what_to_include))

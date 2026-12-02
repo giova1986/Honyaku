@@ -41,7 +41,7 @@ class ChatTextTranslator(
         settings: TranslationSettings,
         chapterId: Long?,
         glossary: Glossary,
-    ): Pair<List<String>, Map<String, String>> {
+    ): Pair<List<String>, Glossary> {
         if (model.isBlank()) throw IOException("No $engine model chosen")
         val lines = chapterId?.let { chapterLines.getOrPut(it) { ArrayDeque() } }
         val context = lines?.let { synchronized(it) { it.joinToString("\n") } }.orEmpty()
@@ -85,7 +85,11 @@ class ChatTextTranslator(
                 while (lines.size > MAX_CONTEXT_LINES) lines.removeFirst()
             }
         }
-        return translations to result.names.associate { it.original.trim() to it.translation.trim() }
+        val names = result.names.associate { it.original.trim() to it.translation.trim() }
+        val genders = result.names.mapNotNull { name ->
+            Glossary.genderNote(name.gender)?.let { name.original.trim() to it }
+        }.toMap()
+        return translations to Glossary(names, genders)
     }
 
     private fun prompt(settings: TranslationSettings, context: String, glossary: Glossary): String {
@@ -95,12 +99,18 @@ class ChatTextTranslator(
             append("You translate manga and comics from $from to $to like a professional localizer. ")
             append("The user sends a JSON array with the text of each speech bubble of a page, read by OCR, so ")
             append("fix obvious reading mistakes. Answer only with a JSON object: \"translations\", an array with ")
-            append("the natural $to translation of each bubble in the same order, about as long as the original, ")
-            append("and \"names\", an array of {\"original\", \"translation\"} for every character, place or other ")
-            append("proper name. Keep names and tone consistent with the story so far. ")
+            append("the natural $to translation of each bubble in the same order, worded as concisely as a ")
+            append("scanlator would so it fits the original bubble, dropping filler before meaning, ")
+            append("and \"names\", an array of {\"original\", \"translation\", \"gender\"} for every character, place ")
+            append("or other proper name, with gender \"male\" or \"female\" for a character whose gender the story ")
+            append("shows, else \"unknown\". Keep names and tone consistent with the story so far. ")
+            append("$from often doesn't show gender where $to does: give adjectives, participles and forms of ")
+            append("address the gender of the speaker and listener as the story so far shows it, and word a line ")
+            append("neutrally when it can't be told. ")
             append(settings.honorificsRule())
             if (glossary.terms.isNotEmpty()) {
-                append("\n\nAlways translate these names and terms as given, as original = translation:\n")
+                append("\n\n")
+                append(glossary.promptIntro())
                 append(glossary.format())
             }
             if (context.isNotEmpty()) {
@@ -123,7 +133,7 @@ class ChatTextTranslator(
     private data class Result(val translations: List<String> = emptyList(), val names: List<Name> = emptyList())
 
     @Serializable
-    private data class Name(val original: String = "", val translation: String = "")
+    private data class Name(val original: String = "", val translation: String = "", val gender: String = "")
 
     companion object {
         const val OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"

@@ -111,6 +111,7 @@ private fun UpcomingToolbar(
                         title = stringResource(MR.strings.action_filter),
                         icon = MaterialSymbols.Rounded.FilterList,
                         iconTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
+                        checked = hasFilters,
                         onClick = onClickFilter,
                     ),
                     AppBar.Action(

@@ -509,8 +509,26 @@
     <string name="pref_always_show_chapter_transition">Always show chapter transition</string>
     <string name="pref_category_reading_mode">Reading mode</string>
     <string name="pref_category_translation">Translation</string>
+    <string name="pref_translation_group_general">General</string>
+    <string name="pref_translation_group_reading">Reading the text</string>
+    <string name="pref_translation_group_lettering">Lettering</string>
+    <string name="pref_translate_downloads_wifi">Translate downloads only on Wi-Fi</string>
+    <string name="pref_translate_downloads_charging">Translate downloads only while charging</string>
+    <string name="pref_translation_nnapi">Use the phone\'s accelerator</string>
+    <string name="pref_translation_nnapi_summary">Runs the bubble, text reading and inpainting models on the phone\'s AI chip through NNAPI where it can, which can be faster and lighter on the battery. Experimental: if pages get slower or wrong, turn it off. Takes effect when the reader is opened again.</string>
+    <string name="pref_translation_memory">Translation memory</string>
+    <string name="pref_translation_memory_summary">Lines a series translated before are used again, so they read the same in every chapter and cost no request. Gemini always translates afresh.</string>
+    <string name="action_export_translated">Save translated</string>
+    <string name="translation_export_started">Saving the chapters with their pages translated. Pages not translated yet are translated first.</string>
+    <string name="pref_saved_translations">Saved translations</string>
+    <string name="pref_saved_translations_delete">Delete saved translations</string>
+    <string name="pref_saved_translations_delete_summary">The translated pages and the lines remembered for each series are deleted, and pages are translated again when shown.</string>
     <string name="pref_translation_summary">Speech bubble language, translator, Gemini key</string>
     <string name="pref_category_ereader">E-reader</string>
+    <string name="pref_group_featured">Featured</string>
+    <string name="pref_group_reading">Reading</string>
+    <string name="pref_group_content">Content</string>
+    <string name="pref_group_system">System</string>
     <string name="pref_ereader_summary">E-ink screen, page refresh, page keys</string>
     <string name="pref_ereader_mode">E-reader mode</string>
     <string name="pref_ereader_mode_summary">Black and white theme, no animations, paged reading, refresh every 5 pages</string>
@@ -525,7 +543,11 @@
     <string name="pref_translate_pages_summary">The text of speech bubbles is read and translated on this device. Each language is downloaded once, then translation works offline.</string>
     <string name="pref_translate_downloads">Translate downloaded chapters</string>
     <string name="pref_translate_downloads_summary">Each chapter is translated as soon as it\'s downloaded, so its pages are ready when you read them. Translated pages are kept, up to 500 MB.</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
     <string name="action_translate">Translate</string>
+    <string name="action_translate_next_chapters">Translate next %1$d downloaded chapters</string>
+    <string name="translate_next_none">Download chapters first to translate them</string>
     <string name="chapter_translation_queued">Waiting to translate</string>
     <string name="chapter_translation_progress">Translating %1$d/%2$d</string>
     <string name="chapter_translated">Translated</string>
@@ -534,6 +556,8 @@
     <string name="pref_detect_bubbles">Detect speech bubbles</string>
     <string name="pref_detect_bubbles_summary">Reads the text of each speech bubble together before translating it, with a model that runs on this device. It downloads once, about 11 MB.</string>
     <string name="pref_manga_ocr">Read Japanese with manga-ocr</string>
+    <string name="pref_paddle_ocr">Read Korean and Chinese with PaddleOCR</string>
+    <string name="pref_paddle_ocr_summary">PaddleOCR reads the lines ML Kit finds again, usually more accurately for these scripts, on the device. A one time download of about 15 MB per language.</string>
     <string name="pref_manga_ocr_summary">A model trained on manga reads vertical text, furigana and hand lettering better, on the device. It needs bubble detection and a one time download of about 120 MB.</string>
     <string name="translation_on">Translation on</string>
     <string name="translation_off">Translation off</string>
@@ -541,6 +565,9 @@
     <string name="translation_failed">Translation failed: %1$s. Full text in Translation › Recent errors.</string>
     <string name="translation_rate_limited">%1$s refused more requests for now (too many per minute or used up for today). Pages are translated on the device for the next %2$d seconds. Flash-Lite models have higher free limits.</string>
     <string name="translation_no_text">No text found on this page. Check the language set in Translate from.</string>
+    <string name="onboarding_translation_description">Honyaku can translate the speech bubbles of the pages you read. You can change all of this later in the reader\'s settings.</string>
+    <string name="onboarding_translation_gemini">Gemini translates best and is free with a key from Google AI Studio. Create one, copy it and paste it here.</string>
+    <string name="onboarding_translation_get_key">Create a free Gemini key</string>
     <string name="pref_translate_from">Translate from</string>
     <string name="pref_translate_to">Translate to</string>
     <string name="pref_translation_engine">Translator</string>
@@ -575,7 +602,9 @@
     <string name="pref_downloaded_model_delete">Delete this model from the phone? It\'s downloaded again the next time a page needs it.</string>
     <string name="downloaded_model_qwen">Qwen 2.5 (translation on the phone)</string>
     <string name="downloaded_model_bubbles">Bubble detector</string>
+    <string name="downloaded_model_paddle_ocr">PaddleOCR (reading Korean and Chinese)</string>
     <string name="downloaded_model_manga_ocr">manga-ocr (reading Japanese)</string>
+    <string name="downloaded_model_inpainter">MI-GAN (cleaning text off the art)</string>
     <string name="downloaded_model_opus_mt">Offline+: %1$s to English</string>
     <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">DeepL API key</string>
@@ -590,7 +619,7 @@
     <string name="pref_gemini_models_failed">Couldn\'t load the models (%1$s). Type the model\'s name instead.</string>
     <string name="pref_translation_glossary">Series glossary</string>
     <string name="pref_translation_glossary_summary">%1$d names and terms always translated the same way</string>
-    <string name="pref_translation_glossary_help">One per line, as original = translation, for example ルフィ = Luffy. Gemini adds the names it finds. Saving translates this series\' pages again.</string>
+    <string name="pref_translation_glossary_help">One per line, as original = translation, for example ルフィ = Luffy. After a | you can describe a character, such as ♂ or ♀ for their gender, and translators match their lines to it. Translators add the names and genders they find. Saving translates this series\' pages again.</string>
     <string name="pref_translation_correct">Correct this page</string>
     <string name="pref_translation_correct_summary">Change the translation of a bubble on the page you\'re reading. To compare with the original, tap the globe in the menu.</string>
     <string name="pref_dual_page_shift">Pair the cover with the next page</string>
@@ -598,6 +627,9 @@
     <string name="pref_keep_honorifics">Keep honorifics</string>
     <string name="pref_keep_honorifics_summary">Leaves -san, -kun, -nim and the like attached to names, as scanlations do.</string>
     <string name="pref_translate_sfx">Translate sound effects</string>
+    <string name="pref_lettering_font">Lettering font</string>
+    <string name="pref_lettering_uppercase">Letter in capitals</string>
+    <string name="pref_lettering_uppercase_summary">Translations in capital letters, as many scanlations do.</string>
     <string name="pref_translate_sfx_summary">Gemini letters them over the art with an outline, as scanlators do.</string>
     <string name="pref_translation_sound_effect">Sound effect</string>
     <string name="pref_translation_note">Translator\'s note: %1$s</string>
@@ -605,6 +637,7 @@
     <string name="pref_translation_correct_none">This page hasn\'t been translated yet.</string>
     <string name="pref_translation_errors">Recent errors</string>
     <string name="pref_translation_errors_summary">The full text of the latest translation errors, to copy and send.</string>
+    <string name="pref_translation_share_report">Share report</string>
     <string name="pref_translation_errors_none">No errors since the reader was opened.</string>
     <string name="label_translated">Translated</string>
     <string name="label_original">Original</string>

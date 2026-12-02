@@ -1,14 +1,13 @@
 package eu.kanade.presentation.browse.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -35,12 +34,18 @@ fun GlobalSearchCardRow(
         return
     }
 
-    LazyRow(
-        contentPadding = PaddingValues(MaterialTheme.padding.small),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-    ) {
-        items(titles) {
-            val title by getManga(it)
+    // Covers slide as an expressive carousel, each masked into a rounded card
+    HorizontalUncontainedCarousel(
+        state = rememberCarouselState { titles.size },
+        itemWidth = 104.dp,
+        itemSpacing = MaterialTheme.padding.small,
+        contentPadding = PaddingValues(
+            horizontal = MaterialTheme.padding.medium,
+            vertical = MaterialTheme.padding.small,
+        ),
+    ) { index ->
+        val title by getManga(titles[index])
+        Box(Modifier.maskClip(MaterialTheme.shapes.large)) {
             MangaItem(
                 title = title.title,
                 cover = title.asMangaCover(),
@@ -60,7 +65,7 @@ private fun MangaItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Box(modifier = Modifier.width(96.dp)) {
+    Box(modifier = Modifier.width(104.dp)) {
         MangaComfortableGridItem(
             title = title,
             titleMaxLines = 3,

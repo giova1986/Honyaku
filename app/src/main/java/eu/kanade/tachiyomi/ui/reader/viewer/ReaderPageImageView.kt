@@ -219,6 +219,15 @@ open class ReaderPageImageView @JvmOverloads constructor(
     fun canPanRight(): Boolean = canPan { it.right }
 
     /**
+     * The point of the image under the screen point [rawX], [rawY], or null when no still image is shown.
+     */
+    fun imagePointAt(rawX: Float, rawY: Float): PointF? {
+        val view = pageView as? SubsamplingScaleImageView ?: return null
+        val location = IntArray(2).also(view::getLocationOnScreen)
+        return view.viewToSourceCoord(rawX - location[0], rawY - location[1])
+    }
+
+    /**
      * Check whether the image can be panned.
      * @param fn a function that returns the direction to check for
      */
