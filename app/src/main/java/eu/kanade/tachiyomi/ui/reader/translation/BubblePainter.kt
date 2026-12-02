@@ -234,6 +234,8 @@ class BubblePainter(
         val lineArea = inLines.count { it }
         if (lineArea == 0) return null
 
+        // A see-through bubble or one with a gradient has no one colour to paint the letters out with
+        if (bubble && !isFlatBubble(similar, inLines, width, height)) return null
         val letters = BooleanArray(pixels.size) { !similar[it] && !outside[it] && inLines[it] }
         val letterCount = letters.count { it }
         // Letters touching an outline or the art, or a busy background, leave too little to be the text
@@ -242,7 +244,10 @@ class BubblePainter(
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
         }
+        // The cores of the letters, as their soft edges are blended with the background
         val inkSamples = pixels.filterIndexed { index, _ -> letters[index] }
+            .sortedByDescending { colorDistance(it, background) }
+            .let { it.take(max(1, it.size / 2)) }
         val ink = Color.rgb(
             inkSamples.map(Color::red).median(),
             inkSamples.map(Color::green).median(),
@@ -259,8 +264,27 @@ class BubblePainter(
 
         val inside = BooleanArray(pixels.size) { !outside[it] }
         if (inside.count { it } < pixels.size * MIN_INSIDE_SHARE) return Traced(glyphs, ink, null, null)
-        val (text, silhouette) = outline(inside, letters, region) ?: return Traced(glyphs, ink, null, null)
+        // An inside that doesn't hold the original letters isn't the bubble's, and would squeeze the translation
+        val (text, silhouette) = outline(inside, letters, region) ?: return null
         return Traced(glyphs, ink, text, silhouette)
+    }
+
+    /**
+     * Whether the inside of a bubble filling a [width] by [height] region is [similar] to its colour, away from the
+     * text [inLines].
+     */
+    private fun isFlatBubble(similar: BooleanArray, inLines: BooleanArray, width: Int, height: Int): Boolean {
+        val oval = RectF(0f, 0f, width.toFloat(), height.toFloat()).apply {
+            inset(width * OUTLINE_INSET * 2, height * OUTLINE_INSET * 2)
+        }
+        var flat = 0
+        var all = 0
+        for (index in similar.indices) {
+            if (inLines[index] || !inOval(oval, index % width + 0.5f, index / width + 0.5f)) continue
+            all++
+            if (similar[index]) flat++
+        }
+        return all == 0 || flat >= all * MIN_FLAT_BUBBLE
     }
 
     /**
@@ -373,6 +397,21 @@ class BubblePainter(
         }
         val rows = (0 until height).filter { lefts[it] >= 0 }
         if (rows.isEmpty()) return null
+        var letterRows = 0
+        var heldRows = 0
+        for (y in 0 until height) {
+            var first = -1
+            var last = -1
+            for (x in 0 until width) {
+                if (!letters[y * width + x]) continue
+                if (first < 0) first = x
+                last = x
+            }
+            if (first < 0) continue
+            letterRows++
+            if (lefts[y] in 0..first && rights[y] > last) heldRows++
+        }
+        if (heldRows < letterRows * MIN_HELD_ROWS) return null
         val outerLeft = rows.minOf { lefts[it] }
         val outerRight = rows.maxOf { rights[it] }
         val margin = min(outerRight - outerLeft, rows.last() - rows.first()) * BUBBLE_MARGIN + MIN_BUBBLE_MARGIN
@@ -737,6 +776,8 @@ class BubblePainter(
         const val MIN_INK = 0.03f
         const val MIN_FLAT_SHARE = 0.8f
         const val MIN_INSIDE_SHARE = 0.3f
+        const val MIN_FLAT_BUBBLE = 0.75f
+        const val MIN_HELD_ROWS = 0.8f
         const val GLYPH_GROWTH = 2
         const val FAINT_GROWTH = 4
         const val FAINT_DISTANCE = 12
