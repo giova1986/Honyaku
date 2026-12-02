@@ -227,9 +227,12 @@ jobs:
           adb shell am instrument -w -e gallery true \
             -e class eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery \
             app.honyaku.dev.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
-          echo "::notice title=Gallery run::$(tail -c 2000 instrument.log | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')"
+          files=$(adb shell run-as app.honyaku.dev ls files/gallery 2>&1 | tr -d '\r')
+          # As a warning, the only output that can be read without signing in
+          summary=$(printf '%s\n\nFiles: %s' "$(tail -c 3000 instrument.log)" "$files" | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=Gallery run::$summary"
           mkdir -p gallery
-          for file in $(adb shell run-as app.honyaku.dev ls files/gallery | tr -d '\r'); do
+          for file in $files; do
             adb exec-out run-as app.honyaku.dev cat "files/gallery/$file" > "gallery/$file"
           done
           cp instrument.log gallery/
