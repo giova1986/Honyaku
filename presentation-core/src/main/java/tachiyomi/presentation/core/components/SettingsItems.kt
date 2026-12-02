@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -462,8 +461,6 @@ fun SettingsChip(
         checked = selected,
         onCheckedChange = { onClick() },
         enabled = enabled,
-        shapes = ToggleButtonDefaults.shapes(),
-        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
         contentPadding = ButtonDefaults.SmallContentPadding,
         modifier = Modifier.heightIn(min = 36.dp),
     ) {
