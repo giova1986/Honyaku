@@ -1,7 +1,6 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,16 +13,17 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.Companion.ColorFi
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.CheckboxItem
+import tachiyomi.presentation.core.components.SettingsChip
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
 internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
     val customBrightness by viewModel.preferences.customBrightness.collectAsState()
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_custom_brightness),
         pref = viewModel.preferences.customBrightness,
     )
@@ -47,7 +47,7 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
     }
 
     val colorFilter by viewModel.preferences.colorFilter.collectAsState()
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_custom_color_filter),
         pref = viewModel.preferences.colorFilter,
     )
@@ -105,7 +105,7 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         val colorFilterMode by viewModel.preferences.colorFilterMode.collectAsState()
         SettingsChipRow(MR.strings.pref_color_filter_mode) {
             ColorFilterMode.mapIndexed { index, it ->
-                FilterChip(
+                SettingsChip(
                     selected = colorFilterMode == index,
                     onClick = { viewModel.preferences.colorFilterMode.set(index) },
                     label = { Text(stringResource(it.first)) },
@@ -114,11 +114,11 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         }
     }
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_grayscale),
         pref = viewModel.preferences.grayscale,
     )
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_inverted_colors),
         pref = viewModel.preferences.invertedColors,
     )

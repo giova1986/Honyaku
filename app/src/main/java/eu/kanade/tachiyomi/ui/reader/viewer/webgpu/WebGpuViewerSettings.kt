@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,11 +61,12 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BaseSliderItem
-import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
+import tachiyomi.presentation.core.components.SettingsChip
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -81,7 +81,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
     val readingMode = remember(manga) { ReadingMode.fromPreference(manga?.readingMode?.toInt()) }
     SettingsChipRow(MR.strings.pref_category_reading_mode) {
         ReadingMode.entries.forEach {
-            FilterChip(
+            SettingsChip(
                 selected = it == readingMode,
                 onClick = { viewModel.setReadingMode(it) },
                 label = { Text(stringResource(it.stringRes)) },
@@ -104,7 +104,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
     if (isPaged) {
         SettingsChipRow(MR.strings.pref_dual_page_view) {
             ReaderPreferences.DualPageView.entries.forEach {
-                FilterChip(
+                SettingsChip(
                     selected = it == dualPageView,
                     onClick = { viewModel.preferences.dualPageView.set(it) },
                     label = { Text(stringResource(it.titleRes)) },
@@ -141,7 +141,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
             )
         }
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_webtoon_disable_zoom_out),
             pref = viewModel.preferences.webtoonDisableZoomOut,
         )
@@ -150,7 +150,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
     val orientation = remember(manga) { ReaderOrientation.fromPreference(manga?.readerOrientation?.toInt()) }
     SettingsChipRow(MR.strings.rotation_type) {
         ReaderOrientation.entries.forEach {
-            FilterChip(
+            SettingsChip(
                 selected = it == orientation,
                 onClick = { viewModel.setOrientation(it) },
                 label = { Text(stringResource(it.stringRes)) },
@@ -171,7 +171,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         val imageScaleType by viewModel.preferences.imageScaleType.collectAsState()
         SettingsChipRow(MR.strings.pref_image_scale_type) {
             ReaderPreferences.ImageScaleTypeWebGpuViewer.forEach {
-                FilterChip(
+                SettingsChip(
                     selected = ReaderPreferences.ImageScaleType[imageScaleType - 1] == it,
                     onClick = {
                         viewModel.preferences.imageScaleType.set(ReaderPreferences.ImageScaleType.indexOf(it) + 1)
@@ -184,7 +184,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         val zoomStart by viewModel.preferences.zoomStart.collectAsState()
         SettingsChipRow(MR.strings.pref_zoom_start) {
             ReaderPreferences.ZoomStart.mapIndexed { index, it ->
-                FilterChip(
+                SettingsChip(
                     selected = zoomStart == index + 1,
                     onClick = { viewModel.preferences.zoomStart.set(index + 1) },
                     label = { Text(stringResource(it)) },
@@ -194,7 +194,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
     }
 
     if (!isPaged || isSingle) {
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_crop_borders),
             pref = viewModel.preferences.cropBorders,
         )
@@ -203,24 +203,24 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
     if (isSingle) {
         val cropBorders by viewModel.preferences.cropBorders.collectAsState()
         if (cropBorders) {
-            CheckboxItem(
+            SwitchItem(
                 label = stringResource(MR.strings.pref_crop_instead_of_zoom),
                 pref = viewModel.preferences.cropInsteadOfZoom,
             )
         }
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_landscape_zoom),
             pref = viewModel.preferences.landscapeZoom,
         )
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_navigate_pan),
             pref = viewModel.preferences.navigateToPan,
         )
     }
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_disable_double_tap_gestures),
         pref = viewModel.preferences.disableDoubleTapGestures,
     )
@@ -229,7 +229,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         val cutoutMode by viewModel.preferences.cutoutMode.collectAsState()
         SettingsChipRow(MR.strings.pref_cutout_mode) {
             ReaderPreferences.CutoutMode.entries.forEach {
-                FilterChip(
+                SettingsChip(
                     selected = it == cutoutMode,
                     onClick = { viewModel.preferences.cutoutMode.set(it) },
                     label = { Text(stringResource(it.titleRes)) },
@@ -240,7 +240,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         val transitionAnimation by viewModel.preferences.transitionAnimation.collectAsState()
         SettingsChipRow(MR.strings.pref_transition_animation) {
             ReaderPreferences.TransitionAnimation.entries.forEach {
-                FilterChip(
+                SettingsChip(
                     selected = it == transitionAnimation,
                     onClick = { viewModel.preferences.transitionAnimation.set(it) },
                     label = { Text(stringResource(it.titleRes)) },
@@ -253,7 +253,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         val cutoutMode by viewModel.preferences.cutoutModeDual.collectAsState()
         SettingsChipRow(MR.strings.pref_cutout_mode_dual) {
             ReaderPreferences.CutoutMode.entries.forEach {
-                FilterChip(
+                SettingsChip(
                     selected = it == cutoutMode,
                     onClick = { viewModel.preferences.cutoutModeDual.set(it) },
                     label = { Text(stringResource(it.titleRes)) },
@@ -267,7 +267,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
                 ReaderPreferences.TransitionAnimation.entries - ReaderPreferences.TransitionAnimation.FLIP_LEFT -
                     ReaderPreferences.TransitionAnimation.FLIP_RIGHT
                 ).forEach {
-                FilterChip(
+                SettingsChip(
                     selected = it == transitionAnimation,
                     onClick = { viewModel.preferences.transitionAnimationDual.set(it) },
                     label = { Text(stringResource(it.titleRes)) },
@@ -289,7 +289,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         )
     }
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_fast_rendering_only),
         pref = viewModel.preferences.fastRenderingOnly,
     )
@@ -300,7 +300,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         SamplerItem(MR.strings.pref_upscaler, Sampler.CATMULL_ROM_FILE, viewModel.preferences.upscaler)
         SamplerItem(MR.strings.pref_downscaler, Sampler.BOX_FILE, viewModel.preferences.downscaler)
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_hold_until_final),
             pref = viewModel.preferences.holdUntilFinal,
         )

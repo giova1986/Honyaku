@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,9 +19,10 @@ import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SelectItem
+import tachiyomi.presentation.core.components.SettingsChip
 import tachiyomi.presentation.core.components.SettingsChipRow
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.components.TextItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -50,11 +50,11 @@ internal class TranslationStep : OnboardingStep {
                 text = stringResource(MR.strings.onboarding_translation_description),
                 modifier = Modifier.padding(16.dp),
             )
-            CheckboxItem(label = stringResource(MR.strings.pref_translate_pages), pref = preferences.translatePages)
+            SwitchItem(label = stringResource(MR.strings.pref_translate_pages), pref = preferences.translatePages)
 
             SettingsChipRow(MR.strings.pref_translate_from) {
                 TranslationSource.entries.forEach { source ->
-                    FilterChip(
+                    SettingsChip(
                         selected = from == source,
                         onClick = { preferences.translateFrom.set(source) },
                         label = { Text(languageName(source.language)) },
@@ -71,7 +71,7 @@ internal class TranslationStep : OnboardingStep {
 
             SettingsChipRow(MR.strings.pref_translation_engine) {
                 WIZARD_ENGINES.forEach {
-                    FilterChip(
+                    SettingsChip(
                         selected = engine == it,
                         onClick = { preferences.translationEngine.set(it) },
                         label = { Text(stringResource(it.titleRes)) },

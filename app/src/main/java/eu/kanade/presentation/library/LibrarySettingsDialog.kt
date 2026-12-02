@@ -35,11 +35,11 @@ import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BaseSortItem
-import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.components.material.ConnectedButtonGroup
 import tachiyomi.presentation.core.i18n.stringResource
@@ -304,33 +304,33 @@ private fun ColumnScope.DisplayPage(
     }
 
     HeadingItem(MR.strings.overlay_header)
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_download_badge),
         pref = viewModel.libraryPreferences.downloadBadge,
     )
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_unread_badge),
         pref = viewModel.libraryPreferences.unreadBadge,
     )
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_local_badge),
         pref = viewModel.libraryPreferences.localBadge,
     )
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_language_badge),
         pref = viewModel.libraryPreferences.languageBadge,
     )
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_show_continue_reading_button),
         pref = viewModel.libraryPreferences.showContinueReadingButton,
     )
 
     HeadingItem(MR.strings.tabs_header)
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_show_tabs),
         pref = viewModel.libraryPreferences.categoryTabs,
     )
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.action_display_show_number_of_items),
         pref = viewModel.libraryPreferences.categoryNumberOfItems,
     )
