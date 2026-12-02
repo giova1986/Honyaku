@@ -152,7 +152,10 @@ jobs:
   device-tests:
     name: Translate test pages on an emulator
     runs-on: 'ubuntu-26.04'
-    timeout-minutes: 60
+    timeout-minutes: 90
+    permissions:
+      # To publish the gallery of translated pages to its branch
+      contents: write
 
     steps:
       - name: Checkout
@@ -177,6 +180,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Start an emulator
+        id: emulator
         env:
           IMAGE: 'system-images;android-34;google_apis;x86_64'
         run: |
@@ -213,6 +217,35 @@ jobs:
 
       - name: Translate the test pages
         run: ./gradlew connectedDebugAndroidTest
+
+      # Real pages translated beside their originals, to be looked over, on a branch as artifacts can only be read
+      # signed in
+      - name: Translate the gallery pages
+        if: always() && steps.emulator.outcome == 'success'
+        run: |
+          ./gradlew installDebug installDebugAndroidTest
+          adb shell am instrument -w -e gallery true \
+            -e class eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery \
+            app.honyaku.dev.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+          adb exec-out run-as app.honyaku.dev tar -cf - -C files gallery | tar -xf -
+          cp instrument.log gallery/
+
+      - name: Publish the gallery
+        if: >-
+          always() && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && hashFiles('gallery/report.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cd gallery
+          printf 'Pages from Pepper&Carrot by David Revoy, CC BY 4.0, www.peppercarrot.com\n' > CREDITS.txt
+          git init -q -b translation-gallery
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -q -m "Gallery of $HEAD_SHA"
+          git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" translation-gallery
 
       - name: Upload the test report
         if: always()
