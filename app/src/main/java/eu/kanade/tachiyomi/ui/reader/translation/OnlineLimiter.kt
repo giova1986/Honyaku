@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -44,12 +45,13 @@ private fun retryDelayOf(body: String): Long? {
 }
 
 /**
- * Sends the requests of the online engines one at a time and spaced out, as the reader translates pages ahead and
+ * Sends the requests of an online engine one at a time and spaced out, as the reader translates pages ahead and
  * downloads translate whole chapters, which would otherwise run into the free tiers' requests per minute. A request
- * refused for that is sent again after the wait asked for when it's short, and online engines are left alone for
- * a longer one, so pages are translated on the device meanwhile rather than refused again.
+ * refused for that is sent again after the wait asked for when it's short, and the engine is left alone for a longer
+ * one, so pages are translated by another engine or on the device meanwhile rather than refused again. Each engine
+ * has its own, as each has its own limits.
  */
-internal object OnlineLimiter {
+internal class OnlineLimiter private constructor() {
 
     private val lock = ReentrantLock(true)
     private var lastRequest = 0L
@@ -86,9 +88,15 @@ internal object OnlineLimiter {
         if (wait > 0) throw RateLimitedException(wait, "Waiting for the request limit")
     }
 
-    private const val MIN_INTERVAL_MILLIS = 4_000L
-    private const val MAX_WAIT_MILLIS = 20_000L
-    private const val MAX_RETRIES = 2
+    companion object {
+        private val limiters = ConcurrentHashMap<TranslationEngine, OnlineLimiter>()
+
+        fun of(engine: TranslationEngine): OnlineLimiter = limiters.getOrPut(engine) { OnlineLimiter() }
+
+        private const val MIN_INTERVAL_MILLIS = 4_000L
+        private const val MAX_WAIT_MILLIS = 20_000L
+        private const val MAX_RETRIES = 2
+    }
 }
 
 private const val HTTP_TOO_MANY_REQUESTS = 429

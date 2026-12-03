@@ -1,25 +1,42 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.text.format.Formatter
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.reader.settings.GeminiModelList
+import eu.kanade.presentation.reader.settings.ONLINE_ENGINES
 import eu.kanade.presentation.reader.settings.description
 import eu.kanade.presentation.reader.settings.languageName
 import eu.kanade.presentation.reader.settings.localModelStatus
 import eu.kanade.presentation.reader.settings.rememberGeminiModels
+import eu.kanade.presentation.reader.settings.rememberGroqModels
 import eu.kanade.presentation.reader.settings.rememberOpenRouterModels
+import eu.kanade.tachiyomi.ui.reader.translation.DownloadedModel
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSource
+import eu.kanade.tachiyomi.ui.reader.translation.downloadedModels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import logcat.LogPriority
 import mihon.app.di.appGraph
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -42,7 +59,13 @@ data object SettingsTranslationScreen : SearchableSettings {
         val openRouterKey by readerPref.openRouterApiKey.collectAsState()
         val openRouterModel by readerPref.openRouterModel.collectAsState()
         val openRouterModels = rememberOpenRouterModels()
+        val groqKey by readerPref.groqApiKey.collectAsState()
+        val groqModel by readerPref.groqModel.collectAsState()
+        val groqModels = rememberGroqModels(groqKey)
         val deeplKey by readerPref.deeplApiKey.collectAsState()
+        val fallback by readerPref.translationFallback.collectAsState()
+        // With the switch on, the keys of the other online engines are set here too
+        val shown = { e: TranslationEngine -> engine == e || (fallback && engine in ONLINE_ENGINES) }
         LaunchedEffect(Unit) { LocalLanguageModel.refresh(context) }
         val localModel by LocalLanguageModel.state.collectAsState()
         val ids = (models as? GeminiModelList.Loaded)?.ids.orEmpty()
@@ -86,9 +109,15 @@ data object SettingsTranslationScreen : SearchableSettings {
                 entries = TranslationEngine.entries.associateWith { stringResource(it.titleRes) },
                 title = stringResource(MR.strings.pref_translation_engine),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.translationFallback,
+                title = stringResource(MR.strings.pref_translation_fallback),
+                subtitle = stringResource(MR.strings.pref_translation_fallback_summary),
+                visible = engine in ONLINE_ENGINES,
+            ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_gemini),
-                visible = engine == TranslationEngine.GEMINI,
+                visible = shown(TranslationEngine.GEMINI),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_gemini_summary)),
                     Preference.PreferenceItem.EditTextPreference(
@@ -113,7 +142,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_openrouter),
-                visible = engine == TranslationEngine.OPENROUTER,
+                visible = shown(TranslationEngine.OPENROUTER),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_openrouter_summary)),
                     Preference.PreferenceItem.EditTextPreference(
@@ -133,6 +162,37 @@ data object SettingsTranslationScreen : SearchableSettings {
                             title = stringResource(MR.strings.pref_openrouter_model),
                         )
                     },
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_groq),
+                visible = shown(TranslationEngine.GROQ),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_groq_summary)),
+                    Preference.PreferenceItem.EditTextPreference(
+                        preference = readerPref.groqApiKey,
+                        title = stringResource(MR.strings.pref_groq_api_key),
+                        subtitle = masked(groqKey),
+                    ),
+                    if (groqModels.isEmpty()) {
+                        Preference.PreferenceItem.EditTextPreference(
+                            preference = readerPref.groqModel,
+                            title = stringResource(MR.strings.pref_groq_model),
+                        )
+                    } else {
+                        Preference.PreferenceItem.ListPreference(
+                            preference = readerPref.groqModel,
+                            entries = (listOf(groqModel) + groqModels).distinct().associateWith { it },
+                            title = stringResource(MR.strings.pref_groq_model),
+                        )
+                    },
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.translation_engine_google),
+                visible = engine == TranslationEngine.GOOGLE,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_google_summary)),
                 ),
             ),
             Preference.PreferenceGroup(
@@ -156,7 +216,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.translation_engine_deepl),
-                visible = engine == TranslationEngine.DEEPL,
+                visible = shown(TranslationEngine.DEEPL),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_deepl_summary)),
                     Preference.PreferenceItem.EditTextPreference(
@@ -166,7 +226,91 @@ data object SettingsTranslationScreen : SearchableSettings {
                     ),
                 ),
             ),
+            downloadedModelsGroup(),
         )
+    }
+
+    /**
+     * The models translation downloaded onto the phone, each deleted with a tap to free space.
+     */
+    @Composable
+    private fun downloadedModelsGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val localModel by LocalLanguageModel.state.collectAsState()
+        var revision by remember { mutableIntStateOf(0) }
+        var models by remember { mutableStateOf(emptyList<DownloadedModel>()) }
+        var deleting by remember { mutableStateOf<DownloadedModel?>(null) }
+        LaunchedEffect(revision, localModel) {
+            models = withContext(Dispatchers.IO) { downloadedModels(context) }
+        }
+
+        deleting?.let { model ->
+            val dismiss = { deleting = null }
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(modelName(model)) },
+                text = { Text(stringResource(MR.strings.pref_downloaded_model_delete)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            dismiss()
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    try {
+                                        model.delete(context)
+                                    } catch (e: Exception) {
+                                        logcat(LogPriority.WARN, e) { "Could not delete ${model.kind}" }
+                                    }
+                                }
+                                revision++
+                            }
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = dismiss) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        val items = models.map { model ->
+            Preference.PreferenceItem.TextPreference(
+                title = modelName(model),
+                subtitle = model.bytes?.let { Formatter.formatFileSize(context, it) },
+                onClick = { deleting = model },
+            )
+        }
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_downloaded_models),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.InfoPreference(
+                    stringResource(
+                        if (models.isEmpty()) {
+                            MR.strings.pref_downloaded_models_none
+                        } else {
+                            MR.strings.pref_downloaded_models_summary
+                        },
+                    ),
+                ),
+            ) + items,
+        )
+    }
+
+    @Composable
+    private fun modelName(model: DownloadedModel): String {
+        val language = model.language?.let(::languageName).orEmpty()
+        return when (model.kind) {
+            DownloadedModel.Kind.QWEN -> stringResource(MR.strings.downloaded_model_qwen)
+            DownloadedModel.Kind.BUBBLE_DETECTOR -> stringResource(MR.strings.downloaded_model_bubbles)
+            DownloadedModel.Kind.MANGA_OCR -> stringResource(MR.strings.downloaded_model_manga_ocr)
+            DownloadedModel.Kind.OPUS_MT -> stringResource(MR.strings.downloaded_model_opus_mt, language)
+            DownloadedModel.Kind.ML_KIT -> stringResource(MR.strings.downloaded_model_ml_kit, language)
+        }
     }
 
     /** Keeps a key off the screen. */

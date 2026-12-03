@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -27,6 +28,7 @@ class BubblePainter(private val typeface: Typeface) {
         val shapes = translations.map { shapeOf(it, bitmap.width) }
         // Sampled before painting, as a painted bubble may border the next one
         val backgrounds = shapes.map { backgroundOf(bitmap, it) }
+        val squares = shapes.mapIndexed { index, shape -> isSquare(bitmap, shape, backgrounds[index]) }
         val canvas = Canvas(bitmap)
         translations.forEachIndexed { index, translation ->
             if (translation.soundEffect) {
@@ -35,7 +37,7 @@ class BubblePainter(private val typeface: Typeface) {
             }
             val shape = shapes[index]
             val background = backgrounds[index]
-            erase(canvas, shape, background)
+            erase(canvas, shape, background, squares[index])
             letter(canvas, shape, background, translation.text)
         }
     }
@@ -43,7 +45,13 @@ class BubblePainter(private val typeface: Typeface) {
     /**
      * Where a translation covers the page: the inside of its bubble with its lines, or else the area of its lines.
      */
-    private class Shape(val cover: RectF, val oval: RectF?, val lines: List<RectF>, val text: RectF)
+    private class Shape(
+        val cover: RectF,
+        val oval: RectF?,
+        val lines: List<RectF>,
+        val text: RectF,
+        val clip: RectF? = null,
+    )
 
     private fun shapeOf(translation: TranslatedText, pageWidth: Int): Shape {
         val lines = translation.lines.map { line ->
@@ -55,7 +63,9 @@ class BubblePainter(private val typeface: Typeface) {
             // Inset off the bubble's outline, which the detector's box takes in
             val oval = RectF(bubble).apply { inset(width() * OUTLINE_INSET, height() * OUTLINE_INSET) }
             val text = RectF(oval).apply { inset(width() * TEXT_INSET, height() * TEXT_INSET) }
-            return Shape(oval, oval, lines.mapNotNull { line -> line.takeIf { it.intersect(oval) } }, text)
+            // Just inside the outline, for the lines of a round bubble that reach past the oval
+            val clip = RectF(bubble).apply { inset(width() * OUTLINE_INSET / 2, height() * OUTLINE_INSET / 2) }
+            return Shape(oval, oval, lines.mapNotNull { line -> line.takeIf { it.intersect(oval) } }, text, clip)
         }
 
         val area = RectF(translation.bounds)
@@ -100,12 +110,43 @@ class BubblePainter(private val typeface: Typeface) {
         return Color.rgb(reds.median(), greens.median(), blues.median())
     }
 
-    private fun erase(canvas: Canvas, shape: Shape, background: Int) {
+    /**
+     * Whether the bubble of [shape] is a box rather than round: the corners of its oval's bounds are [background]
+     * too, where a round bubble has its outline or the art.
+     */
+    private fun isSquare(bitmap: Bitmap, shape: Shape, background: Int): Boolean {
+        val oval = shape.oval ?: return true
+        val dx = oval.width() * CORNER_PROBE
+        val dy = oval.height() * CORNER_PROBE
+        val corners = listOf(
+            oval.left + dx to oval.top + dy,
+            oval.right - dx to oval.top + dy,
+            oval.left + dx to oval.bottom - dy,
+            oval.right - dx to oval.bottom - dy,
+        )
+        val matching = corners.count { (x, y) ->
+            val px = x.toInt().coerceIn(0, bitmap.width - 1)
+            val py = y.toInt().coerceIn(0, bitmap.height - 1)
+            colorDistance(bitmap.getPixel(px, py), background) < SAME_COLOR_DISTANCE
+        }
+        return matching >= SQUARE_CORNERS
+    }
+
+    private fun colorDistance(a: Int, b: Int): Int {
+        return abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) +
+            abs(Color.blue(a) - Color.blue(b))
+    }
+
+    private fun erase(canvas: Canvas, shape: Shape, background: Int, square: Boolean) {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
         if (shape.oval != null) {
             canvas.drawOval(shape.oval, fill)
-            // Text that reaches into the corners of a square caption is outside the oval
+            // Text that reaches into the corners of a square caption is outside the oval, while in a round bubble
+            // the lines' boxes would cover its outline and the art past it
+            canvas.save()
+            if (!square && shape.clip != null) canvas.clipPath(Path().apply { addOval(shape.clip, Path.Direction.CW) })
             shape.lines.forEach { canvas.drawRect(it, fill) }
+            canvas.restore()
         } else {
             val radius = min(shape.cover.width(), shape.cover.height()) * CORNER_RATIO
             canvas.drawRoundRect(shape.cover, radius, radius, fill)
@@ -224,5 +265,8 @@ class BubblePainter(private val typeface: Typeface) {
         const val MAX_SAMPLES = 2000f
         const val OVAL_PASSES = 2
         const val SOUND_EFFECT_OUTLINE = 0.18f
+        const val CORNER_PROBE = 0.04f
+        const val SAME_COLOR_DISTANCE = 60
+        const val SQUARE_CORNERS = 3
     }
 }
