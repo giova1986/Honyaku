@@ -218,9 +218,13 @@ class PageTranslator(
         working.acquire()
         try {
             if (closed.get() || !wanted()) return image to false
-            // Another viewer may have translated it meanwhile
-            readSaved(saved, texts)?.let { return it to true }
-            return paintPage(image, settings, chapter, name, saved, texts)
+            // The reader and the translation of downloads each have a translator, and would otherwise both ask an
+            // engine for a downloaded page being read
+            synchronized(pageLocks[Math.floorMod(name.hashCode(), pageLocks.size)]) {
+                // Another viewer may have translated it meanwhile
+                readSaved(saved, texts)?.let { return it to true }
+                return paintPage(image, settings, chapter, name, saved, texts)
+            }
         } finally {
             working.release()
         }
@@ -836,6 +840,8 @@ class PageTranslator(
 }
 
 private const val PAGES = "pages"
+
+private val pageLocks = Array(64) { Any() }
 private const val MEMORY = "memory"
 
 private fun translationDirectory(context: Context) = File(context.filesDir, "translation")
