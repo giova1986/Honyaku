@@ -582,7 +582,8 @@ class BubblePainter(
         if (shape.oval == null && redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
         if (shape.oval != null) {
-            canvas.drawOval(shape.oval, fill)
+            // Only in a box: the oval of a bubble that isn't one, such as two joined, crosses its outline
+            if (shape.square) canvas.drawOval(shape.oval, fill)
             // Text that reaches into the corners of a square caption is outside the oval, while in a round bubble
             // the lines' boxes would cover its outline and the art past it
             canvas.save()
