@@ -69,6 +69,7 @@ class PageTranslator(
         ChatTextTranslator.OPENROUTER_URL,
     )
     private val groq = ChatTextTranslator(onlineClient, TranslationEngine.GROQ, ChatTextTranslator.GROQ_URL)
+
     // A translation service answers in seconds, so one that doesn't is given up on before the page stalls
     private val textClient = client.newBuilder()
         .callTimeout(TEXT_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
