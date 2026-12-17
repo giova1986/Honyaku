@@ -23,9 +23,9 @@ import kotlin.math.sqrt
 
 /**
  * Paints translations over a page. Where the text sits on a flat colour, as in most speech bubbles, only the
- * original letters are painted out and the translation follows the bubble's own outline; elsewhere the art under the
- * text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to the bubble when
- * one was found. Sound effects are lettered in [soundEffectTypeface] with an outline over the art, as scanlators do,
+ * original letters are painted out and the translation follows the bubble's own outline; over the art, the art under
+ * the text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to the bubble
+ * when one was found. Sound effects are lettered in [soundEffectTypeface] with an outline over the art, as scanlators do,
  * since covering them would cover the drawing.
  *
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
@@ -75,8 +75,7 @@ class BubblePainter(
                 letterSoundEffect(canvas, soundEffectArea(translation, bitmap.width), translation.text, locale)
                 return@forEachIndexed
             }
-            // In a bubble the art drawn again is the bubble's own inside, which the letters read on as they are
-            val onArt = erase(bitmap, canvas, shape) && shape.oval == null
+            val onArt = erase(bitmap, canvas, shape)
             val tone = tones[index]
             val scale = when (tone) {
                 Tone.SHOUT -> SHOUT_SCALE
@@ -558,7 +557,9 @@ class BubblePainter(
             glyphs.touching?.let { inpaint(bitmap, region, it) }
             return false
         }
-        if (redraw(bitmap, shape)) return true
+        // The model makes up what it doesn't see, such as a face, in a hole as large as a bubble's lines, so a
+        // bubble is covered with its own colour instead
+        if (shape.oval == null && redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
         if (shape.oval != null) {
             canvas.drawOval(shape.oval, fill)
@@ -602,7 +603,25 @@ class BubblePainter(
             shape.lines.any { it.contains(x, y) } && (roundClip == null || inOval(roundClip, x, y))
         }
         if (hole.none { it }) return false
+        if (isFlatAround(bitmap, region, hole, shape.background)) return false
         return inpaint(bitmap, region, hole)
+    }
+
+    /**
+     * Whether what's around [hole] in [region] is mostly [background], such as a bubble the detector missed, which
+     * its colour covers exactly where the model could make something up.
+     */
+    private fun isFlatAround(bitmap: Bitmap, region: Rect, hole: BooleanArray, background: Int): Boolean {
+        val pixels = IntArray(region.width() * region.height())
+        bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+        var around = 0
+        var flat = 0
+        pixels.forEachIndexed { index, pixel ->
+            if (hole[index]) return@forEachIndexed
+            around++
+            if (colorDistance(pixel, background) < SAME_COLOR_DISTANCE) flat++
+        }
+        return around == 0 || flat >= around * MIN_FLAT_SHARE
     }
 
     private fun textPaint(locale: Locale, typeface: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
