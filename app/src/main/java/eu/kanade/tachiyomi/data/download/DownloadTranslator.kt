@@ -30,6 +30,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,6 +86,12 @@ class DownloadTranslator(
         translated.mapNotNull { it.toLongOrNull() }.associateWith { ChapterTranslation.Translated } + live
     }
 
+    /** How many chapters are queued or being translated, for [DownloadTranslationWorker] to keep the app running. */
+    private val pending = MutableStateFlow(0)
+
+    /** Whether chapters are queued or being translated, not counting those waiting for Wi-Fi or charging. */
+    val busy: Flow<Boolean> = pending.map { it > 0 }
+
     /** Chapters translated because they were downloaded, waiting for Wi-Fi or charging as the user wants. */
     private val deferred = ConcurrentLinkedQueue<Request>()
 
@@ -102,6 +110,8 @@ class DownloadTranslator(
                             if (e is CancellationException) throw e
                             logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
                             running.update { it - request.chapter.id }
+                        } finally {
+                            pending.update { it - 1 }
                         }
                         next = queue.tryReceive().getOrNull()?.let(::nextAllowed)
                     }
@@ -112,7 +122,7 @@ class DownloadTranslator(
             while (true) {
                 delay(CONDITIONS_CHECK_MILLIS)
                 if (deferred.isNotEmpty() && allowed()) {
-                    generateSequence { deferred.poll() }.forEach { queue.trySend(it) }
+                    generateSequence { deferred.poll() }.forEach(::send)
                 }
             }
         }
@@ -126,6 +136,7 @@ class DownloadTranslator(
         var next: Request? = request
         while (next != null && next.automatic && !allowed()) {
             deferred += next
+            pending.update { it - 1 }
             next = queue.tryReceive().getOrNull()
         }
         return next
@@ -219,7 +230,7 @@ class DownloadTranslator(
         val id = request.chapter.id
         // Asked for by the user, so it no longer waits for Wi-Fi or charging
         if (!request.automatic && deferred.removeIf { it.chapter.id == id }) {
-            queue.trySend(request)
+            send(request)
             return
         }
         var added = false
@@ -229,7 +240,12 @@ class DownloadTranslator(
                 else -> states.plus(id to ChapterTranslation.Queued).also { added = true }
             }
         }
-        if (added) queue.trySend(request)
+        if (added) send(request)
+    }
+
+    private fun send(request: Request) {
+        if (pending.getAndUpdate { it + 1 } == 0) DownloadTranslationWorker.start(context)
+        queue.trySend(request)
     }
 
     private suspend fun translate(request: Request, translator: PageTranslator) {
