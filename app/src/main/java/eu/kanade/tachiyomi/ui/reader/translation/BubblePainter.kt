@@ -52,7 +52,10 @@ class BubblePainter(
         chapterSize: Float?,
     ): Float? {
         val locale = Locale.forLanguageTag(language)
-        val texts = translations.map { if (style.uppercase && !it.soundEffect) it.text.uppercase(locale) else it.text }
+        val texts = translations.map {
+            val text = withoutAddedEmoji(it.text, it.original)
+            if (style.uppercase && !it.soundEffect) text.uppercase(locale) else text
+        }
         val tones = translations.map(::toneOf)
         // Worked out before painting, as a painted bubble may border the next one
         val shapes = translations.map { if (it.soundEffect) null else shapeOf(bitmap, it) }
@@ -96,6 +99,23 @@ class BubblePainter(
         if (translation.tone != Tone.SPEECH) return translation.tone
         val exclamations = translation.original.count { it == '!' || it == '！' }
         return if (exclamations >= SHOUT_EXCLAMATIONS) Tone.SHOUT else Tone.SPEECH
+    }
+
+    /**
+     * [text] without the emoji an engine added that [original] doesn't have, which the phone draws as coloured faces
+     * that were never on the page.
+     */
+    private fun withoutAddedEmoji(text: String, original: String): String {
+        if (original.codePoints().anyMatch(::isEmoji)) return text
+        if (text.codePoints().noneMatch(::isEmoji)) return text
+        val kept = StringBuilder()
+        text.codePoints().forEach { if (!isEmoji(it)) kept.appendCodePoint(it) }
+        return kept.toString().replace(SPACES, " ").trim()
+    }
+
+    private fun isEmoji(codePoint: Int): Boolean {
+        return codePoint in EMOJI || codePoint in EMOJI_FACES || codePoint == VARIATION_SELECTOR ||
+            codePoint == ZERO_WIDTH_JOINER
     }
 
     private val Tone.regular get() = this == Tone.SPEECH || this == Tone.CAPTION
@@ -849,5 +869,10 @@ class BubblePainter(
         const val WHISPER_SCALE = 0.85f
         const val WHISPER_FADE = 0.35f
         const val SHOUT_EXCLAMATIONS = 2
+        val EMOJI = 0x1F000..0x1FAFF
+        val EMOJI_FACES = 0x2639..0x263A
+        const val VARIATION_SELECTOR = 0xFE0F
+        const val ZERO_WIDTH_JOINER = 0x200D
+        val SPACES = Regex(" {2,}")
     }
 }
