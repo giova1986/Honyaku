@@ -69,8 +69,12 @@ class PageTranslator(
         ChatTextTranslator.OPENROUTER_URL,
     )
     private val groq = ChatTextTranslator(onlineClient, TranslationEngine.GROQ, ChatTextTranslator.GROQ_URL)
-    private val deepL = DeepLTextTranslator(onlineClient)
-    private val google = GoogleTextTranslator(onlineClient)
+    // A translation service answers in seconds, so one that doesn't is given up on before the page stalls
+    private val textClient = client.newBuilder()
+        .callTimeout(TEXT_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+    private val deepL = DeepLTextTranslator(textClient)
+    private val google = GoogleTextTranslator(textClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
     private val paddleOcr = PaddleOcr(client, directory)
@@ -386,8 +390,9 @@ class PageTranslator(
             try {
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
             } catch (e: Exception) {
-                // A timeout, a server error or a garbled answer usually goes away when asked again
-                if (e is RateLimitedException || !isTransient(e)) throw e
+                // A server error or a garbled answer usually goes away when asked again, while waiting out a timeout
+                // once more would hold the page for minutes
+                if (e is RateLimitedException || e is InterruptedIOException || !isTransient(e)) throw e
                 logcat(LogPriority.WARN, e) { "${settings.engine} failed, asking again" }
                 record("${settings.engine.name} (retried)", e)
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
@@ -820,6 +825,7 @@ class PageTranslator(
         const val MIN_TEXT_COVER = 0.3f
         const val ONLINE_READ_TIMEOUT_SECONDS = 120L
         const val ONLINE_CALL_TIMEOUT_SECONDS = 180L
+        const val TEXT_CALL_TIMEOUT_SECONDS = 30L
         const val RETRY_AFTER_FAILURE_MILLIS = 30_000L
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
