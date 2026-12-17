@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
@@ -19,7 +20,10 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -245,13 +249,21 @@ class DownloadTranslator(
 
         var ready = 0
         var total = 0
-        // In order, so Gemini has the chapter so far as context
+        // Asked for together, Gemini reads them in one request of the few a minute its free tier allows, in order
+        // so it has the chapter so far as context
+        val together = if (settings.engine == TranslationEngine.GEMINI) PAGES_TOGETHER else 1
+        val window = mutableListOf<Buffer>()
         forEachPage(chapterFile) { index, count, open ->
             currentCoroutineContext().ensureActive()
             total = count
             running.update { it + (chapter.id to ChapterTranslation.Translating(index, count)) }
-            val image = Buffer().apply { open().source().use { writeAll(it) } }
-            if (translator.translateAhead(image, settings, chapter)) ready++
+            window += Buffer().apply { open().source().use { writeAll(it) } }
+            if (window.size == together || index == count - 1) {
+                ready += coroutineScope {
+                    window.map { image -> async { translator.translateAhead(image, settings, chapter) } }.awaitAll()
+                }.count { it }
+                window.clear()
+            }
         }
 
         val id = chapter.id.toString()
@@ -305,6 +317,7 @@ class DownloadTranslator(
 
     private companion object {
         const val CONDITIONS_CHECK_MILLIS = 60_000L
+        const val PAGES_TOGETHER = 4
         const val EXPORT_CACHE = "translated-export"
     }
 }
