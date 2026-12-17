@@ -290,6 +290,10 @@ class BubblePainter(
         repeat(GLYPH_GROWTH) { grow(mask, outside, width, height, null) }
         val faint = BooleanArray(pixels.size) { colorDistance(pixels[it], background) >= FAINT_DISTANCE }
         repeat(FAINT_GROWTH) { grow(mask, outside, width, height, faint) }
+        // Letters blurred by upscaling leave a halo wider than the growth reaches, which shows as a grey ghost
+        for (index in mask.indices) {
+            if (faint[index] && inLines[index] && !outside[index]) mask[index] = true
+        }
         val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, outside))
         if (!bubble) return Traced(glyphs, ink, null, null)
 
