@@ -1,10 +1,13 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -14,6 +17,8 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -71,6 +76,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -106,8 +112,6 @@ import mihon.core.navigation.Navigator
 import mihon.core.navigation.NavigatorDisplay
 import mihon.core.navigation.rememberNavigator
 import mihon.presentation.core.util.isTabletUi
-import soup.compose.material.motion.animation.materialFadeThroughIn
-import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.LocalFloatingBottomBarPadding
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -492,6 +496,14 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
 @Composable
 private fun TabContent(tabNavigator: Navigator) {
     val tabStateHolder = rememberSaveableStateHolder()
+    // Scenes don't expose their route, so the direction comes from the tab opened before this one
+    val shownTab = remember { intArrayOf(TABS.indexOf(tabNavigator.current)) }
+    val spec: () -> ContentTransform = {
+        val target = TABS.indexOf(tabNavigator.current)
+        val forward = target >= shownTab[0]
+        shownTab[0] = target
+        tabSlide(forward)
+    }
     NavigatorDisplay(
         navigator = tabNavigator,
         entryDecorators = listOf(
@@ -501,9 +513,9 @@ private fun TabContent(tabNavigator: Navigator) {
                 }
             },
         ),
-        transitionSpec = { spec },
-        popTransitionSpec = { spec },
-        predictivePopTransitionSpec = { spec },
+        transitionSpec = { spec() },
+        popTransitionSpec = { spec() },
+        predictivePopTransitionSpec = { spec() },
         entryProvider = entryProvider {
             entry<TopLevelRoute.Library> {
                 LibraryTab()
@@ -537,7 +549,7 @@ sealed interface TabEvent {
 }
 
 @Suppress("ConstPropertyName")
-private const val TabFadeDuration = 200
+private const val TabSlideDuration = 280
 
 data class ShowBottomNavEvent(val visible: Boolean)
 
@@ -546,10 +558,20 @@ data class TabOptions(
     val icon: Painter,
 )
 
-private val spec = materialFadeThroughIn(
-    initialScale = 1f,
-    durationMillis = TabFadeDuration,
-) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
+/** Tabs slide a little towards where the new one sits in the dock, fading as they go. */
+private fun tabSlide(forward: Boolean): ContentTransform {
+    val sign = if (forward) 1 else -1
+    val slide = tween<IntOffset>(TabSlideDuration, easing = EaseOutCubic)
+    return (
+        slideInHorizontally(slide) { sign * it / TAB_SLIDE_FRACTION } +
+            fadeIn(tween(TabSlideDuration, delayMillis = TabSlideDuration / 4))
+        ) togetherWith (
+        slideOutHorizontally(slide) { -sign * it / TAB_SLIDE_FRACTION } +
+            fadeOut(tween(TabSlideDuration / 2))
+        )
+}
+
+private const val TAB_SLIDE_FRACTION = 8
 
 private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Library,
