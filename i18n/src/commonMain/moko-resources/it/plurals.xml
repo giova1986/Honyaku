@@ -139,4 +139,9 @@
         <item quantity="many">%d scaricati</item>
         <item quantity="other">%d scaricati</item>
     </plurals>
+    <plurals name="updates_new_chapters">
+        <item quantity="one">%d nuovo capitolo</item>
+        <item quantity="many">%d nuovi capitoli</item>
+        <item quantity="other">%d nuovi capitoli</item>
+    </plurals>
 </resources>

@@ -138,4 +138,8 @@
         <item quantity="one">%d downloaded</item>
         <item quantity="other">%d downloaded</item>
     </plurals>
+    <plurals name="updates_new_chapters">
+        <item quantity="one">%d new chapter</item>
+        <item quantity="other">%d new chapters</item>
+    </plurals>
 </resources>

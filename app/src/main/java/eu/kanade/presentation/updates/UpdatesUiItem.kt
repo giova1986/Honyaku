@@ -1,5 +1,7 @@
 package eu.kanade.presentation.updates
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +14,12 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,6 +44,7 @@ import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.domain.updates.model.UpdatesWithRelations
@@ -46,6 +52,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
 
@@ -78,28 +85,49 @@ internal fun UpdatesLastUpdatedHeader(
 
 internal fun LazyListScope.updatesUiItems(
     uiModels: List<UpdatesUiModel>,
+    expandedGroups: List<String>,
+    onToggleGroup: (String) -> Unit,
     selectionMode: Boolean,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
     onClickCover: (UpdatesItem) -> Unit,
     onClickUpdate: (UpdatesItem) -> Unit,
     onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
 ) {
+    // An opened group shows its chapters under it
+    val rows = uiModels.flatMap { model ->
+        if (model is UpdatesUiModel.Group && model.key in expandedGroups) {
+            listOf(model) + model.items.map(UpdatesUiModel::Item)
+        } else {
+            listOf(model)
+        }
+    }
     itemsIndexed(
-        items = uiModels,
+        items = rows,
         contentType = { _, it ->
             when (it) {
                 is UpdatesUiModel.Header -> "header"
                 is UpdatesUiModel.Item -> "item"
+                is UpdatesUiModel.Group -> "group"
             }
         },
         key = { _, it ->
             when (it) {
                 is UpdatesUiModel.Header -> "updatesHeader-${it.hashCode()}"
                 is UpdatesUiModel.Item -> "updates-${it.item.update.mangaId}-${it.item.update.chapterId}"
+                is UpdatesUiModel.Group -> it.key
             }
         },
     ) { _, item ->
         when (item) {
+            is UpdatesUiModel.Group -> {
+                UpdatesGroupItem(
+                    modifier = Modifier.animateItem(),
+                    group = item,
+                    expanded = item.key in expandedGroups,
+                    onClick = { onToggleGroup(item.key) },
+                    onClickCover = { onClickCover(item.items.first()) },
+                )
+            }
             is UpdatesUiModel.Header -> {
                 ListGroupHeader(
                     modifier = Modifier.animateItem(),
@@ -137,6 +165,65 @@ internal fun LazyListScope.updatesUiItems(
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdatesGroupItem(
+    group: UpdatesUiModel.Group,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onClickCover: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val update = group.items.first().update
+    val unread = group.items.count { !it.update.read }
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "groupArrow")
+    Row(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .height(82.dp)
+            .padding(start = MaterialTheme.padding.medium, end = MaterialTheme.padding.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MangaCover.Book(
+            modifier = Modifier
+                .padding(vertical = 9.dp)
+                .fillMaxHeight(),
+            data = update.coverData,
+            shape = RoundedCornerShape(10.dp),
+            onClick = onClickCover,
+        )
+        Column(
+            modifier = Modifier
+                .padding(horizontal = MaterialTheme.padding.medium)
+                .weight(1f),
+        ) {
+            Text(
+                text = update.mangaTitle,
+                maxLines = 1,
+                style = MaterialTheme.typography.titleMedium,
+                color = LocalContentColor.current.copy(alpha = if (unread == 0) DISABLED_ALPHA else 1f),
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(MR.plurals.updates_new_chapters, group.items.size, group.items.size) +
+                    " · " + update.chapterName,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(6.dp)
+                    .rotate(turn),
+            )
         }
     }
 }

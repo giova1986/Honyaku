@@ -12,6 +12,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -131,13 +132,19 @@ fun UpdateScreen(
                             )
                         }
                     } else {
+                        val groupedModels = remember(state.items) { state.getUiModel().grouped() }
+                        val expandedGroups = remember { mutableStateListOf<String>() }
                         FastScrollLazyColumn(
                             contentPadding = contentPadding,
                         ) {
                             updatesLastUpdatedItem(lastUpdated)
 
                             updatesUiItems(
-                                uiModels = state.getUiModel(),
+                                uiModels = if (state.selectionMode) state.getUiModel() else groupedModels,
+                                expandedGroups = expandedGroups,
+                                onToggleGroup = { key ->
+                                    if (!expandedGroups.remove(key)) expandedGroups += key
+                                },
                                 selectionMode = state.selectionMode,
                                 onUpdateSelected = onUpdateSelected,
                                 onClickCover = onClickCover,
@@ -251,4 +258,39 @@ private fun UpdatesBottomBar(
 sealed interface UpdatesUiModel {
     data class Header(val date: LocalDate) : UpdatesUiModel
     data class Item(val item: UpdatesItem) : UpdatesUiModel
+
+    /** Several chapters of one series fetched on the same day, shown as one row until opened. */
+    data class Group(val items: List<UpdatesItem>) : UpdatesUiModel {
+        val key = "updatesGroup-${items.first().update.mangaId}-${items.first().update.chapterId}"
+    }
 }
+
+/** [this] with each run of at least [MIN_GROUP] chapters of the same series between two days put in a [Group]. */
+internal fun List<UpdatesUiModel>.grouped(): List<UpdatesUiModel> {
+    val result = mutableListOf<UpdatesUiModel>()
+    val run = mutableListOf<UpdatesItem>()
+    fun flush() {
+        if (run.size >= MIN_GROUP) {
+            result += UpdatesUiModel.Group(run.toList())
+        } else {
+            run.mapTo(result) { UpdatesUiModel.Item(it) }
+        }
+        run.clear()
+    }
+    forEach { model ->
+        val sameSeries = run.firstOrNull()?.update?.mangaId.let {
+            it == null ||
+                it == (model as? UpdatesUiModel.Item)?.item?.update?.mangaId
+        }
+        if (model is UpdatesUiModel.Item && sameSeries) {
+            run += model.item
+        } else {
+            flush()
+            if (model is UpdatesUiModel.Item) run += model.item else result += model
+        }
+    }
+    flush()
+    return result
+}
+
+private const val MIN_GROUP = 3
