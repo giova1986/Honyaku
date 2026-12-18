@@ -33,8 +33,6 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.components.segmentPositions
-import tachiyomi.presentation.core.components.segmentedItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -126,7 +124,6 @@ private fun HistoryScreenContent(
     FastScrollLazyColumn(
         contentPadding = contentPadding,
     ) {
-        val positions = segmentPositions(history) { it is HistoryUiModel.Item }
         itemsIndexed(
             items = history,
             key = { _, it -> "history-${it.hashCode()}" },
@@ -136,7 +133,7 @@ private fun HistoryScreenContent(
                     is HistoryUiModel.Item -> "item"
                 }
             },
-        ) { index, item ->
+        ) { _, item ->
             when (item) {
                 is HistoryUiModel.Header -> {
                     ListGroupHeader(
@@ -146,11 +143,8 @@ private fun HistoryScreenContent(
                 }
                 is HistoryUiModel.Item -> {
                     val value = item.item
-                    val (position, count) = positions[index]
                     HistoryItem(
-                        modifier = Modifier
-                            .animateItem()
-                            .segmentedItem(position, count, MaterialTheme.colorScheme.surfaceContainerLow),
+                        modifier = Modifier.animateItem(),
                         history = value,
                         timeFormatter = timeFormatter,
                         onClickCover = { onClickCover(value) },
