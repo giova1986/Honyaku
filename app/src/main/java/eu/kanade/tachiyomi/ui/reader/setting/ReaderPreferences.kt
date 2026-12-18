@@ -303,6 +303,9 @@ class ReaderPreferences(
     /** Whether the sound effects drawn into the art are translated too, by the engines that see the page. */
     val translateSoundEffects: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx", false)
 
+    /** Whether translated sound effects are lettered small beside the drawn ones rather than over them. */
+    val soundEffectsBeside: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx_beside", false)
+
     val letteringFont: Preference<LetteringFont> = preferenceStore.getEnum(
         "pref_translation_lettering_font",
         LetteringFont.COMIC_NEUE,
@@ -349,6 +352,15 @@ class ReaderPreferences(
     val geminiApiKey: Preference<String> = preferenceStore.getString(Preference.privateKey("pref_gemini_api_key"))
 
     val geminiModel: Preference<String> = preferenceStore.getString("pref_gemini_model", "gemini-3.1-flash-lite")
+
+    /** Today's requests to Gemini by model, as [GeminiUsage] keeps them. */
+    val geminiUsage: Preference<String> = preferenceStore.getString(Preference.appStateKey("gemini_usage"), "")
+
+    /** The free tier's daily limit of each Gemini model, as Gemini named it when it refused for it. */
+    val geminiDailyLimits: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("gemini_daily_limits"),
+        "",
+    )
 
     val openRouterApiKey: Preference<String> = preferenceStore.getString(
         Preference.privateKey("pref_openrouter_api_key"),
@@ -403,6 +415,7 @@ class ReaderPreferences(
         fallback = translationFallback.get(),
         letteringFont = letteringFont.get(),
         uppercase = letteringUppercase.get(),
+        soundEffectsBeside = soundEffectsBeside.get(),
         memory = translationMemory.get(),
         nnapi = translationNnapi.get(),
     )

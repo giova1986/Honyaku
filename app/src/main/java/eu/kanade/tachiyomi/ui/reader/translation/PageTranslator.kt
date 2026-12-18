@@ -54,6 +54,7 @@ class PageTranslator(
     private val context: Context,
     private val client: OkHttpClient,
     private val glossaries: SeriesGlossaries,
+    private val usage: GeminiUsage,
 ) : Closeable {
 
     private val directory = translationDirectory(context)
@@ -64,7 +65,7 @@ class PageTranslator(
         .callTimeout(ONLINE_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
     private val mlKit = MlKitTextTranslator()
-    private val gemini = GeminiTextTranslator(onlineClient)
+    private val gemini = GeminiTextTranslator(onlineClient, usage)
     private val openRouter = ChatTextTranslator(
         onlineClient,
         TranslationEngine.OPENROUTER,
@@ -87,10 +88,15 @@ class PageTranslator(
         ResourcesCompat.getFont(context, it.font) ?: Typeface.DEFAULT_BOLD
     }
 
+    /** The language each chapter's pages were found to be in, for settings that tell it from the pages. */
+    private val detectedSources = ConcurrentHashMap<Long, TranslationSource>()
+
     /** The text size of each chapter's translated pages, as a share of their width, for the next to keep to it. */
     private val chapterSizes = ConcurrentHashMap<Long, MutableList<Float>>()
     private val painter = BubblePainter(
         ResourcesCompat.getFont(context, R.font.bangers) ?: Typeface.DEFAULT_BOLD,
+        // PT Serif by ParaType (SIL OFL 1.1, https://github.com/google/fonts/tree/main/ofl/ptserif)
+        ResourcesCompat.getFont(context, R.font.pt_serif_bold) ?: Typeface.SERIF,
     ) { bitmap, region, hole ->
         // Without the model, such as before its first download while offline, the text is covered instead
         try {
@@ -248,6 +254,23 @@ class PageTranslator(
         }
     }
 
+    /**
+     * [settings] reading the language of [bitmap]'s text when they ask to tell it from the pages, told once for each
+     * chapter, as a chapter's first pages may have too little text.
+     */
+    private fun withSource(bitmap: Bitmap, settings: TranslationSettings, chapter: Chapter?): TranslationSettings {
+        if (!settings.detectSource) return settings
+        val source = chapter?.let { detectedSources[it.id] }
+            ?: try {
+                mlKit.detectSource(bitmap)?.also { found -> chapter?.let { detectedSources[it.id] = found } }
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Could not tell the page's language" }
+                record("Language detection", e)
+                null
+            }
+        return settings.copy(from = source ?: settings.from)
+    }
+
     /** The page painted in [saved], or null when it isn't, such as after it was evicted to free space. */
     private fun readSaved(saved: File, texts: File): BufferedSource? {
         if (!saved.exists()) return null
@@ -275,15 +298,22 @@ class PageTranslator(
             try {
                 // A page translated before, or corrected since, is painted again without asking an engine
                 val savedTexts = readTexts(texts)
+                val pageSettings = if (savedTexts == null) withSource(bitmap, settings, chapter) else settings
+                // Such as an English page of a multilingual source read in English
+                if (pageSettings.from.language == pageSettings.to.substringBefore('-')) return image to true
                 val (translations, complete) = savedTexts?.let { it to true }
-                    ?: translate(bitmap, settings, chapter)
+                    ?: translate(bitmap, pageSettings, chapter)
                 if (translations.isEmpty()) {
                     // Remembered, so a page without text isn't sent to an engine again, which offline can't answer
                     if (complete && savedTexts == null) writeTexts(texts, translations)
                     mutableProblems.tryEmit(TranslationProblem.NoText)
                     return image to complete
                 }
-                val style = BubblePainter.LetteringStyle(fonts.getValue(settings.letteringFont), settings.uppercase)
+                val style = BubblePainter.LetteringStyle(
+                    fonts.getValue(settings.letteringFont),
+                    settings.uppercase,
+                    settings.soundEffectsBeside,
+                )
                 val sizes = chapter?.let { chapterSizes.getOrPut(it.id) { mutableListOf() } }
                 val chapterSize = sizes?.let { synchronized(it) { it.sorted().getOrNull(it.size / 2) } }
                 val pageSize = painter.paint(bitmap, translations, settings.to, style, chapterSize)
@@ -387,7 +417,7 @@ class PageTranslator(
         val revisions = try {
             gemini.review(
                 lines.map { (page, index) -> pageTexts[page][index].let { it.original to it.text } },
-                settings,
+                settings.copy(from = detectedSources[chapter.id] ?: settings.from),
                 glossaries.of(chapter.mangaId),
             )
         } catch (e: Exception) {
@@ -470,6 +500,12 @@ class PageTranslator(
             fallbackEngines(settings).firstNotNullOfOrNull { engine ->
                 try {
                     translateOnline(bitmap, settings.copy(engine = engine), chapter, glossary, regions) { texts }
+                        .also {
+                            val reason = e.message ?: e.javaClass.simpleName
+                            mutableProblems.tryEmit(
+                                TranslationProblem.FellBack(settings.engine, engine, e is RateLimitedException, reason),
+                            )
+                        }
                 } catch (f: Exception) {
                     logcat(LogPriority.WARN, f) { "$engine failed too" }
                     record("${engine.name} (fallback)", f)
@@ -549,6 +585,9 @@ class PageTranslator(
             TranslationEngine.ML_KIT -> error("ML Kit is not online")
             TranslationEngine.GEMINI -> {
                 val (found, names) = gemini.translate(bitmap, settings, chapter?.id, glossary)
+                usage.warning(settings.geminiModel)?.let { today ->
+                    mutableProblems.tryEmit(TranslationProblem.QuotaNearlyUsed(today.count, today.limit ?: 0))
+                }
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 chapter?.let { remember(it, settings, found) }
                 val translations = inBubbles(found, regions)
@@ -786,7 +825,11 @@ class PageTranslator(
     }
 
     /** How a page is painted, so changing it paints pages again from their saved texts. */
-    private fun TranslationSettings.paintingKey(): String = "$PAINTING-${letteringFont.name}-$uppercase"
+    private fun TranslationSettings.paintingKey(): String {
+        // Only added when on, so pages painted before are still found
+        val soundEffectsKey = if (soundEffectsBeside) "-sfxlabel" else ""
+        return "$PAINTING-${letteringFont.name}-$uppercase$soundEffectsKey"
+    }
 
     /**
      * What a translated page depends on besides the image and the glossary, so changing any of it translates pages
@@ -805,7 +848,8 @@ class PageTranslator(
             TranslationEngine.OFFLINE_PLUS -> "opusmt-$ocrKey"
             TranslationEngine.LOCAL_LLM -> "qwen-$ocrKey-$keepHonorifics"
         }
-        return "${from.name}-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val fromKey = if (detectSource) "auto" else from.name
+        return "$fromKey-$to-$engineKey-$detectBubbles".replace(Regex("[^A-Za-z0-9._-]"), "_")
     }
 
     /**
@@ -900,7 +944,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p11"
+        const val PAINTING = "p12"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }

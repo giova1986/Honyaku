@@ -50,6 +50,25 @@ class MlKitTextTranslator : Closeable {
     }
 
     /**
+     * The language of the text on [bitmap], told by its script, or null when there's too little text to tell. Kana
+     * among the kanji tell Japanese from Chinese, which share them, and Hangul is read by the Korean model only.
+     */
+    fun detectSource(bitmap: Bitmap): TranslationSource? {
+        val text = recognize(bitmap, TranslationSource.JAPANESE).joinToString("") { it.text }
+        val kana = text.count { it in KANA }
+        val han = text.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
+        if (kana >= MIN_SCRIPT_LETTERS && kana * KANA_SHARE >= han) return TranslationSource.JAPANESE
+        // The Japanese model reads Hangul as stray kanji
+        val hangul = recognize(bitmap, TranslationSource.KOREAN).sumOf { line ->
+            line.text.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HANGUL }
+        }
+        if (hangul >= MIN_SCRIPT_LETTERS && hangul >= han) return TranslationSource.KOREAN
+        if (han >= MIN_SCRIPT_LETTERS) return TranslationSource.CHINESE
+        val latin = text.count { it in 'A'..'Z' || it in 'a'..'z' }
+        return TranslationSource.ENGLISH.takeIf { latin >= MIN_LATIN_LETTERS }
+    }
+
+    /**
      * [blocks] of text read from a page translated, with the terms of [glossary] put in before.
      */
     fun translate(
@@ -107,16 +126,18 @@ class MlKitTextTranslator : Closeable {
     private fun recognize(bitmap: Bitmap, source: TranslationSource): List<Line> {
         val lines = mutableListOf<Line>()
         var blockId = 0
-        forEachTile(bitmap) { top, tile ->
+        forEachTile(bitmap) { tile, image ->
             // Such as a page only a few pixels wide, which ML Kit refuses
-            if (tile.width < MIN_IMAGE_SIZE || tile.height < MIN_IMAGE_SIZE) return@forEachTile
-            val text = process(tile, source)
+            if (image.width < MIN_IMAGE_SIZE || image.height < MIN_IMAGE_SIZE) return@forEachTile
+            val text = process(image, source)
             text.textBlocks.forEach { block ->
+                val blockBounds = block.boundingBox?.let { Rect(it).apply { offset(0, tile.top) } }
+                if (blockBounds != null && !tile.owns(blockBounds)) return@forEach
                 blockId++
                 block.lines.mapNotNullTo(lines) { line ->
                     val bounds = line.boundingBox ?: return@mapNotNullTo null
                     if (line.text.none(Char::isLetter)) return@mapNotNullTo null
-                    Line(Rect(bounds).apply { offset(0, top) }, line.text, blockId)
+                    Line(Rect(bounds).apply { offset(0, tile.top) }, line.text, blockId)
                 }
             }
         }
@@ -192,5 +213,13 @@ class MlKitTextTranslator : Closeable {
         const val MODEL_WAIT_SECONDS = 30L
         const val MODEL_RETRY_MILLIS = 60_000L
         const val MODEL_MISSING = "ML Kit language model not downloaded, it needs a connection once"
+
+        /** Hiragana and katakana. */
+        val KANA = '\u3040'..'\u30FF'
+        const val MIN_SCRIPT_LETTERS = 8
+        const val MIN_LATIN_LETTERS = 20
+
+        /** Japanese has a kana for every few kanji, while the kana the model misreads in Chinese are rare. */
+        const val KANA_SHARE = 4
     }
 }

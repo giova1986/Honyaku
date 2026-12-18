@@ -26,18 +26,23 @@ import kotlin.math.sqrt
  * original letters are painted out and the translation follows the bubble's own outline; over the art, the art under
  * the text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to the bubble
  * when one was found. Sound effects are lettered in [soundEffectTypeface] with an outline over the art, as scanlators do,
- * since covering them would cover the drawing.
+ * since covering them would cover the drawing, and narration boxes in the book face [captionTypeface], set apart from
+ * the dialogue as letterers set them.
  *
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
  * them, and returns whether it could.
  */
 class BubblePainter(
     private val soundEffectTypeface: Typeface,
+    private val captionTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
 ) {
 
-    /** How translations are lettered: in [typeface], and in capitals when [uppercase]. */
-    class LetteringStyle(val typeface: Typeface, val uppercase: Boolean)
+    /**
+     * How translations are lettered: in [typeface], in capitals when [uppercase], and sound effects on a small label
+     * beside the drawn ones when [soundEffectsBeside].
+     */
+    class LetteringStyle(val typeface: Typeface, val uppercase: Boolean, val soundEffectsBeside: Boolean)
 
     /**
      * Paints [translations] on [bitmap] in [style], hyphenating them as words of [language], a BCP 47 tag. Returns
@@ -59,11 +64,13 @@ class BubblePainter(
         val tones = translations.map(::toneOf)
         // Worked out before painting, as a painted bubble may border the next one
         val shapes = translations.map { if (it.soundEffect) null else shapeOf(bitmap, it) }
-        val paint = textPaint(locale, style.typeface)
+        val dialoguePaint = textPaint(locale, style.typeface)
+        val captionPaint = textPaint(locale, captionTypeface)
+        val paints = tones.map { if (it == Tone.CAPTION) captionPaint else dialoguePaint }
         val fitted = shapes.mapIndexed { index, shape ->
             shape ?: return@mapIndexed null
-            paint.style(tones[index])
-            fitSize(texts[index], paint, shape.text, shape.silhouette, alignmentOf(tones[index]))
+            paints[index].style(tones[index])
+            fitSize(texts[index], paints[index], shape.text, shape.silhouette, alignmentOf(tones[index]))
         }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
         val dialogue = fitted.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
@@ -75,7 +82,12 @@ class BubblePainter(
         translations.forEachIndexed { index, translation ->
             val shape = shapes[index]
             if (shape == null) {
-                letterSoundEffect(canvas, soundEffectArea(translation, bitmap.width), translation.text, locale)
+                val area = soundEffectArea(translation, bitmap.width)
+                if (style.soundEffectsBeside) {
+                    labelSoundEffect(canvas, area, translation.text, locale, style.typeface)
+                } else {
+                    letterSoundEffect(canvas, area, translation.text, locale)
+                }
                 return@forEachIndexed
             }
             val onArt = erase(bitmap, canvas, shape)
@@ -86,7 +98,7 @@ class BubblePainter(
                 else -> 1f
             }
             val textSize = min(fitted[index]!!, size * scale).coerceAtLeast(MIN_TEXT_SIZE)
-            letter(canvas, shape, texts[index], textSize, paint, tone, onArt)
+            letter(canvas, shape, texts[index], textSize, paints[index], tone, onArt)
         }
         return pageSize
     }
@@ -741,6 +753,48 @@ class BubblePainter(
     }
 
     /**
+     * Letters [text] small on a light label under the sound effect drawn in [area], or above it at the foot of the
+     * page, leaving the drawing as it is.
+     */
+    private fun labelSoundEffect(canvas: Canvas, area: RectF, text: String, locale: Locale, typeface: Typeface) {
+        val paint = textPaint(locale, typeface)
+        paint.textSize = max(MIN_TEXT_SIZE, canvas.width * LABEL_SIZE_TO_WIDTH)
+        val padding = paint.textSize * LABEL_PADDING
+        val maxWidth = max(area.width(), canvas.width * LABEL_MAX_WIDTH)
+            .coerceAtMost(canvas.width - 2 * padding)
+            .toInt()
+            .coerceAtLeast(1)
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setIncludePad(false)
+            .build()
+        val textWidth = (0..<layout.lineCount).maxOf { layout.getLineWidth(it) }
+        val width = min(textWidth + 2 * padding, canvas.width.toFloat())
+        val height = layout.height + 2 * padding
+        val left = (area.centerX() - width / 2).coerceIn(0f, canvas.width - width)
+        val below = area.bottom + padding
+        val top = if (below + height <= canvas.height) below else max(0f, area.top - padding - height)
+        val label = RectF(left, top, left + width, top + height)
+        val radius = min(height / 2, paint.textSize)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            alpha = LABEL_ALPHA
+        }
+        canvas.drawRoundRect(label, radius, radius, fill)
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = paint.textSize * LABEL_BORDER
+            color = Color.BLACK
+        }
+        canvas.drawRoundRect(label, radius, radius, border)
+        paint.color = Color.BLACK
+        canvas.save()
+        canvas.translate(label.centerX() - maxWidth / 2f, label.top + padding)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
+    /**
      * The largest size [text] fits [area] in, shaped to [silhouette] when given, breaking words only where they
      * hyphenate.
      */
@@ -863,6 +917,11 @@ class BubblePainter(
         const val MAX_SAMPLES = 2000f
         const val SHAPE_PASSES = 2
         const val SOUND_EFFECT_OUTLINE = 0.18f
+        const val LABEL_SIZE_TO_WIDTH = 0.028f
+        const val LABEL_PADDING = 0.3f
+        const val LABEL_MAX_WIDTH = 0.4f
+        const val LABEL_BORDER = 0.08f
+        const val LABEL_ALPHA = 235
         const val CORNER_PROBE = 0.04f
         const val CORNER_PATH_START = 0.6f
         const val CORNER_STEPS = 24

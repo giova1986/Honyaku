@@ -452,6 +452,12 @@
     <string name="translation_off">Traduzione disattivata</string>
     <string name="translation_online_failed">%1$s non ha funzionato (%2$s). Traduco sul dispositivo. Testo completo in Traduzione › Errori recenti.</string>
     <string name="translation_failed">Traduzione non riuscita: %1$s. Testo completo in Traduzione › Errori recenti.</string>
+    <string name="translation_fell_back_quota">%1$s ha finito le richieste gratuite per ora: traduco con %2$s.</string>
+    <string name="translation_fell_back">%1$s non ha funzionato (%3$s): traduco con %2$s.</string>
+    <string name="translation_quota_nearly_used">Hai usato %1$d delle %2$d richieste gratuite di oggi a Gemini. Si azzerano alle 9 del mattino (mezzanotte in California).</string>
+    <string name="pref_gemini_usage_today">Oggi: %1$d richieste a %2$s</string>
+    <string name="pref_gemini_usage_today_limit">Oggi: %1$d di %2$d richieste gratuite a %3$s</string>
+    <string name="pref_gemini_usage_summary">Il limite gratuito del giorno si scopre la prima volta che Gemini lo raggiunge. Si azzera alle 9 del mattino (mezzanotte in California).</string>
     <string name="translation_rate_limited">%1$s per ora non accetta altre richieste (troppe al minuto o quota del giorno finita). Per i prossimi %2$d secondi traduco sul telefono. I modelli Flash-Lite hanno limiti gratuiti più alti.</string>
     <string name="translation_no_text">Nessun testo trovato in questa pagina. Controlla la lingua in Traduci da.</string>
     <string name="onboarding_translation_description">Honyaku può tradurre i balloon delle pagine che leggi. Puoi cambiare tutto più avanti nelle impostazioni del lettore.</string>
@@ -510,7 +516,7 @@
     <string name="pref_gemini_models_failed">Impossibile leggere i modelli (%1$s). Scrivi il nome del modello.</string>
     <string name="pref_translation_glossary">Glossario della serie</string>
     <string name="pref_translation_glossary_summary">%1$d nomi e termini tradotti sempre allo stesso modo</string>
-    <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Dopo una | puoi descrivere un personaggio, per esempio ♂ o ♀ per il genere, e i traduttori ne accordano le battute. I traduttori aggiungono da soli i nomi e i generi che trovano. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
+    <string name="pref_translation_glossary_help">Uno per riga, come originale = traduzione, per esempio ルフィ = Rufy. Dopo una | puoi descrivere un personaggio, per esempio ♂ o ♀ per il genere, e i traduttori ne accordano le battute. Una riga come Tanjiro > Giyu = formal fissa come un personaggio si rivolge a un altro: informal per il tu, formal per il Lei. I traduttori aggiungono da soli i nomi, i generi e il tu o Lei che trovano. Salvando, le pagine di questa serie vengono tradotte di nuovo.</string>
     <string name="pref_translation_correct">Correggi questa pagina</string>
     <string name="pref_translation_correct_summary">Cambia la traduzione di un balloon nella pagina che stai leggendo. Per confrontarla con l\'originale tocca il mappamondo nel menu.</string>
     <string name="pref_dual_page_shift">Affianca la copertina alla pagina seguente</string>
@@ -526,6 +532,8 @@
     <string name="pref_lettering_uppercase">Lettering in maiuscolo</string>
     <string name="pref_lettering_uppercase_summary">Le traduzioni in lettere maiuscole, come in molte scanlation.</string>
     <string name="pref_translate_sfx_summary">Gemini li scrive sopra il disegno con un contorno, come fanno gli scanlator.</string>
+    <string name="pref_translate_sfx_beside">Effetti sonori come sottotitolo</string>
+    <string name="pref_translate_sfx_beside_summary">Lascia l\'effetto sonoro disegnato com\'è e scrive la traduzione in piccolo su un\'etichetta accanto.</string>
     <string name="pref_translation_sound_effect">Effetto sonoro</string>
     <string name="pref_translation_note">Nota del traduttore: %1$s</string>
     <string name="pref_translation_retranslate">Traduci di nuovo</string>

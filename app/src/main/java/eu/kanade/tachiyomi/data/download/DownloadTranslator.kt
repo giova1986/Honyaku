@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.translation.GeminiUsage
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
@@ -101,7 +102,8 @@ class DownloadTranslator(
                 var next: Request? = nextAllowed(first) ?: continue
                 // One translator for a run of chapters, as it loads its models once
                 val glossaries = SeriesGlossaries(readerPreferences)
-                PageTranslator(context, networkHelper.client, glossaries).use { translator ->
+                val usage = GeminiUsage(readerPreferences)
+                PageTranslator(context, networkHelper.client, glossaries, usage).use { translator ->
                     while (true) {
                         val request = next ?: break
                         try {
@@ -190,7 +192,12 @@ class DownloadTranslator(
             ?.let { it.findFile(mangaDirName) ?: it.createDirectory(mangaDirName) }
             ?: return 0
         val pages = File(context.cacheDir, EXPORT_CACHE)
-        return PageTranslator(context, networkHelper.client, SeriesGlossaries(readerPreferences)).use { translator ->
+        return PageTranslator(
+            context,
+            networkHelper.client,
+            SeriesGlossaries(readerPreferences),
+            GeminiUsage(readerPreferences),
+        ).use { translator ->
             chapters.count { chapter ->
                 val chapterFile = provider.findChapterDir(
                     chapter.name,

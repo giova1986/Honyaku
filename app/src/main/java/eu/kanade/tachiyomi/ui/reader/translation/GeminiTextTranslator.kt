@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
  */
 class GeminiTextTranslator(
     private val client: OkHttpClient,
+    private val usage: GeminiUsage,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -49,7 +50,8 @@ class GeminiTextTranslator(
     private val sending = ReentrantLock(true)
 
     /**
-     * The translations of [bitmap], and the names Gemini found with how it translated them, for [glossary] to keep.
+     * The translations of [bitmap], and the names Gemini found with how it translated them and the forms of address
+     * characters use with each other, for [glossary] to keep.
      */
     fun translate(
         bitmap: Bitmap,
@@ -61,22 +63,29 @@ class GeminiTextTranslator(
         val translations = mutableListOf<TranslatedText>()
         val names = mutableMapOf<String, String>()
         val genders = mutableMapOf<String, String>()
-        forEachTile(bitmap) { top, tile ->
+        val addresses = mutableMapOf<String, String>()
+        forEachTile(bitmap) { tile, image ->
             val context = lines?.let { synchronized(it) { it.joinToString("\n") } }.orEmpty()
-            val page = request(tile, settings, chapterId, context, glossary)
+            val page = request(image, settings, chapterId, context, glossary)
             page.names.forEach { name ->
                 names[name.original.trim()] = name.translation.trim()
                 Glossary.genderNote(name.gender)?.let { genders[name.original.trim()] = it }
             }
-            val bubbles = page.bubbles
-            bubbles.mapNotNullTo(translations) { bubble ->
-                val (yMin, xMin, yMax, xMax) = bubble.box.takeIf { it.size == 4 } ?: return@mapNotNullTo null
+            page.addresses.forEach { address ->
+                val key = Glossary.addressKey(address.speaker, address.listener) ?: return@forEach
+                Glossary.addressForm(address.form)?.let { addresses[key] = it }
+            }
+            val bubbles = page.bubbles.mapNotNull { bubble ->
+                val (yMin, xMin, yMax, xMax) = bubble.box.takeIf { it.size == 4 } ?: return@mapNotNull null
                 val bounds = Rect(
-                    tile.width * xMin / BOX_SCALE,
-                    top + tile.height * yMin / BOX_SCALE,
-                    tile.width * xMax / BOX_SCALE,
-                    top + tile.height * yMax / BOX_SCALE,
+                    image.width * xMin / BOX_SCALE,
+                    tile.top + image.height * yMin / BOX_SCALE,
+                    image.width * xMax / BOX_SCALE,
+                    tile.top + image.height * yMax / BOX_SCALE,
                 )
+                (bubble to bounds).takeIf { tile.owns(bounds) }
+            }
+            bubbles.mapNotNullTo(translations) { (bubble, bounds) ->
                 val text = bubble.translation.trim()
                 if (bounds.isEmpty || text.isEmpty()) {
                     null
@@ -93,12 +102,14 @@ class GeminiTextTranslator(
             }
             if (lines != null) {
                 synchronized(lines) {
-                    bubbles.forEach { lines.addLast("${it.original.trim()} => ${it.translation.trim()}") }
+                    bubbles.forEach { (bubble) ->
+                        lines.addLast("${bubble.original.trim()} => ${bubble.translation.trim()}")
+                    }
                     while (lines.size > MAX_CONTEXT_LINES) lines.removeFirst()
                 }
             }
         }
-        return translations to Glossary(names, genders)
+        return translations to Glossary(names, genders, addresses)
     }
 
     /**
@@ -169,7 +180,7 @@ class GeminiTextTranslator(
         // Garbled, so the pages are asked for again, as transient failures are
         require(pages.pages.size == jobs.size) { "Gemini answered ${pages.pages.size} pages for ${jobs.size}" }
         // Names are for the whole batch, and each page passes them on to the glossary
-        return pages.pages.map { Page(it.bubbles, pages.names) }
+        return pages.pages.map { Page(it.bubbles, pages.names, pages.addresses) }
     }
 
     /**
@@ -206,7 +217,7 @@ class GeminiTextTranslator(
             append(settings.honorificsRule())
             append("List in revisions only the lines you change, with their index and the new translation; leave ")
             append("revisions empty when the chapter reads consistently.")
-            if (glossary.terms.isNotEmpty()) {
+            if (!glossary.isEmpty()) {
                 append("\n\n")
                 append(glossary.promptIntro())
                 append(glossary.format())
@@ -253,7 +264,11 @@ class GeminiTextTranslator(
             .build()
         val result = client.newCall(request).execute().use { response ->
             val text = response.body.string()
-            rateLimitOf(response, text)?.let { throw it }
+            rateLimitOf(response, text)?.let { refusal ->
+                refusal.dailyLimit?.let { usage.refused(settings.geminiModel, it) }
+                throw refusal
+            }
+            usage.record(settings.geminiModel)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${errorMessage(text)}")
             json.decodeFromString<GenerateContentResponse>(text)
         }
@@ -318,8 +333,11 @@ class GeminiTextTranslator(
             append("Only when the translation loses a pun, a play on words, a cultural reference or a meaning the ")
             append("reader should know, give a one-sentence translator's note in $to as note; else leave it empty. ")
             append("Also list in names every character, place or other proper name on the pages, with how you ")
-            append("translated it and, for a character whose gender the art or the story shows, gender.")
-            if (glossary.terms.isNotEmpty()) {
+            append("translated it and, for a character whose gender the art or the story shows, gender. ")
+            append("Where $to tells a familiar you from a polite one, list in addresses each character who speaks ")
+            append("to another named character on the pages, by their original names, with the form used: ")
+            append("${Glossary.INFORMAL} or ${Glossary.FORMAL}.")
+            if (!glossary.isEmpty()) {
                 append("\n\n")
                 append(glossary.promptIntro())
                 append(glossary.format())
@@ -380,16 +398,27 @@ class GeminiTextTranslator(
     }
 
     @Serializable
-    private data class Pages(val pages: List<PageBubbles> = emptyList(), val names: List<Name> = emptyList())
+    private data class Pages(
+        val pages: List<PageBubbles> = emptyList(),
+        val names: List<Name> = emptyList(),
+        val addresses: List<Address> = emptyList(),
+    )
 
     @Serializable
     private data class PageBubbles(val bubbles: List<Bubble> = emptyList())
 
     @Serializable
-    private data class Page(val bubbles: List<Bubble> = emptyList(), val names: List<Name> = emptyList())
+    private data class Page(
+        val bubbles: List<Bubble> = emptyList(),
+        val names: List<Name> = emptyList(),
+        val addresses: List<Address> = emptyList(),
+    )
 
     @Serializable
     private data class Name(val original: String = "", val translation: String = "", val gender: String = "")
+
+    @Serializable
+    private data class Address(val speaker: String = "", val listener: String = "", val form: String = "")
 
     @Serializable
     private data class Revisions(val revisions: List<Revision> = emptyList())
@@ -511,6 +540,28 @@ class GeminiTextTranslator(
                         putJsonArray("required") {
                             add("original")
                             add("translation")
+                        }
+                    }
+                }
+                putJsonObject("addresses") {
+                    put("type", "ARRAY")
+                    putJsonObject("items") {
+                        put("type", "OBJECT")
+                        putJsonObject("properties") {
+                            putJsonObject("speaker") { put("type", "STRING") }
+                            putJsonObject("listener") { put("type", "STRING") }
+                            putJsonObject("form") {
+                                put("type", "STRING")
+                                putJsonArray("enum") {
+                                    add(Glossary.INFORMAL)
+                                    add(Glossary.FORMAL)
+                                }
+                            }
+                        }
+                        putJsonArray("required") {
+                            add("speaker")
+                            add("listener")
+                            add("form")
                         }
                     }
                 }

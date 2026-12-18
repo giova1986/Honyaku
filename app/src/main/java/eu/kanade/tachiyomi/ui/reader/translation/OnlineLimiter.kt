@@ -11,9 +11,14 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * An online engine refused a request as too many were sent, and asks to wait [retryAfterMillis].
+ * An online engine refused a request as too many were sent, and asks to wait [retryAfterMillis]; [dailyLimit] is
+ * the number of requests a day it allows, when that's the limit it refused for and it said.
  */
-class RateLimitedException(val retryAfterMillis: Long, message: String) : IOException(message)
+class RateLimitedException(
+    val retryAfterMillis: Long,
+    message: String,
+    val dailyLimit: Int? = null,
+) : IOException(message)
 
 /**
  * The [RateLimitedException] for [response] when it's a refusal for too many requests, with [body] as read.
@@ -23,7 +28,28 @@ internal fun rateLimitOf(response: Response, body: String): RateLimitedException
     val retryAfter = response.header("Retry-After")?.toLongOrNull()?.times(1000)
         ?: retryDelayOf(body)
         ?: DEFAULT_RETRY_MILLIS
-    return RateLimitedException(retryAfter, apiErrorMessage(body) ?: "HTTP $HTTP_TOO_MANY_REQUESTS")
+    return RateLimitedException(retryAfter, apiErrorMessage(body) ?: "HTTP $HTTP_TOO_MANY_REQUESTS", dailyLimitOf(body))
+}
+
+/**
+ * The requests a day Gemini allows when its error details say that limit is the one used up, as a quota failure
+ * whose quota id counts per day, such as `GenerateRequestsPerDayPerProjectPerModel-FreeTier`.
+ */
+private fun dailyLimitOf(body: String): Int? {
+    return try {
+        val details = (Json.parseToJsonElement(body) as? JsonObject)
+            ?.let { it["error"] as? JsonObject }
+            ?.let { it["details"] as? JsonArray }
+            ?: return null
+        details.asSequence()
+            .mapNotNull { (it as? JsonObject)?.get("violations") as? JsonArray }
+            .flatten()
+            .mapNotNull { it as? JsonObject }
+            .filter { it["quotaId"]?.jsonPrimitive?.content.orEmpty().contains("PerDay") }
+            .firstNotNullOfOrNull { it["quotaValue"]?.jsonPrimitive?.content?.toIntOrNull() }
+    } catch (_: Exception) {
+        null
+    }
 }
 
 /**

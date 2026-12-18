@@ -47,6 +47,7 @@ class TranslationGallery {
             context,
             client,
             SeriesGlossaries(ReaderPreferences(AndroidPreferenceStore(context))),
+            GeminiUsage(ReaderPreferences(AndroidPreferenceStore(context))),
         )
         try {
             var chapterId = 1L
@@ -179,6 +180,7 @@ class TranslationGallery {
         fallback = false,
         letteringFont = LetteringFont.COMIC_NEUE,
         uppercase = false,
+        soundEffectsBeside = false,
         memory = false,
         nnapi = false,
     )

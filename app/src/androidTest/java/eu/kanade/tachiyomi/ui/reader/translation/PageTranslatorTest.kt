@@ -31,6 +31,7 @@ class PageTranslatorTest {
         context,
         client,
         SeriesGlossaries(ReaderPreferences(AndroidPreferenceStore(context))),
+        GeminiUsage(ReaderPreferences(AndroidPreferenceStore(context))),
     )
 
     @After
@@ -105,6 +106,7 @@ class PageTranslatorTest {
         fallback = false,
         letteringFont = LetteringFont.COMIC_NEUE,
         uppercase = false,
+        soundEffectsBeside = false,
         memory = false,
         nnapi = false,
     )
