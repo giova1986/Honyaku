@@ -94,6 +94,8 @@ class PageTranslator(
     private val chapterSizes = ConcurrentHashMap<Long, MutableList<Float>>()
     private val painter = BubblePainter(
         ResourcesCompat.getFont(context, R.font.bangers) ?: Typeface.DEFAULT_BOLD,
+        // PT Serif by ParaType (SIL OFL 1.1, https://github.com/google/fonts/tree/main/ofl/ptserif)
+        ResourcesCompat.getFont(context, R.font.pt_serif_bold) ?: Typeface.SERIF,
     ) { bitmap, region, hole ->
         // Without the model, such as before its first download while offline, the text is covered instead
         try {
@@ -932,7 +934,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p11"
+        const val PAINTING = "p12"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }

@@ -26,13 +26,15 @@ import kotlin.math.sqrt
  * original letters are painted out and the translation follows the bubble's own outline; over the art, the art under
  * the text is drawn again by [inpaint], or else the text is covered with the colour around it, shaped to the bubble
  * when one was found. Sound effects are lettered in [soundEffectTypeface] with an outline over the art, as scanlators do,
- * since covering them would cover the drawing.
+ * since covering them would cover the drawing, and narration boxes in the book face [captionTypeface], set apart from
+ * the dialogue as letterers set them.
  *
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
  * them, and returns whether it could.
  */
 class BubblePainter(
     private val soundEffectTypeface: Typeface,
+    private val captionTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
 ) {
 
@@ -62,11 +64,13 @@ class BubblePainter(
         val tones = translations.map(::toneOf)
         // Worked out before painting, as a painted bubble may border the next one
         val shapes = translations.map { if (it.soundEffect) null else shapeOf(bitmap, it) }
-        val paint = textPaint(locale, style.typeface)
+        val dialoguePaint = textPaint(locale, style.typeface)
+        val captionPaint = textPaint(locale, captionTypeface)
+        val paints = tones.map { if (it == Tone.CAPTION) captionPaint else dialoguePaint }
         val fitted = shapes.mapIndexed { index, shape ->
             shape ?: return@mapIndexed null
-            paint.style(tones[index])
-            fitSize(texts[index], paint, shape.text, shape.silhouette, alignmentOf(tones[index]))
+            paints[index].style(tones[index])
+            fitSize(texts[index], paints[index], shape.text, shape.silhouette, alignmentOf(tones[index]))
         }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
         val dialogue = fitted.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
@@ -94,7 +98,7 @@ class BubblePainter(
                 else -> 1f
             }
             val textSize = min(fitted[index]!!, size * scale).coerceAtLeast(MIN_TEXT_SIZE)
-            letter(canvas, shape, texts[index], textSize, paint, tone, onArt)
+            letter(canvas, shape, texts[index], textSize, paints[index], tone, onArt)
         }
         return pageSize
     }
