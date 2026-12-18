@@ -250,7 +250,7 @@ object LocalLanguageModel {
             append("Answer only with the same numbers, one per line, as \"1. translation\", ")
             append("in natural, spoken $to, short enough to fit the original bubble, and nothing else. ")
             append(settings.honorificsRule())
-            if (glossary.terms.isNotEmpty()) {
+            if (!glossary.isEmpty()) {
                 val kept = glossary.take(MAX_GLOSSARY_TERMS)
                 append("\n")
                 append(kept.promptIntro())

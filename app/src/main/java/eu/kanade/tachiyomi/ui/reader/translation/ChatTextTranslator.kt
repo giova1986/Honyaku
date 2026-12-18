@@ -108,7 +108,7 @@ class ChatTextTranslator(
             append("address the gender of the speaker and listener as the story so far shows it, and word a line ")
             append("neutrally when it can't be told. ")
             append(settings.honorificsRule())
-            if (glossary.terms.isNotEmpty()) {
+            if (!glossary.isEmpty()) {
                 append("\n\n")
                 append(glossary.promptIntro())
                 append(glossary.format())
