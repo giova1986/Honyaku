@@ -3,6 +3,7 @@ package tachiyomi.presentation.core.components.material
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
@@ -53,10 +54,17 @@ fun Scaffold(
         modifier = modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
         topBar = { topBar(topBarScrollBehavior) },
         bottomBar = bottomBar,
-        snackbarHost = snackbarHost,
+        // Above the floating bar, which would otherwise hide them
+        snackbarHost = {
+            Box(Modifier.padding(bottom = floatingBottomBar)) {
+                snackbarHost()
+            }
+        },
         floatingActionButton = {
-            Box(Modifier.onSizeChanged { fabHeight = it.height }) {
-                floatingActionButton()
+            Box(Modifier.padding(bottom = floatingBottomBar)) {
+                Box(Modifier.onSizeChanged { fabHeight = it.height }) {
+                    floatingActionButton()
+                }
             }
         },
         floatingActionButtonPosition = floatingActionButtonPosition,
