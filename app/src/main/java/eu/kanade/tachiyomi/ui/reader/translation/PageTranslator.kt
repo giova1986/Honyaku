@@ -18,6 +18,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -152,6 +154,11 @@ class PageTranslator(
         recentErrors.ifEmpty { listOf("None") }.forEach { appendLine(it.prependIndent("  ")) }
     }
 
+    private val mutableTranslating = MutableStateFlow(0)
+
+    /** How many pages are being translated right now, rather than read back from earlier translations. */
+    val translating: StateFlow<Int> = mutableTranslating.asStateFlow()
+
     /** Bumped when translated pages change without the settings changing, so the viewers show them again. */
     val revision = MutableStateFlow(0)
 
@@ -224,7 +231,12 @@ class PageTranslator(
             synchronized(pageLocks[Math.floorMod(name.hashCode(), pageLocks.size)]) {
                 // Another viewer may have translated it meanwhile
                 readSaved(saved, texts)?.let { return it to true }
-                return paintPage(image, settings, chapter, name, saved, texts)
+                mutableTranslating.update { it + 1 }
+                try {
+                    return paintPage(image, settings, chapter, name, saved, texts)
+                } finally {
+                    mutableTranslating.update { it - 1 }
+                }
             }
         } finally {
             working.release()

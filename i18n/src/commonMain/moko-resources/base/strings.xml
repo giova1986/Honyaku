@@ -550,6 +550,8 @@
     <string name="action_translate_next_chapters">Translate next %1$d downloaded chapters</string>
     <string name="translate_next_none">Download chapters first to translate them</string>
     <string name="chapter_translation_queued">Waiting to translate</string>
+    <string name="reader_translating_page">Translating this page…</string>
+    <string name="reader_translating_pages">Translating %d pages…</string>
     <string name="chapter_translation_progress">Translating %1$d/%2$d</string>
     <string name="chapter_translated">Translated</string>
     <string name="chapter_translation_notification">Translating downloaded chapters</string>
