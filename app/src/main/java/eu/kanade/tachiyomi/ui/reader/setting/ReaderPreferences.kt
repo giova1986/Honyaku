@@ -311,6 +311,12 @@ class ReaderPreferences(
     /** Whether translations are lettered in capitals, as many scanlations are. */
     val letteringUppercase: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_uppercase", false)
 
+    /**
+     * Whether Gemini rereads a chapter translated ahead as a whole, for one more request, to make its names and voices
+     * match.
+     */
+    val translationReview: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_review", true)
+
     /** Whether lines a series translated before are used again, so they read the same and cost no request. */
     val translationMemory: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_memory", true)
 

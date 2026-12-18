@@ -7,6 +7,8 @@ import androidx.core.graphics.scale
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArrayBuilder
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -150,24 +152,83 @@ class GeminiTextTranslator(
 
     private fun send(jobs: List<Job>): List<Page> {
         val first = jobs.first()
-        val settings = first.settings
         // The context of the page asked for last holds the most lines
         val context = jobs.maxBy { it.context.length }.context
+        val answer = generate(first.settings, RESPONSE_SCHEMA) {
+            addJsonObject { put("text", prompt(first.settings, context, first.glossary, jobs.size)) }
+            jobs.forEach { job ->
+                addJsonObject {
+                    putJsonObject("inline_data") {
+                        put("mime_type", "image/jpeg")
+                        put("data", job.image)
+                    }
+                }
+            }
+        } ?: return jobs.map { Page() }
+        val pages = json.decodeFromString<Pages>(answer)
+        // Garbled, so the pages are asked for again, as transient failures are
+        require(pages.pages.size == jobs.size) { "Gemini answered ${pages.pages.size} pages for ${jobs.size}" }
+        // Names are for the whole batch, and each page passes them on to the glossary
+        return pages.pages.map { Page(it.bubbles, pages.names) }
+    }
+
+    /**
+     * A chapter's [lines], as original to translation in reading order, reread together so names, forms of address,
+     * genders and each character's way of speaking match from the first page to the last, which page-by-page
+     * translation can't see: the new translation of the lines that change, by index. Blocking.
+     */
+    fun review(lines: List<Pair<String, String>>, settings: TranslationSettings, glossary: Glossary): Map<Int, String> {
+        val answer = OnlineLimiter.of(TranslationEngine.GEMINI).run {
+            generate(settings, REVIEW_SCHEMA) {
+                addJsonObject { put("text", reviewPrompt(lines, settings, glossary)) }
+            }
+        } ?: return emptyMap()
+        return json.decodeFromString<Revisions>(answer).revisions
+            .filter { it.index in lines.indices && it.translation.isNotBlank() }
+            .associate { it.index to it.translation.trim() }
+    }
+
+    private fun reviewPrompt(
+        lines: List<Pair<String, String>>,
+        settings: TranslationSettings,
+        glossary: Glossary,
+    ): String {
+        val from = Locale.forLanguageTag(settings.from.language).getDisplayName(Locale.ENGLISH)
+        val to = Locale.forLanguageTag(settings.to).getDisplayName(Locale.ENGLISH)
+        return buildString {
+            append("You are the editor of a $to scanlation. These are all the lines of one manga chapter in reading ")
+            append("order, as index: original $from => $to translation, translated page by page. Reread them ")
+            append("together and fix only what is inconsistent or wrong across the chapter: a character or place ")
+            append("named differently, a form of address or honorific that changes, a speaker's gender that ")
+            append("changes, a character whose way of speaking changes without reason, or a line that contradicts ")
+            append("what the chapter shows. Keep each fix as short as the line it replaces, since it must fit ")
+            append("the same bubble. ")
+            append(settings.honorificsRule())
+            append("List in revisions only the lines you change, with their index and the new translation; leave ")
+            append("revisions empty when the chapter reads consistently.")
+            if (glossary.terms.isNotEmpty()) {
+                append("\n\n")
+                append(glossary.promptIntro())
+                append(glossary.format())
+            }
+            append("\n\nLines:\n")
+            lines.forEachIndexed { index, (original, translation) ->
+                append("$index: ${original.replace('\n', ' ')} => ${translation.replace('\n', ' ')}\n")
+            }
+        }
+    }
+
+    /** Gemini's JSON answer in [schema] to the parts [parts] adds, or null when it answered with nothing. */
+    private fun generate(
+        settings: TranslationSettings,
+        schema: JsonObject,
+        parts: JsonArrayBuilder.() -> Unit,
+    ): String? {
         val body = buildJsonObject {
             putJsonArray("contents") {
                 addJsonObject {
                     put("role", "user")
-                    putJsonArray("parts") {
-                        addJsonObject { put("text", prompt(settings, context, first.glossary, jobs.size)) }
-                        jobs.forEach { job ->
-                            addJsonObject {
-                                putJsonObject("inline_data") {
-                                    put("mime_type", "image/jpeg")
-                                    put("data", job.image)
-                                }
-                            }
-                        }
-                    }
+                    putJsonArray("parts", parts)
                 }
             }
             // Fights and romance trip the default filters, which then answer with nothing
@@ -181,7 +242,7 @@ class GeminiTextTranslator(
             }
             putJsonObject("generationConfig") {
                 put("responseMimeType", "application/json")
-                put("responseSchema", RESPONSE_SCHEMA)
+                put("responseSchema", schema)
             }
         }
 
@@ -197,19 +258,15 @@ class GeminiTextTranslator(
             json.decodeFromString<GenerateContentResponse>(text)
         }
         result.promptFeedback?.blockReason?.let { throw IOException("Blocked: $it") }
-        val candidate = result.candidates.firstOrNull() ?: return jobs.map { Page() }
+        val candidate = result.candidates.firstOrNull() ?: return null
         val answer = candidate.content?.parts?.joinToString("") { it.text.orEmpty() }
         if (answer.isNullOrBlank()) {
             if (candidate.finishReason != null && candidate.finishReason != "STOP") {
                 throw IOException("Stopped: ${candidate.finishReason}")
             }
-            return jobs.map { Page() }
+            return null
         }
-        val pages = json.decodeFromString<Pages>(answer)
-        // Garbled, so the pages are asked for again, as transient failures are
-        require(pages.pages.size == jobs.size) { "Gemini answered ${pages.pages.size} pages for ${jobs.size}" }
-        // Names are for the whole batch, and each page passes them on to the glossary
-        return pages.pages.map { Page(it.bubbles, pages.names) }
+        return answer
     }
 
     /**
@@ -335,6 +392,12 @@ class GeminiTextTranslator(
     private data class Name(val original: String = "", val translation: String = "", val gender: String = "")
 
     @Serializable
+    private data class Revisions(val revisions: List<Revision> = emptyList())
+
+    @Serializable
+    private data class Revision(val index: Int = -1, val translation: String = "")
+
+    @Serializable
     private data class Bubble(
         @SerialName("box_2d") val box: List<Int>,
         val original: String = "",
@@ -369,6 +432,26 @@ class GeminiTextTranslator(
         )
         const val MAX_BATCH = 4
 
+        val REVIEW_SCHEMA = buildJsonObject {
+            put("type", "OBJECT")
+            putJsonObject("properties") {
+                putJsonObject("revisions") {
+                    put("type", "ARRAY")
+                    putJsonObject("items") {
+                        put("type", "OBJECT")
+                        putJsonObject("properties") {
+                            putJsonObject("index") { put("type", "INTEGER") }
+                            putJsonObject("translation") { put("type", "STRING") }
+                        }
+                        putJsonArray("required") {
+                            add("index")
+                            add("translation")
+                        }
+                    }
+                }
+            }
+            putJsonArray("required") { add("revisions") }
+        }
         val RESPONSE_SCHEMA = buildJsonObject {
             put("type", "OBJECT")
             putJsonObject("properties") {

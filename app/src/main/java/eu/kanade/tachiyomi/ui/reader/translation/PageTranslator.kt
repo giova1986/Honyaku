@@ -201,8 +201,13 @@ class PageTranslator(
      * Translates [image] of [chapter] ahead of reading, and returns whether it's now saved, so it shows translated
      * later without asking an engine, even offline.
      */
-    fun translateAhead(image: BufferedSource, settings: TranslationSettings, chapter: Chapter): Boolean {
-        return render(image, settings, chapter, null).second
+    fun translateAhead(
+        image: BufferedSource,
+        settings: TranslationSettings,
+        chapter: Chapter,
+        pageIndex: Int,
+    ): Boolean {
+        return render(image, settings, chapter, pageIndex).second
     }
 
     /** [translatePage]'s page, and whether it's saved or needs no translating. */
@@ -364,6 +369,51 @@ class PageTranslator(
         File(pages, "$name.json").delete()
         paintedPages(name).forEach(File::delete)
         revision.update { it + 1 }
+    }
+
+    /**
+     * Has Gemini reread the lines of the first [pageCount] pages of [chapter], translated ahead, and corrects the
+     * pages whose lines it changes so names and voices match across the chapter. Returns whether any page changed,
+     * to be painted again. Blocking.
+     */
+    fun review(chapter: Chapter, pageCount: Int, settings: TranslationSettings): Boolean {
+        val pageNames = (0..<pageCount).map { shown[chapter.id to it] ?: return false }
+        val pageTexts = pageNames.map { readTexts(File(pages, "$it.json")) ?: return false }
+        // Sound effects are words drawn into the art, not lines anyone speaks
+        val lines = pageTexts.flatMapIndexed { page, texts ->
+            texts.indices.filterNot { texts[it].soundEffect }.map { page to it }
+        }
+        if (lines.size < MIN_REVIEW_LINES) return false
+        val revisions = try {
+            gemini.review(
+                lines.map { (page, index) -> pageTexts[page][index].let { it.original to it.text } },
+                settings,
+                glossaries.of(chapter.mangaId),
+            )
+        } catch (e: Exception) {
+            // The pages are already translated, so a review that fails leaves them as they are
+            logcat(LogPriority.WARN, e) { "Could not review a chapter's translation" }
+            return false
+        }
+        val changed = revisions.entries.groupBy({ lines[it.key].first }, { lines[it.key].second to it.value })
+        changed.forEach { (page, fixes) ->
+            val texts = pageTexts[page].toMutableList()
+            fixes.forEach { (index, text) -> texts[index] = texts[index].copy(text = text) }
+            writeTexts(File(pages, "${pageNames[page]}.json"), texts)
+            paintedPages(pageNames[page]).forEach(File::delete)
+            if (settings.memory) {
+                memory.remember(
+                    chapter.mangaId,
+                    settings.to,
+                    fixes.map { (index, text) ->
+                        texts[index].original to text
+                    },
+                    replace = true,
+                )
+            }
+        }
+        if (changed.isNotEmpty()) revision.update { it + 1 }
+        return changed.isNotEmpty()
     }
 
     /**
@@ -830,6 +880,9 @@ class PageTranslator(
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
         const val JPEG_QUALITY = 95
+
+        /** Fewer lines than this hold nothing to make consistent. */
+        const val MIN_REVIEW_LINES = 4
         const val MAX_SAVED_BYTES = 500L * 1024 * 1024
         const val MIN_BUBBLE_OVERLAP = 0.6f
         const val MAX_ERRORS = 20

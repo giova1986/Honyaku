@@ -157,6 +157,11 @@ data object SettingsTranslationScreen : SearchableSettings {
                         )
                     },
                     Preference.PreferenceItem.InfoPreference(models.description()),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.translationReview,
+                        title = stringResource(MR.strings.pref_translation_review),
+                        subtitle = stringResource(MR.strings.pref_translation_review_summary),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

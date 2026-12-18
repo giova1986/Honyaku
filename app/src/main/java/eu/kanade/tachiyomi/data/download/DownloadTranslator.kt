@@ -276,9 +276,29 @@ class DownloadTranslator(
             window += Buffer().apply { open().source().use { writeAll(it) } }
             if (window.size == together || index == count - 1) {
                 ready += coroutineScope {
-                    window.map { image -> async { translator.translateAhead(image, settings, chapter) } }.awaitAll()
+                    val first = index - window.size + 1
+                    window.mapIndexed { offset, image ->
+                        async { translator.translateAhead(image, settings, chapter, first + offset) }
+                    }.awaitAll()
                 }.count { it }
                 window.clear()
+            }
+        }
+
+        if (total > 0 && ready == total && settings.engine == TranslationEngine.GEMINI &&
+            readerPreferences.translationReview.get() && translator.review(chapter, total, settings)
+        ) {
+            // The pages whose lines changed are painted again from their saved texts, without asking Gemini
+            forEachPage(chapterFile) { index, _, open ->
+                currentCoroutineContext().ensureActive()
+                translator.translateAhead(
+                    Buffer().apply {
+                        open().source().use { writeAll(it) }
+                    },
+                    settings,
+                    chapter,
+                    index,
+                )
             }
         }
 
