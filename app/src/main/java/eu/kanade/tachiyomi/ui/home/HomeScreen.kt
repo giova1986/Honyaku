@@ -1,30 +1,61 @@
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,73 +171,40 @@ fun HomeScreen() {
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
-    val navigationSuiteType = if (tabletUi) {
-        NavigationSuiteType.WideNavigationRailCollapsed
-    } else {
-        NavigationSuiteType.ShortNavigationBarCompact
-    }
-    val navigationSuiteState = rememberNavigationSuiteScaffoldState()
-    LaunchedEffect(navigationSuiteState, tabletUi) {
-        if (tabletUi) navigationSuiteState.show()
-    }
     EReaderOfferDialog()
 
-    ResultEffect<ShowBottomNavEvent> {
-        if (tabletUi || it.visible) {
-            navigationSuiteState.show()
-        } else {
-            navigationSuiteState.hide()
-        }
-    }
+    var dockVisible by rememberSaveable { mutableStateOf(true) }
+    ResultEffect<ShowBottomNavEvent> { dockVisible = it.visible }
 
-    NavigationSuiteScaffold(
-        navigationSuiteType = navigationSuiteType,
-        state = navigationSuiteState,
-        navigationSuiteColors = NavigationSuiteDefaults.colors(
-            wideNavigationRailColors = WideNavigationRailDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+    if (tabletUi) {
+        val navigationSuiteType = NavigationSuiteType.WideNavigationRailCollapsed
+        NavigationSuiteScaffold(
+            navigationSuiteType = navigationSuiteType,
+            navigationSuiteColors = NavigationSuiteDefaults.colors(
+                wideNavigationRailColors = WideNavigationRailDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                ),
             ),
-        ),
-        navigationItemVerticalArrangement = Arrangement.Center,
-        navigationItems = {
-            TABS.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
-        },
-    ) {
-        val tabStateHolder = rememberSaveableStateHolder()
-        NavigatorDisplay(
-            navigator = tabNavigator,
-            entryDecorators = listOf(
-                remember(tabStateHolder) {
-                    NavEntryDecorator { entry ->
-                        tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
-                    }
-                },
-            ),
-            transitionSpec = { spec },
-            popTransitionSpec = { spec },
-            predictivePopTransitionSpec = { spec },
-            entryProvider = entryProvider {
-                entry<TopLevelRoute.Library> {
-                    LibraryTab()
-                }
-
-                entry<TopLevelRoute.Updates> {
-                    UpdatesTab()
-                }
-
-                entry<TopLevelRoute.History> {
-                    HistoryTab()
-                }
-
-                entry<TopLevelRoute.Browse> {
-                    BrowseTab()
-                }
-
-                entry<TopLevelRoute.More> {
-                    MoreTab()
-                }
+            navigationItemVerticalArrangement = Arrangement.Center,
+            navigationItems = {
+                TABS.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
             },
-        )
+        ) {
+            TabContent(tabNavigator)
+        }
+    } else {
+        Scaffold(
+            bottomBar = { FloatingDock(visible = dockVisible, tabNavigator = tabNavigator) },
+            contentWindowInsets = WindowInsets(0),
+        ) { contentPadding ->
+            Box(
+                modifier = Modifier
+                    .padding(contentPadding)
+                    .consumeWindowInsets(contentPadding),
+            ) {
+                TabContent(tabNavigator)
+            }
+        }
     }
 
     ResultEffect<TabEvent> {
@@ -231,6 +229,115 @@ fun HomeScreen() {
         if (it is TabEvent.More && it.toDownloads) {
             navigator.push(DownloadQueueRoute)
         }
+    }
+}
+
+/**
+ * Phone navigation as a floating pill, matching the floating selection bars and reader toolbar.
+ */
+@Composable
+private fun FloatingDock(
+    visible: Boolean,
+    tabNavigator: Navigator,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+    ) {
+        Surface(
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
+                .fillMaxWidth(),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 6.dp,
+        ) {
+            Row(
+                modifier = Modifier
+                    .selectableGroup()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                TABS.fastForEach { DockItem(it, tabNavigator) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.DockItem(
+    tab: TopLevelRoute,
+    tabNavigator: Navigator,
+) {
+    val resultEventBus = LocalResultEventBus.current
+    val selected = tabNavigator.current == tab
+    val options = tab.options(selected)
+    val badge = tabBadge(tab)
+    val colors = MaterialTheme.colorScheme
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 56.dp else 32.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "dockIndicatorWidth",
+    )
+    val indicatorColor by animateColorAsState(
+        targetValue = if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "dockIndicatorColor",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "dockContentColor",
+    )
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(MaterialTheme.shapes.large)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = {
+                    if (!selected) {
+                        tabNavigator.replaceAll(tab)
+                    } else {
+                        resultEventBus.sendResult(
+                            resultKey = tab.reselectEventKey,
+                            result = Unit,
+                        )
+                    }
+                },
+            )
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = indicatorWidth, height = 32.dp)
+                .background(indicatorColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            BadgedBox(badge = { badge?.invoke() }) {
+                Icon(
+                    painter = options.icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                )
+            }
+        }
+        Text(
+            text = options.title,
+            modifier = Modifier.padding(top = 4.dp),
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            style = if (selected) {
+                MaterialTheme.typography.labelMediumEmphasized
+            } else {
+                MaterialTheme.typography.labelMedium
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -325,6 +432,45 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
             )
         }
     }
+}
+
+@Composable
+private fun TabContent(tabNavigator: Navigator) {
+    val tabStateHolder = rememberSaveableStateHolder()
+    NavigatorDisplay(
+        navigator = tabNavigator,
+        entryDecorators = listOf(
+            remember(tabStateHolder) {
+                NavEntryDecorator { entry ->
+                    tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
+                }
+            },
+        ),
+        transitionSpec = { spec },
+        popTransitionSpec = { spec },
+        predictivePopTransitionSpec = { spec },
+        entryProvider = entryProvider {
+            entry<TopLevelRoute.Library> {
+                LibraryTab()
+            }
+
+            entry<TopLevelRoute.Updates> {
+                UpdatesTab()
+            }
+
+            entry<TopLevelRoute.History> {
+                HistoryTab()
+            }
+
+            entry<TopLevelRoute.Browse> {
+                BrowseTab()
+            }
+
+            entry<TopLevelRoute.More> {
+                MoreTab()
+            }
+        },
+    )
 }
 
 sealed interface TabEvent {
