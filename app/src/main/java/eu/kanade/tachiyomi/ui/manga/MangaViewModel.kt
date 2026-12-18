@@ -1188,6 +1188,10 @@ class MangaViewModel(
                 chapters.fastAny { it.chapter.read }
             }
 
+            val nextUnreadChapter by lazy {
+                chapters.getNextUnread(manga, downloadedOnly)
+            }
+
             val missingChapterCount by lazy {
                 if (hideMissingChapters) return@lazy 0
                 processedChapters.fastMap { it.chapter.chapterNumber }.missingChaptersCount()

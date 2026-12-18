@@ -124,4 +124,19 @@
         <item quantity="many">%d capitoli scaricati</item>
         <item quantity="other">%d capitoli scaricati</item>
     </plurals>
+    <plurals name="series_chapters">
+        <item quantity="one">%d capitolo</item>
+        <item quantity="many">%d capitoli</item>
+        <item quantity="other">%d capitoli</item>
+    </plurals>
+    <plurals name="series_translated">
+        <item quantity="one">%d tradotto</item>
+        <item quantity="many">%d tradotti</item>
+        <item quantity="other">%d tradotti</item>
+    </plurals>
+    <plurals name="series_downloaded">
+        <item quantity="one">%d scaricato</item>
+        <item quantity="many">%d scaricati</item>
+        <item quantity="other">%d scaricati</item>
+    </plurals>
 </resources>

@@ -1058,4 +1058,7 @@
     <string name="pref_sync_unlink">Scollega Google Drive</string>
     <string name="pref_sync_unlink_summary">Questo telefono smette di sincronizzarsi. Quello che è già su Drive resta lì</string>
     <string name="pref_sync_info">Si sincronizza quando apri o lasci l\'app e quando chiudi un capitolo. Un capitolo letto su un telefono diventa letto anche sull\'altro; segnarlo come non letto invece non passa all\'altro telefono. I dati stanno in una cartella nascosta di Honyaku nel tuo Drive.</string>
+    <string name="action_continue_reading">Continua</string>
+    <string name="series_continue_page">%1$s · pagina %2$d</string>
+    <string name="series_more_actions">Altre azioni di lettura</string>
 </resources>

@@ -1255,4 +1255,7 @@
     <string name="pref_sync_unlink">Unlink Google Drive</string>
     <string name="pref_sync_unlink_summary">This phone stops syncing. What is already on Drive stays there</string>
     <string name="pref_sync_info">Syncs when you open or leave the app and when you close a chapter. A chapter read on one phone becomes read on the other; marking it unread does not carry over. The data sits in a hidden Honyaku folder of your Drive.</string>
+    <string name="action_continue_reading">Continue</string>
+    <string name="series_continue_page">%1$s · page %2$d</string>
+    <string name="series_more_actions">More reading actions</string>
 </resources>

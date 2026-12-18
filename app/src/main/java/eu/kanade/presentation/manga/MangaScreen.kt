@@ -64,6 +64,7 @@ import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MangaTranslationRow
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+import eu.kanade.presentation.manga.components.SeriesOverview
 import eu.kanade.presentation.manga.components.chapterTranslationText
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.ChapterTranslation
@@ -355,16 +356,6 @@ private fun MangaScreenSmallImpl(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        floatingActionButton = {
-            val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            SeriesFabMenu(
-                visible = isFABVisible,
-                hasReadChapters = state.hasReadChapters,
-                onContinueReading = onContinueReading,
-                onDownloadNext = onDownloadActionClicked?.let { { it(DownloadAction.NEXT_5_CHAPTERS) } },
-                onTranslateNext = onTranslateNextClicked,
-            )
-        },
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
 
@@ -427,6 +418,24 @@ private fun MangaScreenSmallImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                        )
+                    }
+
+                    item(
+                        key = MangaScreenItem.OVERVIEW,
+                        contentType = MangaScreenItem.OVERVIEW,
+                    ) {
+                        SeriesOverview(
+                            chapterCount = state.chapters.size,
+                            translatedCount = state.chapters.count {
+                                translationProvider(it.id) == ChapterTranslation.Translated
+                            },
+                            downloadedCount = state.chapters.count { it.isDownloaded },
+                            nextChapter = state.nextUnreadChapter.takeIf { !isAnySelected },
+                            hasReadChapters = state.hasReadChapters,
+                            onContinueReading = onContinueReading,
+                            onDownloadNext = onDownloadActionClicked?.let { { it(DownloadAction.NEXT_5_CHAPTERS) } },
+                            onTranslateNext = onTranslateNextClicked,
                         )
                     }
 

@@ -100,6 +100,14 @@ fun MangaChapterListItem(
     ) {
         Row(
             modifier = modifier
+                // The chapter being read stands out, as where reading picks up
+                .then(
+                    if (readProgress != null && !read) {
+                        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = IN_PROGRESS_ALPHA))
+                    } else {
+                        Modifier
+                    },
+                )
                 .selectedBackground(selected)
                 .combinedClickable(
                     onClick = onClick,
@@ -256,6 +264,7 @@ private fun swipeAction(
 }
 
 private val swipeActionThreshold = 56.dp
+private const val IN_PROGRESS_ALPHA = 0.1f
 
 /** The amber seal marking a chapter translated ahead of reading, like a hanko stamped on the page. */
 @Composable
