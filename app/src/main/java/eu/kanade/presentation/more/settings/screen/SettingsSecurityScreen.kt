@@ -85,6 +85,11 @@ data object SettingsSecurityScreen : SearchableSettings {
                     title = stringResource(MR.strings.hide_notification_content),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = remember { context.appGraph.basePreferences.incognitoMode },
+                    title = stringResource(MR.strings.pref_incognito_mode),
+                    subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = securityPreferences.showAdultContent,
                     title = stringResource(MR.strings.pref_show_adult_content),
                     subtitle = stringResource(MR.strings.pref_show_adult_content_summary),

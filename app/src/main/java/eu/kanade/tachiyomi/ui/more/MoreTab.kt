@@ -22,7 +22,6 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
-import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -53,10 +52,6 @@ fun MoreTab() {
         downloadQueueStateProvider = { downloadQueueState },
         downloadedOnly = viewModel.downloadedOnly,
         onDownloadedOnlyChange = { viewModel.downloadedOnly = it },
-        incognitoMode = viewModel.incognitoMode,
-        onIncognitoModeChange = { viewModel.incognitoMode = it },
-        showAdultContent = viewModel.showAdultContent,
-        onShowAdultContentChange = { viewModel.showAdultContent = it },
         eReaderMode = viewModel.eReaderMode,
         onEReaderModeChange = {
             viewModel.setEReaderMode(it)
@@ -85,7 +80,6 @@ fun MoreTab() {
 class MoreViewModel(
     private val downloadManager: DownloadManager,
     preferences: BasePreferences,
-    securityPreferences: SecurityPreferences,
     private val uiPreferences: UiPreferences,
     private val readerPreferences: ReaderPreferences,
     private val libraryPreferences: LibraryPreferences,
@@ -93,8 +87,6 @@ class MoreViewModel(
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
-    var incognitoMode by preferences.incognitoMode.asState(viewModelScope)
-    var showAdultContent by securityPreferences.showAdultContent.asState(viewModelScope)
     val eReaderMode by uiPreferences.eReaderMode.asState(viewModelScope)
 
     fun setEReaderMode(enabled: Boolean) {

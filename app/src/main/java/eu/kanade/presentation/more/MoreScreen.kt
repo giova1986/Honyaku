@@ -21,13 +21,11 @@ import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
-import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
-import mihon.icons.materialsymbols.rounded.VisibilityOff
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -43,10 +41,6 @@ fun MoreScreen(
     downloadQueueStateProvider: () -> DownloadQueueState,
     downloadedOnly: Boolean,
     onDownloadedOnlyChange: (Boolean) -> Unit,
-    incognitoMode: Boolean,
-    onIncognitoModeChange: (Boolean) -> Unit,
-    showAdultContent: Boolean,
-    onShowAdultContentChange: (Boolean) -> Unit,
     eReaderMode: Boolean,
     onEReaderModeChange: (Boolean) -> Unit,
     onClickDownloadQueue: () -> Unit,
@@ -74,7 +68,7 @@ fun MoreScreen(
             }
             item {
                 SwitchPreferenceWidget(
-                    modifier = Modifier.segmentedItem(0, 4, blockColor),
+                    modifier = Modifier.segmentedItem(0, 2, blockColor),
                     title = stringResource(MR.strings.label_downloaded_only),
                     subtitle = stringResource(MR.strings.downloaded_only_summary),
                     icon = MaterialSymbols.Rounded.CloudOff,
@@ -87,33 +81,7 @@ fun MoreScreen(
             }
             item {
                 SwitchPreferenceWidget(
-                    modifier = Modifier.segmentedItem(1, 4, blockColor),
-                    title = stringResource(MR.strings.pref_incognito_mode),
-                    subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
-                    icon = MaterialSymbols.Rounded.Eyeglasses2,
-                    iconContainerColor = if (incognitoMode) toggleOn else toggleOff,
-                    iconContainerShape = toggleShape(incognitoMode),
-                    iconTint = if (incognitoMode) toggleOnTint else toggleOffTint,
-                    checked = incognitoMode,
-                    onCheckedChanged = onIncognitoModeChange,
-                )
-            }
-            item {
-                SwitchPreferenceWidget(
-                    modifier = Modifier.segmentedItem(2, 4, blockColor),
-                    title = stringResource(MR.strings.pref_show_adult_content),
-                    subtitle = stringResource(MR.strings.pref_show_adult_content_summary),
-                    icon = MaterialSymbols.Rounded.VisibilityOff,
-                    iconContainerColor = if (showAdultContent) toggleOn else toggleOff,
-                    iconContainerShape = toggleShape(showAdultContent),
-                    iconTint = if (showAdultContent) toggleOnTint else toggleOffTint,
-                    checked = showAdultContent,
-                    onCheckedChanged = onShowAdultContentChange,
-                )
-            }
-            item {
-                SwitchPreferenceWidget(
-                    modifier = Modifier.segmentedItem(3, 4, blockColor),
+                    modifier = Modifier.segmentedItem(1, 2, blockColor),
                     title = stringResource(MR.strings.pref_ereader_mode),
                     subtitle = stringResource(MR.strings.pref_ereader_summary),
                     icon = MaterialSymbols.Rounded.LocalLibrary,
