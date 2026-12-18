@@ -1258,4 +1258,5 @@
     <string name="action_continue_reading">Continue</string>
     <string name="series_continue_page">%1$s · page %2$d</string>
     <string name="series_more_actions">More reading actions</string>
+    <string name="reader_page_preview">Page %1$d</string>
 </resources>

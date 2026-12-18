@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.PointF
 import android.net.Uri
 import android.os.Build
@@ -54,6 +55,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -116,6 +119,7 @@ import eu.kanade.tachiyomi.util.system.readerBackgroundColor
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -135,6 +139,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
+import kotlin.math.max
 
 class ReaderActivity : BaseActivity() {
 
@@ -142,6 +147,7 @@ class ReaderActivity : BaseActivity() {
 
     companion object {
         private const val TRANSLATION_SETTINGS_PAGE = 3
+        private const val PAGE_PREVIEW_WIDTH = 240
         private const val TRANSLATION_PROBLEM_INTERVAL = 30_000L
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
@@ -615,6 +621,23 @@ class ReaderActivity : BaseActivity() {
         toast(text, Toast.LENGTH_LONG)
     }
 
+    /** A small picture of page [pageIndex] of the chapter being read, when the page is loaded already. */
+    private suspend fun pagePreview(pageIndex: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+        val page = viewModel.state.value.viewerChapters?.currChapter?.pages?.getOrNull(pageIndex)
+        val stream = page?.stream ?: return@withContext null
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            stream().use { BitmapFactory.decodeStream(it, null, bounds) }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = max(1, bounds.outWidth / PAGE_PREVIEW_WIDTH)
+            }
+            stream().use { BitmapFactory.decodeStream(it, null, options) }?.asImageBitmap()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            null
+        }
+    }
+
     @Composable
     fun AppBars(state: ReaderViewModel.State) {
         val isHttpSource = state.source is HttpSource
@@ -671,6 +694,7 @@ class ReaderActivity : BaseActivity() {
             onPageIndexChangeFinished = {
                 isScrollingThroughPages = false
             },
+            pagePreview = ::pagePreview,
 
             readingMode = ReadingMode.fromPreference(
                 viewModel.getMangaReadingMode(resolveDefault = false),

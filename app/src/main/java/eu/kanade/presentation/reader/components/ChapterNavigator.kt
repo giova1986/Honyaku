@@ -1,16 +1,24 @@
 package eu.kanade.presentation.reader.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -19,6 +27,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalSlider
 import androidx.compose.material3.rememberSliderState
@@ -29,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,13 +47,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.SkipNext
@@ -73,6 +92,7 @@ fun ChapterNavigator(
     totalPages: Int,
     onPageIndexChange: (Int) -> Unit,
     onPageIndexChangeFinished: () -> Unit,
+    pagePreview: (suspend (pageIndex: Int) -> ImageBitmap?)? = null,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -131,6 +151,8 @@ fun ChapterNavigator(
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
             modifier = modifier,
+            dragged = sliderDragged,
+            pagePreview = pagePreview,
         )
     } else {
         VerticalChapterNavigator(
@@ -169,6 +191,8 @@ fun HorizontalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
+    dragged: Boolean = false,
+    pagePreview: (suspend (pageIndex: Int) -> ImageBitmap?)? = null,
 ) {
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -209,15 +233,29 @@ fun HorizontalChapterNavigator(
                             Text(text = totalPages.toString(), color = Color.Transparent)
                         }
 
-                        Slider(
-                            state = state,
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 8.dp),
-                            onValueChange = { onPageChange(it.roundToInt()) },
-                            onValueChangeFinished = onPageChangeFinished,
-                            interactionSource = interactionSource,
-                        )
+                        ) {
+                            Slider(
+                                state = state,
+                                onValueChange = { onPageChange(it.roundToInt()) },
+                                onValueChangeFinished = onPageChangeFinished,
+                                interactionSource = interactionSource,
+                            )
+                            if (dragged) {
+                                val fraction = (state.value - 1f) / (totalPages - 1).coerceAtLeast(1)
+                                val x = with(LocalDensity.current) {
+                                    (maxWidth * if (isRtl) 1f - fraction else fraction).roundToPx()
+                                }
+                                PagePreviewBubble(
+                                    page = state.value.roundToInt(),
+                                    centreX = x,
+                                    pagePreview = pagePreview,
+                                )
+                            }
+                        }
 
                         Text(text = totalPages.toString())
                     }
@@ -336,3 +374,56 @@ private fun ChapterNavigatorPreview() {
         )
     }
 }
+
+/**
+ * The page the slider is dragged to, as its number in a pill over a small picture of the page when [pagePreview]
+ * has one, floating above the slider at [centreX].
+ */
+@Composable
+private fun PagePreviewBubble(
+    page: Int,
+    centreX: Int,
+    pagePreview: (suspend (pageIndex: Int) -> ImageBitmap?)?,
+) {
+    val preview by produceState<ImageBitmap?>(null, page) {
+        value = pagePreview?.invoke(page - 1)
+    }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val gap = with(LocalDensity.current) { 12.dp.roundToPx() }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Popup(
+            alignment = Alignment.TopStart,
+            offset = IntOffset(centreX - size.width / 2, -size.height - gap),
+            properties = PopupProperties(focusable = false, clippingEnabled = false),
+        ) {
+            Column(
+                modifier = Modifier.onSizeChanged { size = it },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                preview?.let {
+                    Image(
+                        bitmap = it,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(PreviewWidth)
+                            .aspectRatio(it.width.toFloat() / it.height.coerceAtLeast(1))
+                            .heightIn(max = PreviewWidth * 2)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
+                    )
+                }
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                    Text(
+                        text = stringResource(MR.strings.reader_page_preview, page),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val PreviewWidth = 96.dp
