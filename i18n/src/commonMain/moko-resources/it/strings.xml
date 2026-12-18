@@ -452,6 +452,12 @@
     <string name="translation_off">Traduzione disattivata</string>
     <string name="translation_online_failed">%1$s non ha funzionato (%2$s). Traduco sul dispositivo. Testo completo in Traduzione › Errori recenti.</string>
     <string name="translation_failed">Traduzione non riuscita: %1$s. Testo completo in Traduzione › Errori recenti.</string>
+    <string name="translation_fell_back_quota">%1$s ha finito le richieste gratuite per ora: traduco con %2$s.</string>
+    <string name="translation_fell_back">%1$s non ha funzionato (%3$s): traduco con %2$s.</string>
+    <string name="translation_quota_nearly_used">Hai usato %1$d delle %2$d richieste gratuite di oggi a Gemini. Si azzerano alle 9 del mattino (mezzanotte in California).</string>
+    <string name="pref_gemini_usage_today">Oggi: %1$d richieste a %2$s</string>
+    <string name="pref_gemini_usage_today_limit">Oggi: %1$d di %2$d richieste gratuite a %3$s</string>
+    <string name="pref_gemini_usage_summary">Il limite gratuito del giorno si scopre la prima volta che Gemini lo raggiunge. Si azzera alle 9 del mattino (mezzanotte in California).</string>
     <string name="translation_rate_limited">%1$s per ora non accetta altre richieste (troppe al minuto o quota del giorno finita). Per i prossimi %2$d secondi traduco sul telefono. I modelli Flash-Lite hanno limiti gratuiti più alti.</string>
     <string name="translation_no_text">Nessun testo trovato in questa pagina. Controlla la lingua in Traduci da.</string>
     <string name="onboarding_translation_description">Honyaku può tradurre i balloon delle pagine che leggi. Puoi cambiare tutto più avanti nelle impostazioni del lettore.</string>

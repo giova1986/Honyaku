@@ -54,6 +54,7 @@ class PageTranslator(
     private val context: Context,
     private val client: OkHttpClient,
     private val glossaries: SeriesGlossaries,
+    private val usage: GeminiUsage,
 ) : Closeable {
 
     private val directory = translationDirectory(context)
@@ -64,7 +65,7 @@ class PageTranslator(
         .callTimeout(ONLINE_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
     private val mlKit = MlKitTextTranslator()
-    private val gemini = GeminiTextTranslator(onlineClient)
+    private val gemini = GeminiTextTranslator(onlineClient, usage)
     private val openRouter = ChatTextTranslator(
         onlineClient,
         TranslationEngine.OPENROUTER,
@@ -499,6 +500,12 @@ class PageTranslator(
             fallbackEngines(settings).firstNotNullOfOrNull { engine ->
                 try {
                     translateOnline(bitmap, settings.copy(engine = engine), chapter, glossary, regions) { texts }
+                        .also {
+                            val reason = e.message ?: e.javaClass.simpleName
+                            mutableProblems.tryEmit(
+                                TranslationProblem.FellBack(settings.engine, engine, e is RateLimitedException, reason),
+                            )
+                        }
                 } catch (f: Exception) {
                     logcat(LogPriority.WARN, f) { "$engine failed too" }
                     record("${engine.name} (fallback)", f)
@@ -578,6 +585,9 @@ class PageTranslator(
             TranslationEngine.ML_KIT -> error("ML Kit is not online")
             TranslationEngine.GEMINI -> {
                 val (found, names) = gemini.translate(bitmap, settings, chapter?.id, glossary)
+                usage.warning(settings.geminiModel)?.let { today ->
+                    mutableProblems.tryEmit(TranslationProblem.QuotaNearlyUsed(today.count, today.limit ?: 0))
+                }
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 chapter?.let { remember(it, settings, found) }
                 val translations = inBubbles(found, regions)

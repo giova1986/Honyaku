@@ -26,6 +26,7 @@ import eu.kanade.presentation.reader.settings.rememberGeminiModels
 import eu.kanade.presentation.reader.settings.rememberGroqModels
 import eu.kanade.presentation.reader.settings.rememberOpenRouterModels
 import eu.kanade.tachiyomi.ui.reader.translation.DownloadedModel
+import eu.kanade.tachiyomi.ui.reader.translation.GeminiUsage
 import eu.kanade.tachiyomi.ui.reader.translation.LetteringFont
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
@@ -59,6 +60,11 @@ data object SettingsTranslationScreen : SearchableSettings {
         val apiKey by readerPref.geminiApiKey.collectAsState()
         val model by readerPref.geminiModel.collectAsState()
         val models = rememberGeminiModels(apiKey)
+        val geminiUsage by readerPref.geminiUsage.collectAsState()
+        val geminiLimits by readerPref.geminiDailyLimits.collectAsState()
+        val geminiToday = remember(geminiUsage, geminiLimits, model) {
+            GeminiUsage.todayOf(geminiUsage, geminiLimits, model)
+        }
         val openRouterKey by readerPref.openRouterApiKey.collectAsState()
         val openRouterModel by readerPref.openRouterModel.collectAsState()
         val openRouterModels = rememberOpenRouterModels()
@@ -157,6 +163,10 @@ data object SettingsTranslationScreen : SearchableSettings {
                         )
                     },
                     Preference.PreferenceItem.InfoPreference(models.description()),
+                    Preference.PreferenceItem.TextPreference(
+                        title = geminiToday.description(model),
+                        subtitle = stringResource(MR.strings.pref_gemini_usage_summary),
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = readerPref.translationReview,
                         title = stringResource(MR.strings.pref_translation_review),

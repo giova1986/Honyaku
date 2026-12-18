@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
+import eu.kanade.tachiyomi.ui.reader.translation.GeminiUsage
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
@@ -332,7 +333,7 @@ class ReaderSettingsViewModel(
     /**
      * Translates pages for the viewers, kept here so its models stay loaded across viewers.
      */
-    val pageTranslator = PageTranslator(context, client, SeriesGlossaries(preferences))
+    val pageTranslator = PageTranslator(context, client, SeriesGlossaries(preferences), GeminiUsage(preferences))
 
     /**
      * The chapter id and index of the page being read, or null before a chapter loads.

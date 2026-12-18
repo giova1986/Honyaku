@@ -31,6 +31,7 @@ class PageTranslatorTest {
         context,
         client,
         SeriesGlossaries(ReaderPreferences(AndroidPreferenceStore(context))),
+        GeminiUsage(ReaderPreferences(AndroidPreferenceStore(context))),
     )
 
     @After

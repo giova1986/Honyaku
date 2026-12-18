@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
+import eu.kanade.tachiyomi.ui.reader.translation.GeminiUsage
 import eu.kanade.tachiyomi.ui.reader.translation.Glossary
 import eu.kanade.tachiyomi.ui.reader.translation.LocalLanguageModel
 import eu.kanade.tachiyomi.ui.reader.translation.PaddleOcr
@@ -540,6 +541,18 @@ private fun GeminiOptions(viewModel: ReaderSettingsViewModel) {
             vertical = SettingsItemsPaddings.Vertical,
         ),
     )
+    val usage by viewModel.preferences.geminiUsage.collectAsState()
+    val limits by viewModel.preferences.geminiDailyLimits.collectAsState()
+    val today = remember(usage, limits, model) { GeminiUsage.todayOf(usage, limits, model) }
+    Text(
+        text = today.description(model),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            horizontal = SettingsItemsPaddings.Horizontal,
+            vertical = SettingsItemsPaddings.Vertical,
+        ),
+    )
 }
 
 @Composable
@@ -724,6 +737,13 @@ internal fun GeminiModelList.description(): String {
         is GeminiModelList.Loaded -> stringResource(MR.strings.pref_gemini_models_found, ids.size)
         is GeminiModelList.Failed -> stringResource(MR.strings.pref_gemini_models_failed, reason)
     }
+}
+
+/** How many requests [model] was sent today, out of its free daily limit when known. */
+@Composable
+internal fun GeminiUsage.Today.description(model: String): String {
+    return limit?.let { stringResource(MR.strings.pref_gemini_usage_today_limit, count, it, model) }
+        ?: stringResource(MR.strings.pref_gemini_usage_today, count, model)
 }
 
 private val KEY_TYPING_DELAY = 1.seconds

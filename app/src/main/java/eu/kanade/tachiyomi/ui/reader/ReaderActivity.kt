@@ -615,6 +615,18 @@ class ReaderActivity : BaseActivity() {
                 val engine = stringResource(problem.engine.titleRes)
                 stringResource(MR.strings.translation_rate_limited, engine, problem.seconds)
             }
+            is TranslationProblem.FellBack -> {
+                val engine = stringResource(problem.engine.titleRes)
+                val fallback = stringResource(problem.fallback.titleRes)
+                if (problem.rateLimited) {
+                    stringResource(MR.strings.translation_fell_back_quota, engine, fallback)
+                } else {
+                    stringResource(MR.strings.translation_fell_back, engine, fallback, problem.reason)
+                }
+            }
+            is TranslationProblem.QuotaNearlyUsed -> {
+                stringResource(MR.strings.translation_quota_nearly_used, problem.count, problem.limit)
+            }
             is TranslationProblem.Failed -> stringResource(MR.strings.translation_failed, problem.reason)
             TranslationProblem.NoText -> stringResource(MR.strings.translation_no_text)
         }

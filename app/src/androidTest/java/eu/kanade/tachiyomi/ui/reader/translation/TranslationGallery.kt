@@ -47,6 +47,7 @@ class TranslationGallery {
             context,
             client,
             SeriesGlossaries(ReaderPreferences(AndroidPreferenceStore(context))),
+            GeminiUsage(ReaderPreferences(AndroidPreferenceStore(context))),
         )
         try {
             var chapterId = 1L

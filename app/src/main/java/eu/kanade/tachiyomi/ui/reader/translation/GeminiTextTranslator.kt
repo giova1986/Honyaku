@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
  */
 class GeminiTextTranslator(
     private val client: OkHttpClient,
+    private val usage: GeminiUsage,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -263,7 +264,11 @@ class GeminiTextTranslator(
             .build()
         val result = client.newCall(request).execute().use { response ->
             val text = response.body.string()
-            rateLimitOf(response, text)?.let { throw it }
+            rateLimitOf(response, text)?.let { refusal ->
+                refusal.dailyLimit?.let { usage.refused(settings.geminiModel, it) }
+                throw refusal
+            }
+            usage.record(settings.geminiModel)
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${errorMessage(text)}")
             json.decodeFromString<GenerateContentResponse>(text)
         }

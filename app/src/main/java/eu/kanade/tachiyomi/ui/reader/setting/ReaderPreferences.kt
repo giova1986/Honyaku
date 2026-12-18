@@ -353,6 +353,15 @@ class ReaderPreferences(
 
     val geminiModel: Preference<String> = preferenceStore.getString("pref_gemini_model", "gemini-3.1-flash-lite")
 
+    /** Today's requests to Gemini by model, as [GeminiUsage] keeps them. */
+    val geminiUsage: Preference<String> = preferenceStore.getString(Preference.appStateKey("gemini_usage"), "")
+
+    /** The free tier's daily limit of each Gemini model, as Gemini named it when it refused for it. */
+    val geminiDailyLimits: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("gemini_daily_limits"),
+        "",
+    )
+
     val openRouterApiKey: Preference<String> = preferenceStore.getString(
         Preference.privateKey("pref_openrouter_api_key"),
     )

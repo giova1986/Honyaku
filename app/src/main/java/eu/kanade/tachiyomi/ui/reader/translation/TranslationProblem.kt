@@ -13,6 +13,20 @@ sealed interface TranslationProblem {
      */
     data class RateLimited(val engine: TranslationEngine, val seconds: Long) : TranslationProblem
 
+    /**
+     * The online [engine] failed, out of requests for now when [rateLimited] or else for [reason], and pages are
+     * translated with [fallback] instead.
+     */
+    data class FellBack(
+        val engine: TranslationEngine,
+        val fallback: TranslationEngine,
+        val rateLimited: Boolean,
+        val reason: String,
+    ) : TranslationProblem
+
+    /** Gemini was sent [count] of the [limit] requests its free tier allows today. */
+    data class QuotaNearlyUsed(val count: Int, val limit: Int) : TranslationProblem
+
     /** The page couldn't be translated at all, for [reason]. */
     data class Failed(val reason: String) : TranslationProblem
 
