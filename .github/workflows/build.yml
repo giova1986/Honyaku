@@ -139,7 +139,13 @@ jobs:
             echo "::warning::Release h$code exists already, so the app won't offer this build: raise versionCode"
             exit 0
           fi
-          gh release create "h$code" Honyaku.apk --target "$HEAD_SHA" --title "Honyaku $code" --notes "$TITLE"
+          # The in-app update dialog shows the release notes, written in Italian for each version
+          notes="release-notes/$code.md"
+          if [ ! -f "$notes" ]; then
+            echo "::warning::$notes is missing, so the update dialog only shows the PR title"
+            printf '%s\n' "$TITLE" > "$notes"
+          fi
+          gh release create "h$code" Honyaku.apk --target "$HEAD_SHA" --title "Honyaku $code" --notes-file "$notes"
 
       - name: Upload mapping
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
