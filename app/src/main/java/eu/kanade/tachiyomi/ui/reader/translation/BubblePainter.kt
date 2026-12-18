@@ -540,8 +540,9 @@ class BubblePainter(
     }
 
     /**
-     * Whether a bubble is a box rather than round: the corners of its [oval]'s bounds are [background] too, where a
-     * round bubble has its outline or the art.
+     * Whether a bubble is a box rather than round: the way from its [oval]'s centre out to the corners of its bounds
+     * stays [background], where a round bubble crosses its outline. The corners alone don't tell, as a round bubble
+     * on a page of the same colour has them too.
      */
     private fun isSquare(bitmap: Bitmap, oval: RectF, background: Int): Boolean {
         val dx = oval.width() * CORNER_PROBE
@@ -552,10 +553,16 @@ class BubblePainter(
             oval.left + dx to oval.bottom - dy,
             oval.right - dx to oval.bottom - dy,
         )
-        val matching = corners.count { (x, y) ->
-            val px = x.toInt().coerceIn(0, bitmap.width - 1)
-            val py = y.toInt().coerceIn(0, bitmap.height - 1)
-            colorDistance(bitmap.getPixel(px, py), background) < SAME_COLOR_DISTANCE
+        val matching = corners.count { (cornerX, cornerY) ->
+            // From past where the text usually sits, and past where a round bubble's outline crosses
+            (0..CORNER_STEPS).all { step ->
+                val share = CORNER_PATH_START + (1f - CORNER_PATH_START) * step / CORNER_STEPS
+                val x = oval.centerX() + (cornerX - oval.centerX()) * share
+                val y = oval.centerY() + (cornerY - oval.centerY()) * share
+                val px = x.toInt().coerceIn(0, bitmap.width - 1)
+                val py = y.toInt().coerceIn(0, bitmap.height - 1)
+                colorDistance(bitmap.getPixel(px, py), background) < SAME_COLOR_DISTANCE
+            }
         }
         return matching >= SQUARE_CORNERS
     }
@@ -593,6 +600,8 @@ class BubblePainter(
             canvas.save()
             if (!shape.square && shape.clip != null) {
                 canvas.clipPath(Path().apply { addOval(shape.clip, Path.Direction.CW) })
+            } else if (shape.clip != null) {
+                canvas.clipRect(shape.clip)
             }
             shape.lines.forEach { canvas.drawRect(it, fill) }
             canvas.restore()
@@ -844,6 +853,8 @@ class BubblePainter(
         const val SHAPE_PASSES = 2
         const val SOUND_EFFECT_OUTLINE = 0.18f
         const val CORNER_PROBE = 0.04f
+        const val CORNER_PATH_START = 0.6f
+        const val CORNER_STEPS = 24
         const val SAME_COLOR_DISTANCE = 60
         const val SQUARE_CORNERS = 3
         const val OPAQUE = 0xFF000000.toInt()
