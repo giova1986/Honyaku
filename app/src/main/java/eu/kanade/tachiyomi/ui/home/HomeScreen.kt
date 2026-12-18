@@ -2,29 +2,30 @@ package eu.kanade.tachiyomi.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -258,6 +259,7 @@ private fun FloatingDock(
                 modifier = Modifier
                     .selectableGroup()
                     .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TABS.fastForEach { DockItem(it, tabNavigator) }
             }
@@ -275,10 +277,10 @@ private fun RowScope.DockItem(
     val options = tab.options(selected)
     val badge = tabBadge(tab)
     val colors = MaterialTheme.colorScheme
-    val indicatorWidth by animateDpAsState(
-        targetValue = if (selected) 56.dp else 32.dp,
+    val weight by animateFloatAsState(
+        targetValue = if (selected) 2.4f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "dockIndicatorWidth",
+        label = "dockItemWeight",
     )
     val indicatorColor by animateColorAsState(
         targetValue = if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
@@ -291,10 +293,13 @@ private fun RowScope.DockItem(
         label = "dockContentColor",
     )
 
-    Column(
+    // Only the open tab spells out its name, so the dock stays one slim pill
+    Row(
         modifier = Modifier
-            .weight(1f)
-            .clip(MaterialTheme.shapes.large)
+            .weight(weight)
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(indicatorColor)
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -309,35 +314,31 @@ private fun RowScope.DockItem(
                     }
                 },
             )
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .semantics { contentDescription = options.title },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = indicatorWidth, height = 32.dp)
-                .background(indicatorColor, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            BadgedBox(badge = { badge?.invoke() }) {
-                Icon(
-                    painter = options.icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                )
-            }
+        BadgedBox(badge = { badge?.invoke() }) {
+            Icon(
+                painter = options.icon,
+                contentDescription = null,
+                tint = contentColor,
+            )
         }
-        Text(
-            text = options.title,
-            modifier = Modifier.padding(top = 4.dp),
-            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-            style = if (selected) {
-                MaterialTheme.typography.labelMediumEmphasized
-            } else {
-                MaterialTheme.typography.labelMedium
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) {
+            Text(
+                text = options.title,
+                modifier = Modifier.padding(start = 8.dp),
+                color = contentColor,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
