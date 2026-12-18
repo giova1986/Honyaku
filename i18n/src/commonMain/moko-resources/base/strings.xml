@@ -1261,4 +1261,5 @@
     <string name="reader_page_preview">Page %1$d</string>
     <string name="settings_translation_on">Pages are translated as you read</string>
     <string name="settings_translation_off">Translation is off</string>
+    <string name="action_back_to_top">Back to top</string>
 </resources>

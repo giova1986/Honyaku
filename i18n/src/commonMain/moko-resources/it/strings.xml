@@ -1064,4 +1064,5 @@
     <string name="reader_page_preview">Pag. %1$d</string>
     <string name="settings_translation_on">Le pagine vengono tradotte mentre leggi</string>
     <string name="settings_translation_off">Traduzione disattivata</string>
+    <string name="action_back_to_top">Torna su</string>
 </resources>
