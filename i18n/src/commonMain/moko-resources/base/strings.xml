@@ -1020,6 +1020,7 @@
     <string name="transition_finished">Finished:</string>
     <string name="transition_current">Current:</string>
     <string name="transition_next">Next:</string>
+    <string name="transition_translate_while_reading">Translated while you read</string>
     <string name="transition_previous">Previous:</string>
     <string name="transition_no_next">There\'s no next chapter</string>
     <string name="transition_no_previous">There\'s no previous chapter</string>

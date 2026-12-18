@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.CardColors
@@ -19,9 +22,13 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -29,25 +36,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.manga.components.TranslatedSeal
+import eu.kanade.presentation.manga.components.chapterTranslationText
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Warning
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.calculateChapterGap
+import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import eu.kanade.presentation.manga.components.MangaCover as MangaCoverImage
 
 @Composable
 fun ChapterTransition(
     transition: ChapterTransition,
     currChapterDownloaded: Boolean,
     goingToChapterDownloaded: Boolean,
+    cover: MangaCover? = null,
 ) {
     val currChapter = transition.from.chapter
     val goingToChapter = transition.to?.chapter
@@ -76,6 +90,7 @@ fun ChapterTransition(
                     bottomChapterDownloaded = goingToChapterDownloaded,
                     fallbackLabel = stringResource(MR.strings.transition_no_next),
                     chapterGap = calculateChapterGap(goingToChapter, currChapter),
+                    bottomCover = cover,
                 )
             }
         }
@@ -92,6 +107,7 @@ private fun TransitionText(
     bottomChapterDownloaded: Boolean,
     fallbackLabel: String,
     chapterGap: Int,
+    bottomCover: MangaCover? = null,
 ) {
     Column(
         modifier = Modifier
@@ -124,12 +140,21 @@ private fun TransitionText(
 
             Spacer(Modifier.height(VerticalSpacerSize))
 
-            ChapterText(
-                header = bottomLabel,
-                name = bottomChapter.name,
-                scanlator = bottomChapter.scanlator,
-                downloaded = bottomChapterDownloaded,
-            )
+            if (bottomCover != null) {
+                NextChapterCard(
+                    header = bottomLabel,
+                    chapter = bottomChapter,
+                    cover = bottomCover,
+                    downloaded = bottomChapterDownloaded,
+                )
+            } else {
+                ChapterText(
+                    header = bottomLabel,
+                    name = bottomChapter.name,
+                    scanlator = bottomChapter.scanlator,
+                    downloaded = bottomChapterDownloaded,
+                )
+            }
         } else {
             NoChapterNotification(
                 text = fallbackLabel,
@@ -261,6 +286,87 @@ private fun ChapterText(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+/** The chapter that comes next, with the series cover and how far its translation is. */
+@Composable
+private fun NextChapterCard(
+    header: String,
+    chapter: Chapter,
+    cover: MangaCover,
+    downloaded: Boolean,
+) {
+    val context = LocalContext.current
+    val translations by remember { context.appGraph.downloadTranslator.states }.collectAsState(emptyMap())
+    val translatePages by remember { context.appGraph.readerPreferences.translatePages }.collectAsState()
+    val translation = translations[chapter.id]
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MangaCoverImage.Book(
+                data = cover,
+                modifier = Modifier.width(84.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    // The label ends with a colon where it stands before the chapter name on one line
+                    text = header.trimEnd(':', '：', ' '),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = chapter.name,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                )
+                chapter.scanlator?.let {
+                    Text(
+                        text = it,
+                        modifier = Modifier.secondaryItemAlpha(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when {
+                        translation != null -> {
+                            TranslatedSeal()
+                            Text(
+                                text = chapterTranslationText(translation),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        translatePages -> Text(
+                            text = stringResource(MR.strings.transition_translate_while_reading),
+                            modifier = Modifier.secondaryItemAlpha(),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    if (downloaded) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
+                            contentDescription = stringResource(MR.strings.label_downloaded),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

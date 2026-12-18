@@ -259,6 +259,7 @@
     <string name="transition_finished">Finito:</string>
     <string name="transition_current">Corrente:</string>
     <string name="transition_next">Prossimo:</string>
+    <string name="transition_translate_while_reading">Si traduce mentre leggi</string>
     <string name="transition_previous">Precedente:</string>
     <string name="transition_no_next">Nessun capitolo successivo</string>
     <string name="transition_no_previous">Nessun capitolo precedente</string>

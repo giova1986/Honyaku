@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.ReaderThemedContent
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.presentation.core.components.CombinedCircularProgressIndicator
 import tachiyomi.source.local.isLocal
 
@@ -189,6 +190,7 @@ class TransitionPage(
                     transition = transition,
                     currChapterDownloaded = transition.from.pageLoader?.isLocal == true,
                     goingToChapterDownloaded = goingToChapterDownloaded,
+                    cover = viewer.activity.viewModel.manga?.asMangaCover(),
                 )
             }
         }

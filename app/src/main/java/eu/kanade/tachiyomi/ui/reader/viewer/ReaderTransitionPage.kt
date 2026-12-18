@@ -20,6 +20,7 @@ import eu.kanade.presentation.reader.ChapterTransition
 import eu.kanade.presentation.reader.reportPress
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
+import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -30,6 +31,7 @@ fun ReaderTransitionPage(
     onRetry: (ReaderChapter) -> Unit,
     onButtonPressChange: (pressed: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    cover: MangaCover? = null,
     statusPadding: PaddingValues = PaddingValues(),
 ) {
     Column(
@@ -46,6 +48,7 @@ fun ReaderTransitionPage(
                     transition,
                     downloadState.currChapterDownloaded,
                     downloadState.goingToChapterDownloaded,
+                    cover,
                 )
             }
         }

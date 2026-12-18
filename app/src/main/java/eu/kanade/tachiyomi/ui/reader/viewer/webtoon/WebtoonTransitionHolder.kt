@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderTransitionView
 import eu.kanade.tachiyomi.ui.reader.viewer.transitionDownloadState
 import eu.kanade.tachiyomi.util.system.dpToPx
+import tachiyomi.domain.manga.model.asMangaCover
 
 /**
  * Holder of the webtoon viewer that contains a chapter transition.
@@ -46,6 +47,7 @@ class WebtoonTransitionHolder(
             ),
             onRetry = viewer.activity::requestPreloadChapter,
             statusPadding = PaddingValues(vertical = 16.dp),
+            cover = viewer.activity.viewModel.manga?.asMangaCover(),
         )
     }
 }

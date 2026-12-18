@@ -259,7 +259,7 @@ private val swipeActionThreshold = 56.dp
 
 /** The amber seal marking a chapter translated ahead of reading, like a hanko stamped on the page. */
 @Composable
-private fun TranslatedSeal(modifier: Modifier = Modifier) {
+fun TranslatedSeal(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(18.dp)

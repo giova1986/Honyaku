@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.ReaderTransitionView
 import eu.kanade.tachiyomi.ui.reader.viewer.transitionDownloadState
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
+import tachiyomi.domain.manga.model.asMangaCover
 
 /**
  * View of the ViewPager that contains a chapter transition.
@@ -44,6 +45,7 @@ class PagerTransitionHolder(
             ),
             onRetry = viewer.activity::requestPreloadChapter,
             onButtonPressChange = { pressed -> viewer.pager.setGestureDetectorEnabled(!pressed) },
+            cover = viewer.activity.viewModel.manga?.asMangaCover(),
         )
     }
 }
