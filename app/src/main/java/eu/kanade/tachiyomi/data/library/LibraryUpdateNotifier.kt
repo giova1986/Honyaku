@@ -74,7 +74,7 @@ class LibraryUpdateNotifier(
     val progressNotificationBuilder by lazy {
         context.notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
             setContentTitle(context.stringResource(MR.strings.app_name))
-            setSmallIcon(MaterialSymbolsR.drawable.rounded_refresh)
+            setSmallIcon(R.drawable.ic_mihon)
             setLargeIcon(notificationBitmap)
             setOngoing(true)
             setOnlyAlertOnce(true)
@@ -113,13 +113,20 @@ class LibraryUpdateNotifier(
             )
 
         if (!securityPreferences.hideNotificationContent.get()) {
-            val updatingText = manga.joinToString("\n") { it.title.chop(40) }
-            progressNotificationBuilder.setStyle(NotificationCompat.BigTextStyle().bigText(updatingText))
+            progressNotificationBuilder.setContentText(manga.joinToString(" · ") { it.title.chop(40) })
         }
 
+        // Android 16 draws it as a bar in the app's colour; older versions as a plain progress bar
+        val style = NotificationCompat.ProgressStyle()
+            .setProgressSegments(
+                listOf(NotificationCompat.ProgressStyle.Segment(total).setColor(context.getColor(R.color.accent))),
+            )
+            .setProgress(current)
+            .setStyledByProgress(true)
         context.notify(
             Notifications.ID_LIBRARY_PROGRESS,
             progressNotificationBuilder
+                .setStyle(style)
                 .setProgress(total, current, false)
                 .build(),
         )
