@@ -17,10 +17,8 @@ import eu.kanade.tachiyomi.data.sync.SyncWorker
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import logcat.LogPriority
 import mihon.app.di.appGraph
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -41,7 +39,6 @@ fun syncPreferenceGroup(): Preference.PreferenceGroup {
         SyncWorker.startNow(context)
     }
     val onFailed = { e: Exception ->
-        logcat(LogPriority.ERROR, e)
         context.toast(context.stringResource(MR.strings.pref_sync_link_failed, e.message.orEmpty()))
     }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
