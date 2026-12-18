@@ -24,7 +24,7 @@ data class TranslatedText(
 )
 
 /** How a bubble speaks: shouting is lettered bigger and bolder, a whisper smaller and fainter, a caption flush left. */
-enum class Tone { SPEECH, SHOUT, WHISPER, CAPTION }
+enum class Tone { SPEECH, SHOUT, WHISPER, THOUGHT, CAPTION }
 
 /**
  * The share of [inner] that lies within [outer].

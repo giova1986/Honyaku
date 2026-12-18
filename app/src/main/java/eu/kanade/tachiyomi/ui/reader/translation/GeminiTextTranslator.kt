@@ -244,7 +244,9 @@ class GeminiTextTranslator(
                 append(" and sound effects drawn into the art. ")
             }
             append("Give kind \"$KIND_SHOUT\" to a shout, such as a spiky bubble or big bold letters, ")
-            append("\"$KIND_WHISPER\" to a whisper or a murmur, such as a dashed bubble or small letters, and ")
+            append("\"$KIND_WHISPER\" to a whisper or a murmur, such as a dashed bubble or small letters, ")
+            append("\"$KIND_THOUGHT\" to an unspoken thought, such as a cloud bubble or one trailing circles, ")
+            append("and ")
             append("\"$KIND_CAPTION\" to a narration box. ")
             append("For each, give box_2d as [ymin, xmin, ymax, xmax] scaled to 0-1000, tightly around its text, ")
             append("the original text, and a natural $to translation that reads like a professional ")
@@ -357,8 +359,14 @@ class GeminiTextTranslator(
         const val KIND_SOUND_EFFECT = "sfx"
         const val KIND_SHOUT = "shout"
         const val KIND_WHISPER = "whisper"
+        const val KIND_THOUGHT = "thought"
         const val KIND_CAPTION = "caption"
-        val TONES = mapOf(KIND_SHOUT to Tone.SHOUT, KIND_WHISPER to Tone.WHISPER, KIND_CAPTION to Tone.CAPTION)
+        val TONES = mapOf(
+            KIND_SHOUT to Tone.SHOUT,
+            KIND_WHISPER to Tone.WHISPER,
+            KIND_THOUGHT to Tone.THOUGHT,
+            KIND_CAPTION to Tone.CAPTION,
+        )
         const val MAX_BATCH = 4
 
         val RESPONSE_SCHEMA = buildJsonObject {

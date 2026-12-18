@@ -62,7 +62,7 @@ class BubblePainter(
         val paint = textPaint(locale, style.typeface)
         val fitted = shapes.mapIndexed { index, shape ->
             shape ?: return@mapIndexed null
-            paint.isFakeBoldText = tones[index] == Tone.SHOUT
+            paint.style(tones[index])
             fitSize(texts[index], paint, shape.text, shape.silhouette, alignmentOf(tones[index]))
         }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
@@ -92,13 +92,24 @@ class BubblePainter(
     }
 
     /**
-     * The tone of [translation], taking an original with several exclamation marks for a shout when the engine
-     * didn't say, as only Gemini sees the bubbles.
+     * The tone of [translation], taking an original with several exclamation marks for a shout and one in
+     * parentheses for a thought when the engine didn't say, as only Gemini sees the bubbles.
      */
     private fun toneOf(translation: TranslatedText): Tone {
         if (translation.tone != Tone.SPEECH) return translation.tone
-        val exclamations = translation.original.count { it == '!' || it == '！' }
-        return if (exclamations >= SHOUT_EXCLAMATIONS) Tone.SHOUT else Tone.SPEECH
+        val original = translation.original.trim()
+        val exclamations = original.count { it == '!' || it == '！' }
+        return when {
+            exclamations >= SHOUT_EXCLAMATIONS -> Tone.SHOUT
+            original.length > 2 && original.first() in "(（" && original.last() in ")）" -> Tone.THOUGHT
+            else -> Tone.SPEECH
+        }
+    }
+
+    /** Shouts in bold and thoughts slanted, as letterers set them, whatever the font has. */
+    private fun TextPaint.style(tone: Tone) {
+        isFakeBoldText = tone == Tone.SHOUT
+        textSkewX = if (tone == Tone.THOUGHT) THOUGHT_SKEW else 0f
     }
 
     /**
@@ -118,7 +129,7 @@ class BubblePainter(
             codePoint == ZERO_WIDTH_JOINER
     }
 
-    private val Tone.regular get() = this == Tone.SPEECH || this == Tone.CAPTION
+    private val Tone.regular get() = this == Tone.SPEECH || this == Tone.THOUGHT || this == Tone.CAPTION
 
     private fun alignmentOf(tone: Tone): Layout.Alignment {
         return if (tone == Tone.CAPTION) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_CENTER
@@ -677,7 +688,7 @@ class BubblePainter(
         onArt: Boolean,
     ) {
         paint.textSize = size
-        paint.isFakeBoldText = tone == Tone.SHOUT
+        paint.style(tone)
         val ink = if (tone == Tone.WHISPER) {
             ColorUtils.blendARGB(shape.ink, shape.background, WHISPER_FADE)
         } else {
@@ -883,6 +894,7 @@ class BubblePainter(
         const val MIN_TOUCHING = 0.01f
         const val SHOUT_SCALE = 1.3f
         const val WHISPER_SCALE = 0.85f
+        const val THOUGHT_SKEW = -0.2f
         const val WHISPER_FADE = 0.35f
         const val SHOUT_EXCLAMATIONS = 2
         val EMOJI = 0x1F000..0x1FAFF
