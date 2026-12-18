@@ -48,7 +48,7 @@ fun TabbedScreen(
                 titleContent = {
                     AppBarTitle(
                         title = stringResource(titleRes),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        style = rootTitleStyle(null),
                     )
                 },
                 searchEnabled = searchEnabled,

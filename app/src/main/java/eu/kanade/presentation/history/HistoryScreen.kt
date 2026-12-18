@@ -20,6 +20,7 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.components.relativeDateText
+import eu.kanade.presentation.components.rootTitleStyle
 import eu.kanade.presentation.history.components.HistoryItem
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.rememberIs24HourSystem
@@ -54,7 +55,7 @@ fun HistoryScreen(
                 titleContent = {
                     AppBarTitle(
                         title = stringResource(MR.strings.history),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        style = rootTitleStyle(scrollBehavior),
                     )
                 },
                 searchQuery = state.searchQuery,

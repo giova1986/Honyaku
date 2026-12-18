@@ -1,6 +1,9 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -58,6 +61,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,7 +113,7 @@ fun AppBar(
                     title = title,
                     subtitle = subtitle,
                     style = if (navigateUp == null) {
-                        MaterialTheme.typography.headlineSmallEmphasized
+                        rootTitleStyle(scrollBehavior)
                     } else {
                         MaterialTheme.typography.titleLargeEmphasized
                     },
@@ -175,11 +179,35 @@ fun AppBar(
                 containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
                     elevation = if (isActionMode) 3.dp else 0.dp,
                 ),
+                // Lets what scrolls under it show through faintly, like the dock
+                scrolledContainerColor = backgroundColor
+                    ?: MaterialTheme.colorScheme.surfaceContainer.copy(alpha = SCROLLED_BAR_ALPHA),
             ),
             scrollBehavior = scrollBehavior,
         )
     }
 }
+
+/**
+ * A top-level screen's title: large at the top of the screen, settling to an ordinary title once content scrolls
+ * under the bar.
+ */
+@Composable
+fun rootTitleStyle(scrollBehavior: TopAppBarScrollBehavior?): TextStyle {
+    val scrolled = (scrollBehavior?.state?.overlappedFraction ?: 0f) > 0.01f
+    val fraction by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "rootTitle",
+    )
+    return lerp(
+        MaterialTheme.typography.headlineMediumEmphasized,
+        MaterialTheme.typography.titleLargeEmphasized,
+        fraction,
+    )
+}
+
+private const val SCROLLED_BAR_ALPHA = 0.94f
 
 @Composable
 fun AppBarTitle(
