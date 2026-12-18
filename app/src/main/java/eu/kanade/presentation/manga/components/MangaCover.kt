@@ -25,7 +25,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -54,7 +53,9 @@ enum class MangaCover(val ratio: Float) {
             model = request,
             error = rememberResourceBitmapPainter(id = R.drawable.cover_error),
             contentDescription = contentDescription,
-            onState = { loading = it is AsyncImagePainter.State.Loading },
+            onLoading = { loading = true },
+            onSuccess = { loading = false },
+            onError = { loading = false },
             modifier = modifier
                 .aspectRatio(ratio)
                 .clip(shape)
