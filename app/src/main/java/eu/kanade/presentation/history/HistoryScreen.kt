@@ -53,7 +53,12 @@ fun HistoryScreen(
     Scaffold(
         topBar = { scrollBehavior ->
             SearchToolbar(
-                titleContent = { AppBarTitle(stringResource(MR.strings.history)) },
+                titleContent = {
+                    AppBarTitle(
+                        title = stringResource(MR.strings.history),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                    )
+                },
                 searchQuery = state.searchQuery,
                 onChangeSearchQuery = onSearchQueryChange,
                 actions = {

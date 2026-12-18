@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,7 +105,15 @@ fun AppBar(
             if (isActionMode) {
                 AppBarTitle(actionModeCounter.toString())
             } else {
-                AppBarTitle(title, subtitle = subtitle)
+                AppBarTitle(
+                    title = title,
+                    subtitle = subtitle,
+                    style = if (navigateUp == null) {
+                        MaterialTheme.typography.headlineSmallEmphasized
+                    } else {
+                        MaterialTheme.typography.titleLargeEmphasized
+                    },
+                )
             }
         },
         navigateUp = navigateUp,
@@ -177,12 +186,13 @@ fun AppBarTitle(
     title: String?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    style: TextStyle = MaterialTheme.typography.titleLargeEmphasized,
 ) {
     Column(modifier = modifier) {
         title?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.titleLargeEmphasized,
+                style = style,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -191,6 +201,7 @@ fun AppBarTitle(
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.basicMarquee(
