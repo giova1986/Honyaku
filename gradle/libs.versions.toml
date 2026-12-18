@@ -60,6 +60,7 @@ materialKolor = "5.0.1"
 metro = "1.6.0"
 mlkit-textRecognition = "16.0.1"
 mlkit-translate = "17.0.3"
+play-services-auth = "22.0.0"
 onnxruntime = "1.32.0"
 litertlm = "0.18.1"
 mockk = "1.14.12"
@@ -159,6 +160,7 @@ kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref =
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-playServices = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
@@ -180,6 +182,7 @@ mlkit-textRecognition-japanese = { module = "com.google.mlkit:text-recognition-j
 mlkit-textRecognition-korean = { module = "com.google.mlkit:text-recognition-korean", version.ref = "mlkit-textRecognition" }
 mlkit-textRecognition-latin = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-textRecognition" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkit-translate" }
+playServices-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }

@@ -317,6 +317,10 @@ dependencies {
     implementation(libs.onnxruntime.android)
     implementation(libs.litertlm.android)
 
+    // Reading sync through Google Drive
+    implementation(libs.playServices.auth)
+    implementation(libs.kotlinx.coroutines.playServices)
+
     // Logging
     implementation(libs.logcat)
 

@@ -90,6 +90,7 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.sync.SyncWorker
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
@@ -451,6 +452,7 @@ class ReaderActivity : BaseActivity() {
         viewer?.destroy()
         menuToggleToast?.cancel()
         readingModeToast?.cancel()
+        if (isFinishing) SyncWorker.startNow(this)
     }
 
     override fun onPause() {

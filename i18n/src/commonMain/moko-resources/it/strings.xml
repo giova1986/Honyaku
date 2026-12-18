@@ -1046,4 +1046,16 @@
     <string name="download_ahead_title">Tieni pronti i prossimi capitoli</string>
     <string name="download_ahead_summary">Mentre leggi un capitolo scaricato, i %1$d successivi si scaricano da soli.</string>
     <string name="download_failed_retry">Download non riuscito</string>
+    <string name="pref_sync_group">Sincronizzazione tra telefoni</string>
+    <string name="pref_sync_link">Collega Google Drive</string>
+    <string name="pref_sync_link_summary">Libreria, capitoli letti e cronologia restano uguali su ogni telefono collegato allo stesso account Google</string>
+    <string name="pref_sync_link_failed">Impossibile collegare Google Drive: %1$s</string>
+    <string name="pref_sync_now">Sincronizza ora</string>
+    <string name="pref_sync_last">Ultima sincronizzazione: %1$s</string>
+    <string name="pref_sync_running">Sincronizzazione in corso…</string>
+    <string name="pref_sync_error">Ultima sincronizzazione non riuscita: %1$s</string>
+    <string name="pref_sync_needs_consent">Google Drive va ricollegato: tocca qui</string>
+    <string name="pref_sync_unlink">Scollega Google Drive</string>
+    <string name="pref_sync_unlink_summary">Questo telefono smette di sincronizzarsi. Quello che è già su Drive resta lì</string>
+    <string name="pref_sync_info">Si sincronizza quando apri o lasci l\'app e quando chiudi un capitolo. Un capitolo letto su un telefono diventa letto anche sull\'altro; segnarlo come non letto invece non passa all\'altro telefono. I dati stanno in una cartella nascosta di Honyaku nel tuo Drive.</string>
 </resources>

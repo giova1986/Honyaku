@@ -1243,4 +1243,16 @@
     <string name="download_ahead_title">Keep the next chapters ready</string>
     <string name="download_ahead_summary">While you read a downloaded chapter, the next %1$d download on their own.</string>
     <string name="download_failed_retry">Download failed</string>
+    <string name="pref_sync_group">Sync between phones</string>
+    <string name="pref_sync_link">Link Google Drive</string>
+    <string name="pref_sync_link_summary">Keeps your library, read chapters and history the same on every phone linked to the same Google account</string>
+    <string name="pref_sync_link_failed">Google Drive could not be linked: %1$s</string>
+    <string name="pref_sync_now">Sync now</string>
+    <string name="pref_sync_last">Last sync: %1$s</string>
+    <string name="pref_sync_running">Syncing…</string>
+    <string name="pref_sync_error">Last sync failed: %1$s</string>
+    <string name="pref_sync_needs_consent">Google Drive needs to be linked again: tap here</string>
+    <string name="pref_sync_unlink">Unlink Google Drive</string>
+    <string name="pref_sync_unlink_summary">This phone stops syncing. What is already on Drive stays there</string>
+    <string name="pref_sync_info">Syncs when you open or leave the app and when you close a chapter. A chapter read on one phone becomes read on the other; marking it unread does not carry over. The data sits in a hidden Honyaku folder of your Drive.</string>
 </resources>
