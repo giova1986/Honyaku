@@ -146,8 +146,8 @@ fun MangaInfoBox(
                         brush = Brush.verticalGradient(colors = backdropGradientColors),
                     )
                 }
-                .blur(4.dp)
-                .alpha(0.2f),
+                .blur(36.dp)
+                .alpha(0.55f),
         )
 
         // Manga & source info
