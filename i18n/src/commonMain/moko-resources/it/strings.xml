@@ -643,6 +643,7 @@
     <string name="theme_strawberrydaiquiri">Daiquiri alla Fragola</string>
     <string name="theme_midnightdusk">Crepuscolo di Mezzanotte</string>
     <string name="theme_greenapple">Mela Verde</string>
+    <string name="theme_honyaku">Honyaku</string>
     <string name="theme_monet">Dinamico</string>
     <string name="pref_app_theme">Tema applicazione</string>
     <string name="confirm_lock_change">Autenticarsi per confermare le modifiche</string>
