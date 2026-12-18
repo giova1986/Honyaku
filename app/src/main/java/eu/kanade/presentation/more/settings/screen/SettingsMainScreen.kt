@@ -1,6 +1,8 @@
 package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.navigation3.runtime.NavKey
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.settings.screen.about.getVersionName
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import kotlinx.serialization.Serializable
@@ -46,11 +46,9 @@ import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.rounded.Palette
-import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Security
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.Sync
-import mihon.icons.materialsymbols.rounded.Translate
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -102,17 +100,6 @@ data object SettingsMainScreen : NavKey {
                             )
                         }
                     },
-                    actions = {
-                        AppBarActions(
-                            listOf(
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.action_search),
-                                    icon = MaterialSymbols.Rounded.Search,
-                                    onClick = { navigator.navigate(SettingsSearchRoute, twoPane) },
-                                ),
-                            ),
-                        )
-                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = containerColor,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -129,8 +116,8 @@ data object SettingsMainScreen : NavKey {
                         .takeIf { it > -1 } // Don't trigger if route for right side hasn't been added yet
                         ?.also {
                             LaunchedEffect(Unit) {
-                                // A caption sits before every group
-                                state.animateScrollToItem(it + 1 + groups.indexOfFirst { group -> items[it] in group })
+                                // The header, then a caption before every group
+                                state.animateScrollToItem(it + 2 + groups.indexOfFirst { group -> items[it] in group })
                                 if (it > 0) {
                                     // Lift scroll
                                     topBarState.contentOffset = topBarState.heightOffsetLimit
@@ -145,6 +132,15 @@ data object SettingsMainScreen : NavKey {
                     state = state,
                     contentPadding = contentPadding,
                 ) {
+                    item(key = "header") {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SettingsSearchPill(onClick = { navigator.navigate(SettingsSearchRoute, twoPane) })
+                            TranslationHeroCard(onOpen = { navigator.navigate(SettingsTranslationScreen, twoPane) })
+                        }
+                    }
                     groups.forEachIndexed { groupIndex, group ->
                         item {
                             Text(
@@ -152,7 +148,7 @@ data object SettingsMainScreen : NavKey {
                                 modifier = Modifier.padding(
                                     start = 32.dp,
                                     end = 32.dp,
-                                    top = if (groupIndex == 0) 4.dp else 20.dp,
+                                    top = 20.dp,
                                     bottom = 8.dp,
                                 ),
                                 color = MaterialTheme.colorScheme.primary,
@@ -204,7 +200,6 @@ data object SettingsMainScreen : NavKey {
     private enum class Tone {
         Primary,
         Secondary,
-        Tertiary,
         Neutral,
         ;
 
@@ -212,7 +207,6 @@ data object SettingsMainScreen : NavKey {
         fun shape(): Shape = when (this) {
             Primary -> MaterialShapes.Clover4Leaf
             Secondary -> MaterialShapes.Flower
-            Tertiary -> MaterialShapes.Cookie9Sided
             Neutral -> MaterialShapes.Sunny
         }.toShape()
 
@@ -220,7 +214,6 @@ data object SettingsMainScreen : NavKey {
         fun container(): Color = when (this) {
             Primary -> MaterialTheme.colorScheme.primaryContainer
             Secondary -> MaterialTheme.colorScheme.secondaryContainer
-            Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
             Neutral -> MaterialTheme.colorScheme.surfaceContainerHighest
         }
 
@@ -228,28 +221,11 @@ data object SettingsMainScreen : NavKey {
         fun content(): Color = when (this) {
             Primary -> MaterialTheme.colorScheme.onPrimaryContainer
             Secondary -> MaterialTheme.colorScheme.onSecondaryContainer
-            Tertiary -> MaterialTheme.colorScheme.onTertiaryContainer
             Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
         }
     }
 
     private val groups = listOf(
-        listOf(
-            Item(
-                titleRes = MR.strings.pref_category_translation,
-                subtitleRes = MR.strings.pref_translation_summary,
-                icon = MaterialSymbols.Rounded.Translate,
-                screen = SettingsTranslationScreen,
-                tone = Tone.Tertiary,
-            ),
-            Item(
-                titleRes = MR.strings.pref_category_ereader,
-                subtitleRes = MR.strings.pref_ereader_summary,
-                icon = MaterialSymbols.Rounded.LocalLibrary,
-                screen = SettingsEReaderScreen,
-                tone = Tone.Tertiary,
-            ),
-        ),
         listOf(
             Item(
                 titleRes = MR.strings.pref_category_appearance,
@@ -268,6 +244,12 @@ data object SettingsMainScreen : NavKey {
                 subtitleRes = MR.strings.pref_reader_summary,
                 icon = MaterialSymbols.AutoMirroredRounded.ChromeReaderMode,
                 screen = SettingsReaderScreen,
+            ),
+            Item(
+                titleRes = MR.strings.pref_category_ereader,
+                subtitleRes = MR.strings.pref_ereader_summary,
+                icon = MaterialSymbols.Rounded.LocalLibrary,
+                screen = SettingsEReaderScreen,
             ),
         ),
         listOf(
@@ -328,7 +310,6 @@ data object SettingsMainScreen : NavKey {
     )
 
     private val groupCaptions = listOf(
-        MR.strings.pref_group_featured,
         MR.strings.pref_group_reading,
         MR.strings.pref_group_content,
         MR.strings.pref_group_system,

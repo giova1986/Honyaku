@@ -1062,4 +1062,6 @@
     <string name="series_continue_page">%1$s · pagina %2$d</string>
     <string name="series_more_actions">Altre azioni di lettura</string>
     <string name="reader_page_preview">Pag. %1$d</string>
+    <string name="settings_translation_on">Le pagine vengono tradotte mentre leggi</string>
+    <string name="settings_translation_off">Traduzione disattivata</string>
 </resources>
