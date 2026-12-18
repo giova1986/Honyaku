@@ -1,12 +1,16 @@
 package eu.kanade.presentation.manga.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -21,11 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.data.download.ChapterTranslation
 import eu.kanade.tachiyomi.data.download.model.Download
 import me.saket.swipe.SwipeableActionsBox
@@ -138,7 +145,7 @@ fun MangaChapterListItem(
                     )
                 }
 
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     val subtitleStyle = MaterialTheme.typography.bodySmall
                         .merge(
                             color = LocalContentColor.current
@@ -146,10 +153,11 @@ fun MangaChapterListItem(
                         )
                     ProvideTextStyle(value = subtitleStyle) {
                         if (translation != null) {
+                            TranslatedSeal(modifier = Modifier.padding(end = 6.dp))
                             Text(
                                 text = translation,
                                 maxLines = 1,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.tertiary,
                             )
                             if (date != null || readProgress != null || scanlator != null) DotSeparatorText()
                         }
@@ -248,6 +256,26 @@ private fun swipeAction(
 }
 
 private val swipeActionThreshold = 56.dp
+
+/** The amber seal marking a chapter translated ahead of reading, like a hanko stamped on the page. */
+@Composable
+private fun TranslatedSeal(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(18.dp)
+            .rotate(-8f)
+            .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(5.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "訳",
+            color = MaterialTheme.colorScheme.onTertiary,
+            fontSize = 11.sp,
+            lineHeight = 11.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
 
 /** What [translation] tells about a downloaded chapter translated ahead of reading. */
 @Composable
