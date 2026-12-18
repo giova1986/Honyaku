@@ -288,6 +288,11 @@ data object SettingsTranslationScreen : SearchableSettings {
                         title = stringResource(MR.strings.pref_lettering_uppercase),
                         subtitle = stringResource(MR.strings.pref_lettering_uppercase_summary),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.soundEffectsBeside,
+                        title = stringResource(MR.strings.pref_translate_sfx_beside),
+                        subtitle = stringResource(MR.strings.pref_translate_sfx_beside_summary),
+                    ),
                 ),
             ),
             downloadedModelsGroup(),

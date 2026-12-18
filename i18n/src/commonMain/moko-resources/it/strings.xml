@@ -526,6 +526,8 @@
     <string name="pref_lettering_uppercase">Lettering in maiuscolo</string>
     <string name="pref_lettering_uppercase_summary">Le traduzioni in lettere maiuscole, come in molte scanlation.</string>
     <string name="pref_translate_sfx_summary">Gemini li scrive sopra il disegno con un contorno, come fanno gli scanlator.</string>
+    <string name="pref_translate_sfx_beside">Effetti sonori come sottotitolo</string>
+    <string name="pref_translate_sfx_beside_summary">Lascia l\'effetto sonoro disegnato com\'è e scrive la traduzione in piccolo su un\'etichetta accanto.</string>
     <string name="pref_translation_sound_effect">Effetto sonoro</string>
     <string name="pref_translation_note">Nota del traduttore: %1$s</string>
     <string name="pref_translation_retranslate">Traduci di nuovo</string>

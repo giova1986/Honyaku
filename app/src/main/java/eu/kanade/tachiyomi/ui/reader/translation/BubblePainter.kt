@@ -36,8 +36,11 @@ class BubblePainter(
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
 ) {
 
-    /** How translations are lettered: in [typeface], and in capitals when [uppercase]. */
-    class LetteringStyle(val typeface: Typeface, val uppercase: Boolean)
+    /**
+     * How translations are lettered: in [typeface], in capitals when [uppercase], and sound effects on a small label
+     * beside the drawn ones when [soundEffectsBeside].
+     */
+    class LetteringStyle(val typeface: Typeface, val uppercase: Boolean, val soundEffectsBeside: Boolean)
 
     /**
      * Paints [translations] on [bitmap] in [style], hyphenating them as words of [language], a BCP 47 tag. Returns
@@ -75,7 +78,12 @@ class BubblePainter(
         translations.forEachIndexed { index, translation ->
             val shape = shapes[index]
             if (shape == null) {
-                letterSoundEffect(canvas, soundEffectArea(translation, bitmap.width), translation.text, locale)
+                val area = soundEffectArea(translation, bitmap.width)
+                if (style.soundEffectsBeside) {
+                    labelSoundEffect(canvas, area, translation.text, locale, style.typeface)
+                } else {
+                    letterSoundEffect(canvas, area, translation.text, locale)
+                }
                 return@forEachIndexed
             }
             val onArt = erase(bitmap, canvas, shape)
@@ -741,6 +749,48 @@ class BubblePainter(
     }
 
     /**
+     * Letters [text] small on a light label under the sound effect drawn in [area], or above it at the foot of the
+     * page, leaving the drawing as it is.
+     */
+    private fun labelSoundEffect(canvas: Canvas, area: RectF, text: String, locale: Locale, typeface: Typeface) {
+        val paint = textPaint(locale, typeface)
+        paint.textSize = max(MIN_TEXT_SIZE, canvas.width * LABEL_SIZE_TO_WIDTH)
+        val padding = paint.textSize * LABEL_PADDING
+        val maxWidth = max(area.width(), canvas.width * LABEL_MAX_WIDTH)
+            .coerceAtMost(canvas.width - 2 * padding)
+            .toInt()
+            .coerceAtLeast(1)
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setIncludePad(false)
+            .build()
+        val textWidth = (0..<layout.lineCount).maxOf { layout.getLineWidth(it) }
+        val width = min(textWidth + 2 * padding, canvas.width.toFloat())
+        val height = layout.height + 2 * padding
+        val left = (area.centerX() - width / 2).coerceIn(0f, canvas.width - width)
+        val below = area.bottom + padding
+        val top = if (below + height <= canvas.height) below else max(0f, area.top - padding - height)
+        val label = RectF(left, top, left + width, top + height)
+        val radius = min(height / 2, paint.textSize)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            alpha = LABEL_ALPHA
+        }
+        canvas.drawRoundRect(label, radius, radius, fill)
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = paint.textSize * LABEL_BORDER
+            color = Color.BLACK
+        }
+        canvas.drawRoundRect(label, radius, radius, border)
+        paint.color = Color.BLACK
+        canvas.save()
+        canvas.translate(label.centerX() - maxWidth / 2f, label.top + padding)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
+    /**
      * The largest size [text] fits [area] in, shaped to [silhouette] when given, breaking words only where they
      * hyphenate.
      */
@@ -863,6 +913,11 @@ class BubblePainter(
         const val MAX_SAMPLES = 2000f
         const val SHAPE_PASSES = 2
         const val SOUND_EFFECT_OUTLINE = 0.18f
+        const val LABEL_SIZE_TO_WIDTH = 0.028f
+        const val LABEL_PADDING = 0.3f
+        const val LABEL_MAX_WIDTH = 0.4f
+        const val LABEL_BORDER = 0.08f
+        const val LABEL_ALPHA = 235
         const val CORNER_PROBE = 0.04f
         const val CORNER_PATH_START = 0.6f
         const val CORNER_STEPS = 24

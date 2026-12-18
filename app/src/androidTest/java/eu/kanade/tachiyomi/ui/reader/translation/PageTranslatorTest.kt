@@ -105,6 +105,7 @@ class PageTranslatorTest {
         fallback = false,
         letteringFont = LetteringFont.COMIC_NEUE,
         uppercase = false,
+        soundEffectsBeside = false,
         memory = false,
         nnapi = false,
     )

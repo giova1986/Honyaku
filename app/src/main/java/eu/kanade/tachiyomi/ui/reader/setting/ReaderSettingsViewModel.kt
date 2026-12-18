@@ -300,6 +300,7 @@ class ReaderSettingsViewModel(
         preferences.translationFallback,
         preferences.letteringFont,
         preferences.letteringUppercase,
+        preferences.soundEffectsBeside,
         preferences.translationMemory,
         preferences.translationNnapi,
     ) {

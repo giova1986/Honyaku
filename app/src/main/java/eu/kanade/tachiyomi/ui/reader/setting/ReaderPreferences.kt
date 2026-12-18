@@ -303,6 +303,9 @@ class ReaderPreferences(
     /** Whether the sound effects drawn into the art are translated too, by the engines that see the page. */
     val translateSoundEffects: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx", false)
 
+    /** Whether translated sound effects are lettered small beside the drawn ones rather than over them. */
+    val soundEffectsBeside: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_sfx_beside", false)
+
     val letteringFont: Preference<LetteringFont> = preferenceStore.getEnum(
         "pref_translation_lettering_font",
         LetteringFont.COMIC_NEUE,
@@ -403,6 +406,7 @@ class ReaderPreferences(
         fallback = translationFallback.get(),
         letteringFont = letteringFont.get(),
         uppercase = letteringUppercase.get(),
+        soundEffectsBeside = soundEffectsBeside.get(),
         memory = translationMemory.get(),
         nnapi = translationNnapi.get(),
     )

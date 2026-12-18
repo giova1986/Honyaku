@@ -64,6 +64,7 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
     val translateFrom by viewModel.preferences.translateFrom.collectAsState()
     val translateTo by viewModel.preferences.translateTo.collectAsState()
     val engine by viewModel.preferences.translationEngine.collectAsState()
+    val soundEffects by viewModel.preferences.translateSoundEffects.collectAsState()
 
     SwitchItem(
         label = stringResource(MR.strings.pref_translate_pages),
@@ -155,6 +156,13 @@ internal fun ColumnScope.TranslationPage(viewModel: ReaderSettingsViewModel) {
             pref = viewModel.preferences.translateSoundEffects,
         )
         Summary(stringResource(MR.strings.pref_translate_sfx_summary))
+        if (soundEffects) {
+            SwitchItem(
+                label = stringResource(MR.strings.pref_translate_sfx_beside),
+                pref = viewModel.preferences.soundEffectsBeside,
+            )
+            Summary(stringResource(MR.strings.pref_translate_sfx_beside_summary))
+        }
     }
 
     SettingsChipRow(MR.strings.pref_translate_from) {

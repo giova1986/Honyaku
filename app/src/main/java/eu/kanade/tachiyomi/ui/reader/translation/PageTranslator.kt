@@ -306,7 +306,11 @@ class PageTranslator(
                     mutableProblems.tryEmit(TranslationProblem.NoText)
                     return image to complete
                 }
-                val style = BubblePainter.LetteringStyle(fonts.getValue(settings.letteringFont), settings.uppercase)
+                val style = BubblePainter.LetteringStyle(
+                    fonts.getValue(settings.letteringFont),
+                    settings.uppercase,
+                    settings.soundEffectsBeside,
+                )
                 val sizes = chapter?.let { chapterSizes.getOrPut(it.id) { mutableListOf() } }
                 val chapterSize = sizes?.let { synchronized(it) { it.sorted().getOrNull(it.size / 2) } }
                 val pageSize = painter.paint(bitmap, translations, settings.to, style, chapterSize)
@@ -809,7 +813,11 @@ class PageTranslator(
     }
 
     /** How a page is painted, so changing it paints pages again from their saved texts. */
-    private fun TranslationSettings.paintingKey(): String = "$PAINTING-${letteringFont.name}-$uppercase"
+    private fun TranslationSettings.paintingKey(): String {
+        // Only added when on, so pages painted before are still found
+        val soundEffectsKey = if (soundEffectsBeside) "-sfxlabel" else ""
+        return "$PAINTING-${letteringFont.name}-$uppercase$soundEffectsKey"
+    }
 
     /**
      * What a translated page depends on besides the image and the glossary, so changing any of it translates pages
