@@ -11,6 +11,8 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +25,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+
+/** Height of a bar floating over the screen's bottom, such as the home dock, that content should scroll behind. */
+val LocalFloatingBottomBarPadding = compositionLocalOf { 0.dp }
 
 @Composable
 fun Scaffold(
@@ -42,6 +47,7 @@ fun Scaffold(
 ) {
     var fabHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val floatingBottomBar = LocalFloatingBottomBarPadding.current
 
     androidx.compose.material3.Scaffold(
         modifier = modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
@@ -58,12 +64,14 @@ fun Scaffold(
         contentColor = contentColor,
         contentWindowInsets = contentWindowInsets,
     ) { contentPadding ->
-        val paddingValues = remember(contentPadding) {
+        val paddingValues = remember(contentPadding, floatingBottomBar) {
             FabAwarePaddingValues(contentPadding) {
-                if (fabHeight == 0) 0.dp else with(density) { fabHeight.toDp() } + FabSpacing
+                floatingBottomBar + if (fabHeight == 0) 0.dp else with(density) { fabHeight.toDp() } + FabSpacing
             }
         }
-        content(paddingValues)
+        CompositionLocalProvider(LocalFloatingBottomBarPadding provides 0.dp) {
+            content(paddingValues)
+        }
     }
 }
 

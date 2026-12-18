@@ -44,6 +44,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -91,6 +92,7 @@ import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.LocalFloatingBottomBarPadding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -198,12 +200,13 @@ fun HomeScreen() {
             bottomBar = { FloatingDock(visible = dockVisible, tabNavigator = tabNavigator) },
             contentWindowInsets = WindowInsets(0),
         ) { contentPadding ->
-            Box(
-                modifier = Modifier
-                    .padding(contentPadding)
-                    .consumeWindowInsets(contentPadding),
-            ) {
-                TabContent(tabNavigator)
+            // Tabs draw behind the floating dock and pad their lists instead, so covers scroll under it
+            Box(modifier = Modifier.consumeWindowInsets(contentPadding)) {
+                CompositionLocalProvider(
+                    LocalFloatingBottomBarPadding provides contentPadding.calculateBottomPadding(),
+                ) {
+                    TabContent(tabNavigator)
+                }
             }
         }
     }
