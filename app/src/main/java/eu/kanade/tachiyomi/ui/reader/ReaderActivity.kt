@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,6 +86,7 @@ import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
+import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -216,147 +219,154 @@ class ReaderActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
 
         setComposeContent {
-            val state by viewModel.state.collectAsState()
-            val general by settingsViewModel.general.collectAsState()
-            val showPageNumber by readerPreferences.showPageNumber.collectAsState()
-            val flashOnPageChange by readerPreferences.flashOnPageChange.collectAsState()
-            val colorOverlayEnabled by readerPreferences.colorFilter.collectAsState()
-            val colorOverlay by readerPreferences.colorFilterValue.collectAsState()
-            val colorOverlayMode by readerPreferences.colorFilterMode.collectAsState()
-            val brightness by settingsViewModel.brightness.collectAsState()
-            val navigation = settingsViewModel.navigation.collectAsState().value
+            val pureBlack by readerPreferences.pureBlack.collectAsState()
+            TachiyomiTheme(amoled = pureBlack.takeIf { it }, dark = pureBlack.takeIf { it }) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                    val state by viewModel.state.collectAsState()
+                    val general by settingsViewModel.general.collectAsState()
+                    val showPageNumber by readerPreferences.showPageNumber.collectAsState()
+                    val flashOnPageChange by readerPreferences.flashOnPageChange.collectAsState()
+                    val colorOverlayEnabled by readerPreferences.colorFilter.collectAsState()
+                    val colorOverlay by readerPreferences.colorFilterValue.collectAsState()
+                    val colorOverlayMode by readerPreferences.colorFilterMode.collectAsState()
+                    val brightness by settingsViewModel.brightness.collectAsState()
+                    val navigation = settingsViewModel.navigation.collectAsState().value
 
-            val backgroundColor = remember(general.theme) { Color(baseContext.readerBackgroundColor(general.theme)) }
-            val colorOverlayBlendMode = remember(colorOverlayMode) {
-                ReaderPreferences.ColorFilterMode.getOrNull(colorOverlayMode)?.second
-            }
-
-            LaunchedEffect(brightness) { setWindowBrightness(brightness) }
-
-            val forceNavigationOverlay = remember { settingsViewModel.takeNavigationOverlayForNewUser() }
-            LaunchedEffect(navigation) {
-                if (navigation == null) return@LaunchedEffect
-                val showOnStart = forceNavigationOverlay || settingsViewModel.general.value.navigationOverlayOnStart
-                navigationOverlayState.setNavigation(navigation, showOnStart)
-            }
-
-            val focusRequester = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(backgroundColor)
-                    .onPreviewKeyEvent(::onKeyEvent)
-                    .focusRequester(focusRequester)
-                    .focusable()
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            navigationOverlayState.hide()
-                        }
+                    val backgroundColor =
+                        remember(general.theme) { Color(baseContext.readerBackgroundColor(general.theme)) }
+                    val colorOverlayBlendMode = remember(colorOverlayMode) {
+                        ReaderPreferences.ColorFilterMode.getOrNull(colorOverlayMode)?.second
                     }
-                    .then(if (general.keepScreenOn) Modifier.keepScreenOn() else Modifier),
-            ) {
-                ReaderViewer()
 
-                if (isLoadingViewer) {
-                    LoadingScreen()
-                    return@Box
-                }
+                    LaunchedEffect(brightness) { setWindowBrightness(brightness) }
 
-                ReaderContentOverlay(
-                    brightness = brightness,
-                    color = colorOverlay.takeIf { colorOverlayEnabled },
-                    colorBlendMode = colorOverlayBlendMode,
-                )
+                    val forceNavigationOverlay = remember { settingsViewModel.takeNavigationOverlayForNewUser() }
+                    LaunchedEffect(navigation) {
+                        if (navigation == null) return@LaunchedEffect
+                        val showOnStart =
+                            forceNavigationOverlay || settingsViewModel.general.value.navigationOverlayOnStart
+                        navigationOverlayState.setNavigation(navigation, showOnStart)
+                    }
 
-                val translating by settingsViewModel.pageTranslator.translating.collectAsState()
-                ReaderTranslatingPill(
-                    pages = if (state.menuVisible) 0 else translating,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 12.dp),
-                )
+                    val focusRequester = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-                if (!state.menuVisible && showPageNumber) {
-                    ReaderPageIndicator(
-                        currentPage = state.currentPage,
-                        totalPages = state.totalPages,
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding(),
-                    )
-                }
-
-                if (flashOnPageChange) {
-                    DisplayRefreshHost(hostState = displayRefreshHost)
-                }
-
-                ReaderNavigationOverlay(state = navigationOverlayState)
-
-                AppBars(state = state)
-            }
-
-            if (state.isLoadingAdjacentChapter) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    confirmButton = {},
-                    text = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            LoadingIndicator()
-                            Text(stringResource(MR.strings.loading))
-                        }
-                    },
-                )
-            }
-
-            val onDismissRequest = viewModel::closeDialog
-            when (state.dialog) {
-                is ReaderViewModel.Dialog.Settings -> {
-                    ReaderSettingsDialog(
-                        onDismissRequest = onDismissRequest,
-                        onShowMenus = { setMenuVisibility(true) },
-                        onHideMenus = { setMenuVisibility(false) },
-                        viewModel = settingsViewModel,
-                        initialPage = (state.dialog as ReaderViewModel.Dialog.Settings).initialPage,
-                    )
-                }
-                is ReaderViewModel.Dialog.ReadingModeSelect -> {
-                    ReadingModeSelectDialog(
-                        onDismissRequest = onDismissRequest,
-                        viewModel = settingsViewModel,
-                        onChange = { stringRes ->
-                            menuToggleToast?.cancel()
-                            if (!readerPreferences.showReadingMode.get()) {
-                                menuToggleToast = toast(stringRes)
+                            .fillMaxSize()
+                            .background(backgroundColor)
+                            .onPreviewKeyEvent(::onKeyEvent)
+                            .focusRequester(focusRequester)
+                            .focusable()
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    navigationOverlayState.hide()
+                                }
                             }
-                        },
-                    )
+                            .then(if (general.keepScreenOn) Modifier.keepScreenOn() else Modifier),
+                    ) {
+                        ReaderViewer()
+
+                        if (isLoadingViewer) {
+                            LoadingScreen()
+                            return@Box
+                        }
+
+                        ReaderContentOverlay(
+                            brightness = brightness,
+                            color = colorOverlay.takeIf { colorOverlayEnabled },
+                            colorBlendMode = colorOverlayBlendMode,
+                        )
+
+                        val translating by settingsViewModel.pageTranslator.translating.collectAsState()
+                        ReaderTranslatingPill(
+                            pages = if (state.menuVisible) 0 else translating,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .statusBarsPadding()
+                                .padding(top = 12.dp),
+                        )
+
+                        if (!state.menuVisible && showPageNumber) {
+                            ReaderPageIndicator(
+                                currentPage = state.currentPage,
+                                totalPages = state.totalPages,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding(),
+                            )
+                        }
+
+                        if (flashOnPageChange) {
+                            DisplayRefreshHost(hostState = displayRefreshHost)
+                        }
+
+                        ReaderNavigationOverlay(state = navigationOverlayState)
+
+                        AppBars(state = state)
+                    }
+
+                    if (state.isLoadingAdjacentChapter) {
+                        AlertDialog(
+                            onDismissRequest = {},
+                            confirmButton = {},
+                            text = {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    LoadingIndicator()
+                                    Text(stringResource(MR.strings.loading))
+                                }
+                            },
+                        )
+                    }
+
+                    val onDismissRequest = viewModel::closeDialog
+                    when (state.dialog) {
+                        is ReaderViewModel.Dialog.Settings -> {
+                            ReaderSettingsDialog(
+                                onDismissRequest = onDismissRequest,
+                                onShowMenus = { setMenuVisibility(true) },
+                                onHideMenus = { setMenuVisibility(false) },
+                                viewModel = settingsViewModel,
+                                initialPage = (state.dialog as ReaderViewModel.Dialog.Settings).initialPage,
+                            )
+                        }
+                        is ReaderViewModel.Dialog.ReadingModeSelect -> {
+                            ReadingModeSelectDialog(
+                                onDismissRequest = onDismissRequest,
+                                viewModel = settingsViewModel,
+                                onChange = { stringRes ->
+                                    menuToggleToast?.cancel()
+                                    if (!readerPreferences.showReadingMode.get()) {
+                                        menuToggleToast = toast(stringRes)
+                                    }
+                                },
+                            )
+                        }
+                        is ReaderViewModel.Dialog.OrientationModeSelect -> {
+                            OrientationSelectDialog(
+                                onDismissRequest = onDismissRequest,
+                                viewModel = settingsViewModel,
+                                onChange = { stringRes ->
+                                    menuToggleToast?.cancel()
+                                    menuToggleToast = toast(stringRes)
+                                },
+                            )
+                        }
+                        is ReaderViewModel.Dialog.PageActions -> {
+                            ReaderPageActionsDialog(
+                                onDismissRequest = onDismissRequest,
+                                onSetAsCover = viewModel::setAsCover,
+                                onShare = viewModel::shareImage,
+                                onSave = viewModel::saveImage,
+                            )
+                        }
+                        null -> {}
+                    }
                 }
-                is ReaderViewModel.Dialog.OrientationModeSelect -> {
-                    OrientationSelectDialog(
-                        onDismissRequest = onDismissRequest,
-                        viewModel = settingsViewModel,
-                        onChange = { stringRes ->
-                            menuToggleToast?.cancel()
-                            menuToggleToast = toast(stringRes)
-                        },
-                    )
-                }
-                is ReaderViewModel.Dialog.PageActions -> {
-                    ReaderPageActionsDialog(
-                        onDismissRequest = onDismissRequest,
-                        onSetAsCover = viewModel::setAsCover,
-                        onShare = viewModel::shareImage,
-                        onSave = viewModel::saveImage,
-                    )
-                }
-                null -> {}
             }
         }
 

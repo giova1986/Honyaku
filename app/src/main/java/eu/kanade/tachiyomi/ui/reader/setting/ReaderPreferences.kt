@@ -89,6 +89,9 @@ class ReaderPreferences(
 
     val readerTheme: Preference<Int> = preferenceStore.getInt("pref_reader_theme_key", 1)
 
+    /** Reader bars, sheets and dialogs in the dark AMOLED scheme, whatever the app theme. */
+    val pureBlack: Preference<Boolean> = preferenceStore.getBoolean("pref_reader_pure_black", true)
+
     val alwaysShowChapterTransition: Preference<Boolean> = preferenceStore.getBoolean(
         "always_show_chapter_transition",
         true,

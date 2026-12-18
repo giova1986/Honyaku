@@ -58,6 +58,11 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
     }
 
     SwitchItem(
+        label = stringResource(MR.strings.pref_reader_pure_black),
+        pref = viewModel.preferences.pureBlack,
+    )
+
+    SwitchItem(
         label = stringResource(MR.strings.pref_show_page_number),
         pref = viewModel.preferences.showPageNumber,
     )

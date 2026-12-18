@@ -75,6 +75,7 @@
     <string name="pref_reader_navigation">Navigazione</string>
     <string name="pref_read_with_volume_keys">Tasti volume</string>
     <string name="pref_reader_theme">Colore sfondo</string>
+    <string name="pref_reader_pure_black">Menu in nero puro</string>
     <string name="white_background">Bianco</string>
     <string name="black_background">Nero</string>
     <string name="pref_viewer_type">Modalità di lettura predefinita</string>
