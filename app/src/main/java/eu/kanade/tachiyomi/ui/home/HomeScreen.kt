@@ -13,6 +13,7 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -68,6 +70,13 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import eu.kanade.presentation.components.EReaderOfferDialog
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
@@ -196,12 +205,17 @@ fun HomeScreen() {
             TabContent(tabNavigator)
         }
     } else {
+        val hazeState = rememberHazeState()
         Scaffold(
-            bottomBar = { FloatingDock(visible = dockVisible, tabNavigator = tabNavigator) },
+            bottomBar = { FloatingDock(visible = dockVisible, tabNavigator = tabNavigator, hazeState = hazeState) },
             contentWindowInsets = WindowInsets(0),
         ) { contentPadding ->
             // Tabs draw behind the floating dock and pad their lists instead, so covers scroll under it
-            Box(modifier = Modifier.consumeWindowInsets(contentPadding)) {
+            Box(
+                modifier = Modifier
+                    .consumeWindowInsets(contentPadding)
+                    .hazeSource(hazeState),
+            ) {
                 CompositionLocalProvider(
                     LocalFloatingBottomBarPadding provides contentPadding.calculateBottomPadding(),
                 ) {
@@ -243,7 +257,18 @@ fun HomeScreen() {
 private fun FloatingDock(
     visible: Boolean,
     tabNavigator: Navigator,
+    hazeState: HazeState,
 ) {
+    val colors = MaterialTheme.colorScheme
+    // Frosted glass over whatever scrolls beneath; Haze falls back to a plain tint before Android 12
+    val glass = remember(colors) {
+        HazeBlurStyle {
+            blurRadius(24.dp)
+            backgroundColor(colors.surface)
+            colorEffects(listOf(HazeColorEffect.tint(colors.surfaceContainerHigh.copy(alpha = 0.72f))))
+            noiseFactor(0f)
+        }
+    }
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
@@ -255,11 +280,13 @@ private fun FloatingDock(
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
                 .fillMaxWidth(),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
             shadowElevation = 6.dp,
         ) {
             Row(
                 modifier = Modifier
+                    .hazeBlur(HazeInput.Sources(hazeState), glass)
                     .selectableGroup()
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
