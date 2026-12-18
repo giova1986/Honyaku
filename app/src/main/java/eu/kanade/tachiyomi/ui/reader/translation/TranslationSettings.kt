@@ -13,6 +13,8 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * @property uppercase whether translations are lettered in capitals, as many scanlations are.
  * @property memory whether lines a series translated before are used again rather than sent to an engine.
  * @property nnapi whether models on the phone also run on its accelerator.
+ * @property detectSource whether the language pages are read in is told from their script rather than [from], which
+ * is kept for pages with too little text to tell, as for sources in several languages.
  */
 data class TranslationSettings(
     val enabled: Boolean,
@@ -36,19 +38,25 @@ data class TranslationSettings(
     val uppercase: Boolean,
     val memory: Boolean,
     val nnapi: Boolean,
+    val detectSource: Boolean = false,
 )
 
 /**
  * These settings for a series from a source in [language], a source's code such as "it", "pt-BR" or "all": off
- * when the source is already in the language pages are translated to, and reading the source's language when
- * it's one pages can be read in, whatever the user picked for other sources.
+ * when the source is already in the language pages are translated to, reading the source's language when it's one
+ * pages can be read in, whatever the user picked for other sources, and telling it from the pages for a source in
+ * several languages or the user's own files.
  */
 fun TranslationSettings.forSourceLanguage(language: String?): TranslationSettings {
     val code = language?.substringBefore('-')?.lowercase() ?: return this
+    if (code in MULTILINGUAL_SOURCES) return copy(detectSource = true)
     if (code == to.substringBefore('-').lowercase()) return copy(enabled = false)
     val source = TranslationSource.entries.find { it.language == code } ?: return this
     return copy(from = source)
 }
+
+/** The codes of sources in several languages: Mihon's for multilingual sources, and the local source's. */
+private val MULTILINGUAL_SOURCES = setOf("all", "other")
 
 /**
  * How a language model is told to handle honorifics, in English like the rest of the prompt.
