@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
 import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
@@ -19,13 +20,18 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +54,7 @@ import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Translates downloaded chapters ahead of reading, one at a time, once they're saved in place or when the user asks
@@ -79,32 +86,60 @@ class DownloadTranslator(
         translated.mapNotNull { it.toLongOrNull() }.associateWith { ChapterTranslation.Translated } + live
     }
 
+    /** How many chapters are queued or being translated, for [DownloadTranslationWorker] to keep the app running. */
+    private val pending = MutableStateFlow(0)
+
+    /** Whether chapters are queued or being translated, not counting those waiting for Wi-Fi or charging. */
+    val busy: Flow<Boolean> = pending.map { it > 0 }
+
+    /** Chapters translated because they were downloaded, waiting for Wi-Fi or charging as the user wants. */
+    private val deferred = ConcurrentLinkedQueue<Request>()
+
     init {
         scope.launch(Dispatchers.IO) {
             for (first in queue) {
-                var next: Request? = first
-                while (next != null) {
-                    // Waited for without the translator, whose models would hold the memory meanwhile
-                    if (next?.automatic == true) awaitAllowed()
-                    // One translator for a run of chapters, as it loads its models once
-                    val glossaries = SeriesGlossaries(readerPreferences)
-                    PageTranslator(context, networkHelper.client, glossaries).use { translator ->
-                        while (true) {
-                            val request = next ?: break
-                            if (request.automatic && !allowed()) break
-                            try {
-                                translate(request, translator)
-                            } catch (e: Throwable) {
-                                if (e is CancellationException) throw e
-                                logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
-                                running.update { it - request.chapter.id }
-                            }
-                            next = queue.tryReceive().getOrNull()
+                var next: Request? = nextAllowed(first) ?: continue
+                // One translator for a run of chapters, as it loads its models once
+                val glossaries = SeriesGlossaries(readerPreferences)
+                PageTranslator(context, networkHelper.client, glossaries).use { translator ->
+                    while (true) {
+                        val request = next ?: break
+                        try {
+                            translate(request, translator)
+                        } catch (e: Throwable) {
+                            if (e is CancellationException) throw e
+                            logcat(LogPriority.ERROR, e) { "Failed to translate a downloaded chapter" }
+                            running.update { it - request.chapter.id }
+                        } finally {
+                            pending.update { it - 1 }
                         }
+                        next = queue.tryReceive().getOrNull()?.let(::nextAllowed)
                     }
                 }
             }
         }
+        scope.launch {
+            while (true) {
+                delay(CONDITIONS_CHECK_MILLIS)
+                if (deferred.isNotEmpty() && allowed()) {
+                    generateSequence { deferred.poll() }.forEach(::send)
+                }
+            }
+        }
+    }
+
+    /**
+     * [request], or the first request after it that can be translated now, setting aside those that wait for Wi-Fi
+     * or charging, so a chapter the user asked for doesn't wait behind them.
+     */
+    private fun nextAllowed(request: Request): Request? {
+        var next: Request? = request
+        while (next != null && next.automatic && !allowed()) {
+            deferred += next
+            pending.update { it - 1 }
+            next = queue.tryReceive().getOrNull()
+        }
+        return next
     }
 
     /**
@@ -193,6 +228,11 @@ class DownloadTranslator(
 
     private fun add(request: Request) {
         val id = request.chapter.id
+        // Asked for by the user, so it no longer waits for Wi-Fi or charging
+        if (!request.automatic && deferred.removeIf { it.chapter.id == id }) {
+            send(request)
+            return
+        }
         var added = false
         running.update { states ->
             when (states[id]) {
@@ -200,7 +240,12 @@ class DownloadTranslator(
                 else -> states.plus(id to ChapterTranslation.Queued).also { added = true }
             }
         }
-        if (added) queue.trySend(request)
+        if (added) send(request)
+    }
+
+    private fun send(request: Request) {
+        if (pending.getAndUpdate { it + 1 } == 0) DownloadTranslationWorker.start(context)
+        queue.trySend(request)
     }
 
     private suspend fun translate(request: Request, translator: PageTranslator) {
@@ -220,13 +265,21 @@ class DownloadTranslator(
 
         var ready = 0
         var total = 0
-        // In order, so Gemini has the chapter so far as context
+        // Asked for together, Gemini reads them in one request of the few a minute its free tier allows, in order
+        // so it has the chapter so far as context
+        val together = if (settings.engine == TranslationEngine.GEMINI) PAGES_TOGETHER else 1
+        val window = mutableListOf<Buffer>()
         forEachPage(chapterFile) { index, count, open ->
             currentCoroutineContext().ensureActive()
             total = count
             running.update { it + (chapter.id to ChapterTranslation.Translating(index, count)) }
-            val image = Buffer().apply { open().source().use { writeAll(it) } }
-            if (translator.translateAhead(image, settings, chapter)) ready++
+            window += Buffer().apply { open().source().use { writeAll(it) } }
+            if (window.size == together || index == count - 1) {
+                ready += coroutineScope {
+                    window.map { image -> async { translator.translateAhead(image, settings, chapter) } }.awaitAll()
+                }.count { it }
+                window.clear()
+            }
         }
 
         val id = chapter.id.toString()
@@ -270,10 +323,6 @@ class DownloadTranslator(
         return true
     }
 
-    private suspend fun awaitAllowed() {
-        while (!allowed()) delay(CONDITIONS_CHECK_MILLIS)
-    }
-
     /** A chapter to translate, [automatic] when it's because it was downloaded rather than the user asking. */
     private data class Request(
         val manga: Manga,
@@ -284,6 +333,7 @@ class DownloadTranslator(
 
     private companion object {
         const val CONDITIONS_CHECK_MILLIS = 60_000L
+        const val PAGES_TOGETHER = 4
         const val EXPORT_CACHE = "translated-export"
     }
 }

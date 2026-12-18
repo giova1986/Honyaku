@@ -69,8 +69,13 @@ class PageTranslator(
         ChatTextTranslator.OPENROUTER_URL,
     )
     private val groq = ChatTextTranslator(onlineClient, TranslationEngine.GROQ, ChatTextTranslator.GROQ_URL)
-    private val deepL = DeepLTextTranslator(onlineClient)
-    private val google = GoogleTextTranslator(onlineClient)
+
+    // A translation service answers in seconds, so one that doesn't is given up on before the page stalls
+    private val textClient = client.newBuilder()
+        .callTimeout(TEXT_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+    private val deepL = DeepLTextTranslator(textClient)
+    private val google = GoogleTextTranslator(textClient)
     private val detector = BubbleDetector(client, directory)
     private val mangaOcr = MangaOcr(client, directory)
     private val paddleOcr = PaddleOcr(client, directory)
@@ -214,9 +219,13 @@ class PageTranslator(
         working.acquire()
         try {
             if (closed.get() || !wanted()) return image to false
-            // Another viewer may have translated it meanwhile
-            readSaved(saved, texts)?.let { return it to true }
-            return paintPage(image, settings, chapter, name, saved, texts)
+            // The reader and the translation of downloads each have a translator, and would otherwise both ask an
+            // engine for a downloaded page being read
+            synchronized(pageLocks[Math.floorMod(name.hashCode(), pageLocks.size)]) {
+                // Another viewer may have translated it meanwhile
+                readSaved(saved, texts)?.let { return it to true }
+                return paintPage(image, settings, chapter, name, saved, texts)
+            }
         } finally {
             working.release()
         }
@@ -386,8 +395,9 @@ class PageTranslator(
             try {
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
             } catch (e: Exception) {
-                // A timeout, a server error or a garbled answer usually goes away when asked again
-                if (e is RateLimitedException || !isTransient(e)) throw e
+                // A server error or a garbled answer usually goes away when asked again, while waiting out a timeout
+                // once more would hold the page for minutes
+                if (e is RateLimitedException || e is InterruptedIOException || !isTransient(e)) throw e
                 logcat(LogPriority.WARN, e) { "${settings.engine} failed, asking again" }
                 record("${settings.engine.name} (retried)", e)
                 translateOnline(bitmap, settings, chapter, glossary, regions) { texts } to true
@@ -820,16 +830,19 @@ class PageTranslator(
         const val MIN_TEXT_COVER = 0.3f
         const val ONLINE_READ_TIMEOUT_SECONDS = 120L
         const val ONLINE_CALL_TIMEOUT_SECONDS = 180L
+        const val TEXT_CALL_TIMEOUT_SECONDS = 30L
         const val RETRY_AFTER_FAILURE_MILLIS = 30_000L
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p8"
+        const val PAINTING = "p11"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }
 
 private const val PAGES = "pages"
+
+private val pageLocks = Array(64) { Any() }
 private const val MEMORY = "memory"
 
 private fun translationDirectory(context: Context) = File(context.filesDir, "translation")
