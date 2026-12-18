@@ -107,16 +107,18 @@ class MlKitTextTranslator : Closeable {
     private fun recognize(bitmap: Bitmap, source: TranslationSource): List<Line> {
         val lines = mutableListOf<Line>()
         var blockId = 0
-        forEachTile(bitmap) { top, tile ->
+        forEachTile(bitmap) { tile, image ->
             // Such as a page only a few pixels wide, which ML Kit refuses
-            if (tile.width < MIN_IMAGE_SIZE || tile.height < MIN_IMAGE_SIZE) return@forEachTile
-            val text = process(tile, source)
+            if (image.width < MIN_IMAGE_SIZE || image.height < MIN_IMAGE_SIZE) return@forEachTile
+            val text = process(image, source)
             text.textBlocks.forEach { block ->
+                val blockBounds = block.boundingBox?.let { Rect(it).apply { offset(0, tile.top) } }
+                if (blockBounds != null && !tile.owns(blockBounds)) return@forEach
                 blockId++
                 block.lines.mapNotNullTo(lines) { line ->
                     val bounds = line.boundingBox ?: return@mapNotNullTo null
                     if (line.text.none(Char::isLetter)) return@mapNotNullTo null
-                    Line(Rect(bounds).apply { offset(0, top) }, line.text, blockId)
+                    Line(Rect(bounds).apply { offset(0, tile.top) }, line.text, blockId)
                 }
             }
         }

@@ -61,22 +61,24 @@ class GeminiTextTranslator(
         val translations = mutableListOf<TranslatedText>()
         val names = mutableMapOf<String, String>()
         val genders = mutableMapOf<String, String>()
-        forEachTile(bitmap) { top, tile ->
+        forEachTile(bitmap) { tile, image ->
             val context = lines?.let { synchronized(it) { it.joinToString("\n") } }.orEmpty()
-            val page = request(tile, settings, chapterId, context, glossary)
+            val page = request(image, settings, chapterId, context, glossary)
             page.names.forEach { name ->
                 names[name.original.trim()] = name.translation.trim()
                 Glossary.genderNote(name.gender)?.let { genders[name.original.trim()] = it }
             }
-            val bubbles = page.bubbles
-            bubbles.mapNotNullTo(translations) { bubble ->
-                val (yMin, xMin, yMax, xMax) = bubble.box.takeIf { it.size == 4 } ?: return@mapNotNullTo null
+            val bubbles = page.bubbles.mapNotNull { bubble ->
+                val (yMin, xMin, yMax, xMax) = bubble.box.takeIf { it.size == 4 } ?: return@mapNotNull null
                 val bounds = Rect(
-                    tile.width * xMin / BOX_SCALE,
-                    top + tile.height * yMin / BOX_SCALE,
-                    tile.width * xMax / BOX_SCALE,
-                    top + tile.height * yMax / BOX_SCALE,
+                    image.width * xMin / BOX_SCALE,
+                    tile.top + image.height * yMin / BOX_SCALE,
+                    image.width * xMax / BOX_SCALE,
+                    tile.top + image.height * yMax / BOX_SCALE,
                 )
+                (bubble to bounds).takeIf { tile.owns(bounds) }
+            }
+            bubbles.mapNotNullTo(translations) { (bubble, bounds) ->
                 val text = bubble.translation.trim()
                 if (bounds.isEmpty || text.isEmpty()) {
                     null
@@ -93,7 +95,9 @@ class GeminiTextTranslator(
             }
             if (lines != null) {
                 synchronized(lines) {
-                    bubbles.forEach { lines.addLast("${it.original.trim()} => ${it.translation.trim()}") }
+                    bubbles.forEach { (bubble) ->
+                        lines.addLast("${bubble.original.trim()} => ${bubble.translation.trim()}")
+                    }
                     while (lines.size > MAX_CONTEXT_LINES) lines.removeFirst()
                 }
             }

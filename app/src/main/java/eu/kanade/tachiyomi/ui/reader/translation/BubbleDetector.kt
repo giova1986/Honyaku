@@ -31,8 +31,10 @@ class BubbleDetector(private val client: OkHttpClient, private val directory: Fi
                 .also { session = it }
 
         val regions = mutableListOf<TextRegion>()
-        forEachTile(bitmap) { top, tile ->
-            detectTile(current, tile).mapTo(regions) { it.copy(bounds = Rect(it.bounds).apply { offset(0, top) }) }
+        forEachTile(bitmap) { tile, image ->
+            detectTile(current, image).mapNotNullTo(regions) { region ->
+                region.copy(bounds = Rect(region.bounds).apply { offset(0, tile.top) }).takeIf { tile.owns(it.bounds) }
+            }
         }
         return regions
     }
