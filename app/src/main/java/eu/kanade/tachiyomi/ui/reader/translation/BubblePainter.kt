@@ -412,6 +412,7 @@ class BubblePainter(
         var walls = outside
         var interior: BooleanArray? = null
         var spared: BooleanArray? = null
+        var art: BooleanArray? = null
         if (!bubble) {
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
@@ -421,6 +422,7 @@ class BubblePainter(
             val found = bubbleInside(letters, similar, width, height, lineSize)
             debug?.invoke("[DEBUG-b7] $region closed=${found.exterior != null}")
             walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
+            art = found.art
             val exterior = found.exterior
             if (exterior != null) {
                 interior = found.interior
@@ -474,7 +476,7 @@ class BubblePainter(
         val inside = BooleanArray(pixels.size) { !outside[it] }
         if (inside.count { it } < pixels.size * MIN_INSIDE_SHARE) return Traced(glyphs, ink, null, null)
         // Lines the inside leaves out would keep their letters and squeeze the translation into the rest
-        if (heldShare(exactLines, region, inside) <
+        if (heldShare(exactLines, region, inside, art) <
             MIN_HELD_LINES
         ) {
             return null.also { debug?.invoke("[DEBUG-b7] $region lines not held") }
@@ -490,7 +492,12 @@ class BubblePainter(
      * The [wall] of a bubble, its outline and what joins it, the [interior] of its colour around the letters, and
      * the [exterior] of that colour outside it when the outline closes the bubble in.
      */
-    private class BubbleInside(val wall: BooleanArray, val interior: BooleanArray, val exterior: BooleanArray?)
+    private class BubbleInside(
+        val wall: BooleanArray,
+        val art: BooleanArray,
+        val interior: BooleanArray,
+        val exterior: BooleanArray?,
+    )
 
     /**
      * Sorts the marks of a bubble that aren't [similar] to its colour. Those taller or much wider than a line of
@@ -519,6 +526,7 @@ class BubblePainter(
         // Read before the letters change, as where the bubble's colour starts around them
         val seeds = letters.copyOf()
         val wall = BooleanArray(similar.size)
+        val art = BooleanArray(similar.size)
         val seen = BooleanArray(similar.size)
         val queue = IntArray(similar.size)
         for (start in similar.indices) {
@@ -551,6 +559,7 @@ class BubblePainter(
                 }
             }
             val large = bottom - top + 1 > lineSize * MAX_MARK_TO_LINE || right - left + 1 > lineSize * MAX_MARK_WIDTH
+            if (large) for (i in 0 until tail) art[queue[i]] = true
             when {
                 large || (closed && !enclosed) -> for (i in 0 until tail) {
                     wall[queue[i]] = true
@@ -559,7 +568,9 @@ class BubblePainter(
                 closed -> for (i in 0 until tail) letters[queue[i]] = true
             }
         }
-        if (closed) return BubbleInside(wall, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
+        if (closed) {
+            return BubbleInside(wall, art, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
+        }
         // The bubble's colour reached from around the letters
         val interior = BooleanArray(similar.size)
         var tail = 0
@@ -581,7 +592,7 @@ class BubblePainter(
                 }
             }
         }
-        return BubbleInside(wall, interior, null)
+        return BubbleInside(wall, art, interior, null)
     }
 
     private inline fun forEachNeighbour(index: Int, width: Int, height: Int, action: (Int) -> Unit) {
@@ -592,8 +603,11 @@ class BubblePainter(
         if (index < width * (height - 1)) action(index + width)
     }
 
-    /** The share of the pixels of [lines] that lie [inside], a grid covering [region]. */
-    private fun heldShare(lines: List<Rect>, region: Rect, inside: BooleanArray): Float {
+    /**
+     * The share of the pixels of [lines] that lie [inside], a grid covering [region], leaving out the [art] around
+     * the bubble that a line's box reaches over, such as a dark background.
+     */
+    private fun heldShare(lines: List<Rect>, region: Rect, inside: BooleanArray, art: BooleanArray?): Float {
         val width = region.width()
         var held = 0
         var all = 0
@@ -602,8 +616,10 @@ class BubblePainter(
             if (!bounds.intersect(region)) return@forEach
             for (y in bounds.top until bounds.bottom) {
                 for (x in bounds.left until bounds.right) {
+                    val index = (y - region.top) * width + x - region.left
+                    if (art?.get(index) == true && !inside[index]) continue
                     all++
-                    if (inside[(y - region.top) * width + x - region.left]) held++
+                    if (inside[index]) held++
                 }
             }
         }
