@@ -67,10 +67,22 @@ class BubblePainter(
         val dialoguePaint = textPaint(locale, style.typeface)
         val captionPaint = textPaint(locale, captionTypeface)
         val paints = tones.map { if (it == Tone.CAPTION) captionPaint else dialoguePaint }
+        val hyphenated = BooleanArray(translations.size)
         val fitted = shapes.mapIndexed { index, shape ->
             shape ?: return@mapIndexed null
             paints[index].style(tones[index])
-            fitSize(texts[index], paints[index], shape.text, shape.silhouette, alignmentOf(tones[index]))
+            val fit = { hyphenate: Boolean ->
+                fitSize(texts[index], paints[index], shape.text, shape.silhouette, alignmentOf(tones[index]), hyphenate)
+            }
+            val whole = fit(false)
+            val broken = fit(true)
+            // Letterers rather set a word a little smaller than break it, as in "guar-da" with room left
+            if (whole >= broken * MIN_UNHYPHENATED_SIZE) {
+                whole
+            } else {
+                hyphenated[index] = true
+                broken
+            }
         }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
         val dialogue = fitted.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
@@ -98,7 +110,7 @@ class BubblePainter(
                 else -> 1f
             }
             val textSize = min(fitted[index]!!, size * scale).coerceAtLeast(MIN_TEXT_SIZE)
-            letter(canvas, shape, texts[index], textSize, paints[index], tone, onArt)
+            letter(canvas, shape, texts[index], textSize, paints[index], tone, onArt, hyphenated[index])
         }
         return pageSize
     }
@@ -757,6 +769,7 @@ class BubblePainter(
         paint: TextPaint,
         tone: Tone,
         onArt: Boolean,
+        hyphenate: Boolean,
     ) {
         paint.textSize = size
         paint.style(tone)
@@ -766,13 +779,19 @@ class BubblePainter(
             shape.ink
         }
         val area = shape.text
-        val layout = layout(text, paint, area, shape.silhouette, alignmentOf(tone)).layout
+        var lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
+        // The page's size breaks the lines elsewhere than the size the text was fitted at, which may reach the outline
+        while (!withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) && paint.textSize > MIN_TEXT_SIZE) {
+            paint.textSize = max(MIN_TEXT_SIZE, paint.textSize * SHRINK_STEP)
+            lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
+        }
+        val layout = lettering.layout
         canvas.save()
         canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
         // The layout draws with the paint it was made with, so the halo goes first and the letters over it
         if (onArt) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = size * HALO
+            paint.strokeWidth = paint.textSize * HALO
             paint.color = if (ColorUtils.calculateLuminance(ink) > 0.5) Color.BLACK else Color.WHITE
             layout.draw(canvas)
             paint.style = Paint.Style.FILL
@@ -854,8 +873,8 @@ class BubblePainter(
     }
 
     /**
-     * The largest size [text] fits [area] in, shaped to [silhouette] when given, breaking words only where they
-     * hyphenate.
+     * The largest size [text] fits [area] in, shaped to [silhouette] when given without any letter past it,
+     * breaking words only where they hyphenate when [hyphenate], or else only between them.
      */
     private fun fitSize(
         text: String,
@@ -863,24 +882,31 @@ class BubblePainter(
         area: RectF,
         silhouette: Silhouette?,
         alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER,
+        hyphenate: Boolean = true,
     ): Float {
         var low = MIN_TEXT_SIZE
         var high = max(MIN_TEXT_SIZE, area.height())
         while (high - low > 1f) {
             paint.textSize = (low + high) / 2
-            val lettering = layout(text, paint, area, silhouette, alignment)
-            val fits = lettering.layout.height <= area.height() && keepsWords(lettering, text, paint)
+            val lettering = layout(text, paint, area, silhouette, alignment, hyphenate)
+            val fits = lettering.layout.height <= area.height() &&
+                keepsWords(lettering, text, paint) &&
+                withinShape(lettering, area, silhouette, alignment)
             if (fits) low = paint.textSize else high = paint.textSize
         }
         return low
     }
 
-    /** A [layout] whose lines are each as wide as [widths] says, the last width going on for any further line. */
-    private class Lettering(val layout: StaticLayout, val widths: IntArray?)
+    /**
+     * A [layout] whose lines are each as wide as [widths] says, starting [lefts] in, the last of each going on for
+     * any further line.
+     */
+    private class Lettering(val layout: StaticLayout, val widths: IntArray?, val lefts: IntArray?)
 
     /**
      * [text] laid out in [area], with each line as wide as [silhouette] allows at its height. As the lines depend on
-     * their widths, the widths are worked out again from the lines a couple of times.
+     * their widths, the widths are worked out again from the lines until their number settles, as a line more than
+     * the widths were worked out for takes the last one, too wide for where the outline narrows below it.
      */
     private fun layout(
         text: String,
@@ -888,12 +914,14 @@ class BubblePainter(
         area: RectF,
         silhouette: Silhouette?,
         alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER,
+        hyphenate: Boolean = true,
     ): Lettering {
         val width = area.width().roundToInt().coerceAtLeast(1)
-        var lettering = Lettering(layout(text, paint, width, null, null, alignment), null)
+        var lettering = Lettering(layout(text, paint, width, null, null, alignment, hyphenate), null, null)
         if (silhouette == null) return lettering
-        repeat(SHAPE_PASSES) {
+        for (pass in 0 until SHAPE_PASSES) {
             val layout = lettering.layout
+            if (pass > 0 && lettering.widths?.size == layout.lineCount) break
             val lineHeight = layout.height.toFloat() / layout.lineCount
             val top = area.top + (area.height() - layout.height) / 2
             val maxIndent = max(0, width / 2 - 1)
@@ -905,8 +933,9 @@ class BubblePainter(
                 rights[line] = (area.right - to).roundToInt().coerceIn(0, maxIndent)
             }
             lettering = Lettering(
-                layout(text, paint, width, lefts, rights, alignment),
+                layout(text, paint, width, lefts, rights, alignment, hyphenate),
                 IntArray(lefts.size) { width - lefts[it] - rights[it] },
+                lefts,
             )
         }
         return lettering
@@ -919,11 +948,14 @@ class BubblePainter(
         lefts: IntArray?,
         rights: IntArray?,
         alignment: Layout.Alignment,
+        hyphenate: Boolean,
     ): StaticLayout {
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(alignment)
             .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
-            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
+            .setHyphenationFrequency(
+                if (hyphenate) Layout.HYPHENATION_FREQUENCY_NORMAL else Layout.HYPHENATION_FREQUENCY_NONE,
+            )
             .setIncludePad(false)
             // Letterers set lines closer than the font's own spacing
             .setLineSpacing(0f, LINE_SPACING)
@@ -946,6 +978,34 @@ class BubblePainter(
             while (stop < text.length && !text[stop].isWhitespace()) stop++
             val word = paint.measureText(text, start, stop)
             word <= max(lettering.widthOf(line), lettering.widthOf(line + 1))
+        }
+    }
+
+    /**
+     * Whether every line of [lettering], centred in [area] as it's drawn, lies within the span [silhouette] has at
+     * its height, its descenders included.
+     */
+    private fun withinShape(
+        lettering: Lettering,
+        area: RectF,
+        silhouette: Silhouette?,
+        alignment: Layout.Alignment,
+    ): Boolean {
+        silhouette ?: return true
+        val layout = lettering.layout
+        val top = area.top + (area.height() - layout.height) / 2
+        val descent = layout.paint.descent()
+        return (0 until layout.lineCount).all { line ->
+            if (layout.getLineMax(line) <= 0f) return@all true
+            val lineTop = top + layout.getLineTop(line)
+            val lineBottom = top + max(layout.getLineBottom(line).toFloat(), layout.getLineBaseline(line) + descent)
+            val (from, to) = silhouette.span(lineTop, lineBottom)
+            val indent = lettering.lefts?.let { it[min(line, it.size - 1)] } ?: 0
+            val room = lettering.widthOf(line) - layout.getLineMax(line)
+            // Worked out from the indents, which not every version of Layout.getLineLeft takes into account
+            val left = area.left + indent + if (alignment == Layout.Alignment.ALIGN_CENTER) room / 2 else 0f
+            val right = left + layout.getLineMax(line)
+            left >= from - SHAPE_SLACK && right <= to + SHAPE_SLACK
         }
     }
 
@@ -974,8 +1034,11 @@ class BubblePainter(
         const val MIN_WIDTH_TO_HEIGHT = 0.7f
         const val CORNER_RATIO = 0.2f
         const val MAX_SAMPLES = 2000f
-        const val SHAPE_PASSES = 2
+        const val SHAPE_PASSES = 4
+        const val SHAPE_SLACK = 1f
         const val MAX_MARK_TO_LINE = 1.6f
+        const val SHRINK_STEP = 0.95f
+        const val MIN_UNHYPHENATED_SIZE = 0.9f
         const val SOUND_EFFECT_OUTLINE = 0.18f
         const val LABEL_SIZE_TO_WIDTH = 0.028f
         const val LABEL_PADDING = 0.3f
