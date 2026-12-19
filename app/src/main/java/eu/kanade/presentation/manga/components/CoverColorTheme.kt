@@ -13,7 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toBitmap
 import coil3.asDrawable
 import coil3.imageLoader
@@ -25,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Tints [content] with a colour scheme seeded from the cover in [coverData], keeping the app's own scheme until the
+ * Tints the accents of [content] with a colour scheme seeded from the cover in [coverData], keeping the app's own scheme until the
  * cover is read and on Android versions without [WallpaperColors.fromBitmap].
  */
 @Composable
@@ -58,22 +60,31 @@ fun CoverColorTheme(
     MaterialTheme(colorScheme = target.animated(), content = content)
 }
 
+/**
+ * Only the accents follow the cover, from a muted seed, so blacks, whites and surfaces stay the app's own and the
+ * page doesn't turn the cover's colour.
+ */
 private fun coverScheme(seed: Color, base: ColorScheme, isDark: Boolean): ColorScheme {
-    val scheme = MonetCompatColorScheme.generateColorSchemeFromSeed(seed = seed, dark = isDark)
-    // Pure black backgrounds are an explicit choice (AMOLED), so the cover only tints accents there
-    if (base.background == Color.Black) {
-        return scheme.copy(
-            background = base.background,
-            surface = base.surface,
-            surfaceContainerLowest = base.surfaceContainerLowest,
-            surfaceContainerLow = base.surfaceContainerLow,
-            surfaceContainer = base.surfaceContainer,
-            surfaceContainerHigh = base.surfaceContainerHigh,
-            surfaceContainerHighest = base.surfaceContainerHighest,
-        )
-    }
-    return scheme
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(seed.toArgb(), hsl)
+    hsl[1] = hsl[1].coerceAtMost(MAX_SEED_SATURATION)
+    val muted = Color(ColorUtils.HSLToColor(hsl))
+    val scheme = MonetCompatColorScheme.generateColorSchemeFromSeed(seed = muted, dark = isDark)
+    return base.copy(
+        primary = scheme.primary,
+        onPrimary = scheme.onPrimary,
+        primaryContainer = scheme.primaryContainer,
+        onPrimaryContainer = scheme.onPrimaryContainer,
+        secondary = scheme.secondary,
+        onSecondary = scheme.onSecondary,
+        secondaryContainer = scheme.secondaryContainer,
+        onSecondaryContainer = scheme.onSecondaryContainer,
+        tertiary = scheme.tertiary,
+        tertiaryContainer = scheme.tertiaryContainer,
+    )
 }
+
+private const val MAX_SEED_SATURATION = 0.35f
 
 @Composable
 private fun ColorScheme.animated(): ColorScheme {

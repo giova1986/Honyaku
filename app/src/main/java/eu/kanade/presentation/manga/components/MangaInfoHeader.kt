@@ -147,7 +147,7 @@ fun MangaInfoBox(
                     )
                 }
                 .blur(36.dp)
-                .alpha(0.55f),
+                .alpha(0.2f),
         )
 
         // Manga & source info
