@@ -405,13 +405,25 @@ class BubblePainter(
         val letterCount = letters.count { it }
         // Letters touching an outline or the art, or a busy background, leave too little to be the text
         if (letterCount < lineArea * MIN_INK) return null
+        var walls = outside
+        var interior: BooleanArray? = null
+        var spared: BooleanArray? = null
         if (!bubble) {
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
         } else {
             val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
             val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
-            addEnclosedLetters(letters, similar, width, height, lineSize)
+            bubbleInside(letters, similar, width, height, lineSize)?.let { found ->
+                walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
+                interior = found.interior
+                // The outline's own stroke, as far in from the outside as it is thick, which drawing again would blur
+                val stroke = found.exterior.copyOf()
+                repeat(max(MIN_STROKE, (lineSize * STROKE_TO_LINE).roundToInt())) {
+                    grow(stroke, BooleanArray(pixels.size), width, height, null)
+                }
+                spared = stroke
+            }
         }
         // The cores of the letters, as their soft edges are blended with the background
         val inkSamples = pixels.filterIndexed { index, _ -> letters[index] }
@@ -425,14 +437,21 @@ class BubblePainter(
         // Grown into the background only, never over an outline: a little for the letters' soft edges, then on
         // through what is still faintly off the background, as the halo a JPEG leaves would show as a ghost
         val mask = letters.copyOf()
-        repeat(GLYPH_GROWTH) { grow(mask, outside, width, height, null) }
+        repeat(GLYPH_GROWTH) { grow(mask, walls, width, height, null) }
         val faint = BooleanArray(pixels.size) { colorDistance(pixels[it], background) >= FAINT_DISTANCE }
-        repeat(FAINT_GROWTH) { grow(mask, outside, width, height, faint) }
+        repeat(FAINT_GROWTH) { grow(mask, walls, width, height, faint) }
         // Letters blurred by upscaling leave a halo wider than the growth reaches, which shows as a grey ghost
         for (index in mask.indices) {
-            if (faint[index] && inLines[index] && !outside[index]) mask[index] = true
+            if (faint[index] && inLines[index] && !walls[index]) mask[index] = true
         }
-        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, outside))
+        // The whole inside of a closed bubble is painted flat, as faint ghosts of the original stay anywhere in it,
+        // all but next to the outline, whose soft edge it keeps
+        interior?.let { inner ->
+            val nearWall = walls.copyOf()
+            repeat(WALL_MARGIN) { grow(nearWall, BooleanArray(pixels.size), width, height, null) }
+            for (index in mask.indices) if (inner[index] && !nearWall[index]) mask[index] = true
+        }
+        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, walls, spared))
         if (!bubble) return Traced(glyphs, ink, null, null)
 
         val inside = BooleanArray(pixels.size) { !outside[it] }
@@ -445,19 +464,37 @@ class BubblePainter(
     }
 
     /**
-     * Adds to [letters] the marks within the bubble that no reader found, such as a line left in the original or
-     * a handwritten one: what isn't [similar] to the bubble's colour, no taller than a line of [lineSize], and
-     * enclosed by its colour without a way out to the region's edge through it. The outline and the art past it
-     * border what lies outside the bubble, so they stay, as does all of it when the region cuts into the bubble.
+     * The [wall] of a bubble, its outline and what joins it, the [interior] it closes in, flat in colour, and the
+     * [exterior] of that colour outside it.
      */
-    private fun addEnclosedLetters(
+    private class BubbleInside(val wall: BooleanArray, val interior: BooleanArray, val exterior: BooleanArray)
+
+    /**
+     * Sorts the marks of a bubble that aren't [similar] to its colour, when its outline closes it in around the
+     * [letters]: those its colour encloses without a way out to the region's edge, no taller than a line of
+     * [lineSize], are letters, such as a line no reader found, while those touching what lies outside the bubble
+     * are its wall, the outline and the art past it, and never letters, even where a line's box reaches them. Null,
+     * leaving [letters] as they are, when the bubble's colour runs on outside it, through a gap in the outline or
+     * where the region cuts into the bubble.
+     */
+    private fun bubbleInside(
         letters: BooleanArray,
         similar: BooleanArray,
         width: Int,
         height: Int,
         lineSize: Float,
-    ) {
+    ): BubbleInside? {
         val exterior = floodFromEdges(BooleanArray(similar.size) { !similar[it] }, width, height)
+        var outward = 0
+        var inward = 0
+        for (index in letters.indices) {
+            if (!letters[index]) continue
+            forEachNeighbour(index, width, height) { next ->
+                if (similar[next]) if (exterior[next]) outward++ else inward++
+            }
+        }
+        if (outward >= inward) return null
+        val wall = BooleanArray(similar.size)
         val seen = BooleanArray(similar.size)
         val queue = IntArray(similar.size)
         for (start in similar.indices) {
@@ -485,10 +522,15 @@ class BubblePainter(
                     }
                 }
             }
-            if (enclosed && bottom - top + 1 <= lineSize * MAX_MARK_TO_LINE) {
-                for (i in 0 until tail) letters[queue[i]] = true
+            when {
+                !enclosed -> for (i in 0 until tail) {
+                    wall[queue[i]] = true
+                    letters[queue[i]] = false
+                }
+                bottom - top + 1 <= lineSize * MAX_MARK_TO_LINE -> for (i in 0 until tail) letters[queue[i]] = true
             }
         }
+        return BubbleInside(wall, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
     }
 
     private inline fun forEachNeighbour(index: Int, width: Int, height: Int, action: (Int) -> Unit) {
@@ -537,9 +579,16 @@ class BubblePainter(
 
     /**
      * The letters on [lines] within [region] that touch the outline, which can't be told from it by colour, grown a
-     * little to take their soft edges, or null when there are too few to matter.
+     * little to take their soft edges, or null when there are too few to matter. What's [spared], the outline's own
+     * stroke when it's known, is left out, as the art drawn again there would blur it.
      */
-    private fun touching(lines: List<Rect>, region: Rect, similar: BooleanArray, outside: BooleanArray): BooleanArray? {
+    private fun touching(
+        lines: List<Rect>,
+        region: Rect,
+        similar: BooleanArray,
+        outside: BooleanArray,
+        spared: BooleanArray?,
+    ): BooleanArray? {
         val width = region.width()
         val height = region.height()
         val touching = BooleanArray(similar.size)
@@ -553,12 +602,12 @@ class BubblePainter(
                 for (x in left until right) {
                     val index = y * width + x
                     area++
-                    if (!similar[index] && outside[index]) touching[index] = true
+                    if (!similar[index] && outside[index] && spared?.get(index) != true) touching[index] = true
                 }
             }
         }
         if (touching.count { it } < area * MIN_TOUCHING) return null
-        repeat(GLYPH_GROWTH) { grow(touching, BooleanArray(similar.size), width, height, null) }
+        repeat(GLYPH_GROWTH) { grow(touching, spared ?: BooleanArray(similar.size), width, height, null) }
         return touching
     }
 
@@ -821,8 +870,11 @@ class BubblePainter(
             canvas.restore()
             outline?.restore(bitmap)
         } else {
+            // Text by a panel's border or an outline would otherwise take a piece of it under the cover
+            val lines = outlineIn(bitmap, shape)
             val radius = min(shape.cover.width(), shape.cover.height()) * CORNER_RATIO
             canvas.drawRoundRect(shape.cover, radius, radius, fill)
+            lines?.restore(bitmap)
         }
         return false
     }
@@ -844,20 +896,22 @@ class BubblePainter(
      * letters stay inside the lines. Null when the cover takes none of it, or the bubble isn't flat enough to tell.
      */
     private fun outlineIn(bitmap: Bitmap, shape: Shape): OutlineGuard? {
-        val bounds = RectF(shape.lines.firstOrNull() ?: return null)
-        shape.lines.forEach { bounds.union(it) }
+        val oval = shape.oval
+        // Text outside a bubble is covered as a whole, which any line running into it is
+        val covers = if (oval != null) shape.lines else listOf(shape.cover)
+        val bounds = RectF(covers.firstOrNull() ?: return null)
+        covers.forEach { bounds.union(it) }
         val region = Rect(
-            floor(bounds.left).toInt() - 1,
-            floor(bounds.top).toInt() - 1,
-            ceil(bounds.right).toInt() + 1,
-            ceil(bounds.bottom).toInt() + 1,
+            floor(bounds.left).toInt() - GUARD_MARGIN,
+            floor(bounds.top).toInt() - GUARD_MARGIN,
+            ceil(bounds.right).toInt() + GUARD_MARGIN,
+            ceil(bounds.bottom).toInt() + GUARD_MARGIN,
         )
         if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return null
         val width = region.width()
         val height = region.height()
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
-        val oval = shape.oval ?: return null
         val mark = BooleanArray(pixels.size) { colorDistance(pixels[it], shape.background) >= SAME_COLOR_DISTANCE }
         val covered = BooleanArray(pixels.size)
         // The outline runs past the oval, while the letters keep inside it
@@ -867,8 +921,8 @@ class BubblePainter(
         for (index in pixels.indices) {
             val x = region.left + index % width + 0.5f
             val y = region.top + index / width + 0.5f
-            covered[index] = shape.lines.any { it.contains(x, y) }
-            rim[index] = !inOval(oval, x, y)
+            covered[index] = covers.any { it.contains(x, y) }
+            rim[index] = oval == null || !inOval(oval, x, y)
             if (!rim[index] && !covered[index]) {
                 inner++
                 if (!mark[index]) flat++
@@ -1239,6 +1293,10 @@ class BubblePainter(
         const val SHAPE_PASSES = 4
         const val SHAPE_SLACK = 1f
         const val MAX_MARK_TO_LINE = 1.6f
+        const val WALL_MARGIN = 2
+        const val GUARD_MARGIN = 2
+        const val MIN_STROKE = 3
+        const val STROKE_TO_LINE = 0.2f
         const val MIN_SPIKY_ROWS = 12
         const val MIN_ZIGZAG = 2.2f
         const val MIN_CAPITAL_LETTERS = 4
