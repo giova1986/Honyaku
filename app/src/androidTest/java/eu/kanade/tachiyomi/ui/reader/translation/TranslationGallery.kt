@@ -89,6 +89,7 @@ class TranslationGallery {
                 }
             }
             val drawn = Chapter.create().copy(id = chapterId, mangaId = 1)
+            BubblePainter.debug = { report.appendLine(it) }
             DRAWN_PAGES.forEachIndexed { page, (name, draw) ->
                 val bytes = drawnPage(draw)
                 val translated = translator.translatePage(

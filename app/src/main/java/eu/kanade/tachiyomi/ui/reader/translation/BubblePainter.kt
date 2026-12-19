@@ -400,11 +400,15 @@ class BubblePainter(
         if (lineArea == 0) return null
 
         // A see-through bubble or one with a gradient has no one colour to paint the letters out with
-        if (bubble && !isFlatBubble(similar, inLines, width, height)) return null
+        if (bubble &&
+            !isFlatBubble(similar, inLines, width, height)
+        ) {
+            return null.also { debug?.invoke("[DEBUG-b7] $region not flat") }
+        }
         val letters = BooleanArray(pixels.size) { !similar[it] && !outside[it] && inLines[it] }
         val letterCount = letters.count { it }
         // Letters touching an outline or the art, or a busy background, leave too little to be the text
-        if (letterCount < lineArea * MIN_INK) return null
+        if (letterCount < lineArea * MIN_INK) return null.also { debug?.invoke("[DEBUG-b7] $region little ink") }
         var walls = outside
         var interior: BooleanArray? = null
         var spared: BooleanArray? = null
@@ -414,7 +418,9 @@ class BubblePainter(
         } else {
             val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
             val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
-            bubbleInside(letters, similar, width, height, lineSize)?.let { found ->
+            bubbleInside(letters, similar, width, height, lineSize).also {
+                debug?.invoke("[DEBUG-b7] $region inside=${it != null}")
+            }?.let { found ->
                 walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
                 interior = found.interior
                 // The outline's own stroke, as far in from the outside as it is thick, which drawing again would blur
@@ -457,9 +463,15 @@ class BubblePainter(
         val inside = BooleanArray(pixels.size) { !outside[it] }
         if (inside.count { it } < pixels.size * MIN_INSIDE_SHARE) return Traced(glyphs, ink, null, null)
         // Lines the inside leaves out would keep their letters and squeeze the translation into the rest
-        if (heldShare(exactLines, region, inside) < MIN_HELD_LINES) return null
+        if (heldShare(exactLines, region, inside) <
+            MIN_HELD_LINES
+        ) {
+            return null.also { debug?.invoke("[DEBUG-b7] $region lines not held") }
+        }
         // An inside that doesn't hold the original letters isn't the bubble's, and would squeeze the translation
-        val outline = outline(inside, letters, region) ?: return null
+        val outline =
+            outline(inside, letters, region) ?: return null.also { debug?.invoke("[DEBUG-b7] $region no outline") }
+        debug?.invoke("[DEBUG-b7] $region traced, closed=${interior != null}")
         return Traced(glyphs, ink, outline.text, outline.silhouette, outline.spiky)
     }
 
@@ -1303,7 +1315,10 @@ class BubblePainter(
     @JvmName("medianOfFloats")
     private fun List<Float>.median(): Float = sorted()[size / 2]
 
-    private companion object {
+    companion object {
+        /** [DEBUG-b7] */
+        @Volatile var debug: ((String) -> Unit)? = null
+
         const val MIN_TEXT_SIZE = 8f
         const val LINE_PADDING = 0.15f
         const val MIN_LINE_PADDING = 2f
