@@ -418,17 +418,28 @@ class BubblePainter(
         } else {
             val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
             val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
-            bubbleInside(letters, similar, width, height, lineSize).also {
-                debug?.invoke("[DEBUG-b7] $region inside=${it != null}")
-            }?.let { found ->
-                walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
+            val found = bubbleInside(letters, similar, width, height, lineSize)
+            debug?.invoke("[DEBUG-b7] $region closed=${found.exterior != null}")
+            walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
+            val exterior = found.exterior
+            if (exterior != null) {
                 interior = found.interior
                 // The outline's own stroke, as far in from the outside as it is thick, which drawing again would blur
-                val stroke = found.exterior.copyOf()
+                val stroke = exterior.copyOf()
                 repeat(max(MIN_STROKE, (lineSize * STROKE_TO_LINE).roundToInt())) {
                     grow(stroke, BooleanArray(pixels.size), width, height, null)
                 }
                 spared = stroke
+            } else {
+                // Where the region cuts into the bubble its colour runs on out of it, so only what lies within the
+                // oval of its box is painted flat, and nothing joined to the outline is drawn again
+                val oval = RectF(0f, 0f, width.toFloat(), height.toFloat()).apply {
+                    inset(width * OUTLINE_INSET, height * OUTLINE_INSET)
+                }
+                interior = BooleanArray(pixels.size) { index ->
+                    found.interior[index] && inOval(oval, index % width + 0.5f, index / width + 0.5f)
+                }
+                spared = found.wall
             }
         }
         // The cores of the letters, as their soft edges are blended with the background
@@ -476,18 +487,17 @@ class BubblePainter(
     }
 
     /**
-     * The [wall] of a bubble, its outline and what joins it, the [interior] it closes in, flat in colour, and the
-     * [exterior] of that colour outside it.
+     * The [wall] of a bubble, its outline and what joins it, the [interior] of its colour around the letters, and
+     * the [exterior] of that colour outside it when the outline closes the bubble in.
      */
-    private class BubbleInside(val wall: BooleanArray, val interior: BooleanArray, val exterior: BooleanArray)
+    private class BubbleInside(val wall: BooleanArray, val interior: BooleanArray, val exterior: BooleanArray?)
 
     /**
-     * Sorts the marks of a bubble that aren't [similar] to its colour, when its outline closes it in around the
-     * [letters]: those its colour encloses without a way out to the region's edge, no taller than a line of
-     * [lineSize], are letters, such as a line no reader found, while those touching what lies outside the bubble
-     * are its wall, the outline and the art past it, and never letters, even where a line's box reaches them. Null,
-     * leaving [letters] as they are, when the bubble's colour runs on outside it, through a gap in the outline or
-     * where the region cuts into the bubble.
+     * Sorts the marks of a bubble that aren't [similar] to its colour. Those taller or much wider than a line of
+     * [lineSize] are its wall, the outline and the art past it, and never [letters], even where a line's box
+     * reaches them. When the outline closes the bubble in around the letters, those touching what lies outside it
+     * are wall too, and the small ones its colour encloses are letters, such as a line no reader found. The
+     * bubble's colour runs on out of it through a gap in the outline or where the region cuts into the bubble.
      */
     private fun bubbleInside(
         letters: BooleanArray,
@@ -495,7 +505,7 @@ class BubblePainter(
         width: Int,
         height: Int,
         lineSize: Float,
-    ): BubbleInside? {
+    ): BubbleInside {
         val exterior = floodFromEdges(BooleanArray(similar.size) { !similar[it] }, width, height)
         var outward = 0
         var inward = 0
@@ -505,7 +515,9 @@ class BubblePainter(
                 if (similar[next]) if (exterior[next]) outward++ else inward++
             }
         }
-        if (outward >= inward) return null
+        val closed = outward < inward
+        // Read before the letters change, as where the bubble's colour starts around them
+        val seeds = letters.copyOf()
         val wall = BooleanArray(similar.size)
         val seen = BooleanArray(similar.size)
         val queue = IntArray(similar.size)
@@ -518,12 +530,16 @@ class BubblePainter(
             var enclosed = true
             var top = height
             var bottom = -1
+            var left = width
+            var right = -1
             while (head < tail) {
                 val index = queue[head++]
                 val x = index % width
                 val y = index / width
                 top = min(top, y)
                 bottom = max(bottom, y)
+                left = min(left, x)
+                right = max(right, x)
                 if (x == 0 || y == 0 || x == width - 1 || y == height - 1) enclosed = false
                 forEachNeighbour(index, width, height) { next ->
                     if (similar[next]) {
@@ -534,15 +550,38 @@ class BubblePainter(
                     }
                 }
             }
+            val large = bottom - top + 1 > lineSize * MAX_MARK_TO_LINE || right - left + 1 > lineSize * MAX_MARK_WIDTH
             when {
-                !enclosed -> for (i in 0 until tail) {
+                large || (closed && !enclosed) -> for (i in 0 until tail) {
                     wall[queue[i]] = true
                     letters[queue[i]] = false
                 }
-                bottom - top + 1 <= lineSize * MAX_MARK_TO_LINE -> for (i in 0 until tail) letters[queue[i]] = true
+                closed -> for (i in 0 until tail) letters[queue[i]] = true
             }
         }
-        return BubbleInside(wall, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
+        if (closed) return BubbleInside(wall, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
+        // The bubble's colour reached from around the letters
+        val interior = BooleanArray(similar.size)
+        var tail = 0
+        for (index in seeds.indices) {
+            if (!seeds[index] || wall[index]) continue
+            forEachNeighbour(index, width, height) { next ->
+                if (similar[next] && !interior[next]) {
+                    interior[next] = true
+                    queue[tail++] = next
+                }
+            }
+        }
+        var head = 0
+        while (head < tail) {
+            forEachNeighbour(queue[head++], width, height) { next ->
+                if (similar[next] && !interior[next]) {
+                    interior[next] = true
+                    queue[tail++] = next
+                }
+            }
+        }
+        return BubbleInside(wall, interior, null)
     }
 
     private inline fun forEachNeighbour(index: Int, width: Int, height: Int, action: (Int) -> Unit) {
@@ -1331,6 +1370,7 @@ class BubblePainter(
         const val SHAPE_SLACK = 1f
         const val MAX_MARK_TO_LINE = 1.6f
         const val WALL_MARGIN = 2
+        const val MAX_MARK_WIDTH = 10f
         const val GUARD_MARGIN = 2
         const val MIN_STROKE = 3
         const val STROKE_TO_LINE = 0.2f
