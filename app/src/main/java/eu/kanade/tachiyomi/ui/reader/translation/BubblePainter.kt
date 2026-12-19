@@ -766,7 +766,8 @@ class BubblePainter(
             }
             return turns
         }
-        return turns(lefts) + turns(rights) >= MIN_SPIKE_TURNS
+        // A round bubble's tail, or a neighbour it touches, turns one side back a couple of times too
+        return min(turns(lefts), turns(rights)) >= MIN_SPIKE_TURNS
     }
 
     private fun ovalSilhouette(oval: RectF) = Silhouette { top, bottom ->
@@ -1320,7 +1321,7 @@ class BubblePainter(
         const val STROKE_TO_LINE = 0.2f
         const val MIN_SPIKY_ROWS = 12
         const val SPIKE_DEPTH = 0.03f
-        const val MIN_SPIKE_TURNS = 4
+        const val MIN_SPIKE_TURNS = 3
         const val MIN_CAPITAL_LETTERS = 4
         const val CAPITAL_SHARE = 0.9f
         const val MIN_SLANT = 4f
