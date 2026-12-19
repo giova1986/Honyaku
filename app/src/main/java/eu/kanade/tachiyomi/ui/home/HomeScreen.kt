@@ -20,7 +20,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -40,6 +39,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -66,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,13 +83,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import eu.kanade.presentation.components.EReaderOfferDialog
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
@@ -217,17 +209,12 @@ fun HomeScreen() {
             TabContent(tabNavigator)
         }
     } else {
-        val hazeState = rememberHazeState()
         Scaffold(
-            bottomBar = { FloatingDock(visible = dockVisible, tabNavigator = tabNavigator, hazeState = hazeState) },
+            bottomBar = { Dock(visible = dockVisible, tabNavigator = tabNavigator) },
             contentWindowInsets = WindowInsets(0),
         ) { contentPadding ->
-            // Tabs draw behind the floating dock and pad their lists instead, so covers scroll under it
-            Box(
-                modifier = Modifier
-                    .consumeWindowInsets(contentPadding)
-                    .hazeSource(hazeState),
-            ) {
+            // Tabs draw behind the dock and pad their lists instead, so covers scroll under its rounded corners
+            Box(modifier = Modifier.consumeWindowInsets(contentPadding)) {
                 CompositionLocalProvider(
                     LocalFloatingBottomBarPadding provides contentPadding.calculateBottomPadding(),
                 ) {
@@ -263,45 +250,30 @@ fun HomeScreen() {
 }
 
 /**
- * Phone navigation as a floating pill, matching the floating selection bars and reader toolbar.
+ * Phone navigation: a bar with rounded top corners where only the open tab shows its name, in a filled pill.
  */
 @Composable
-private fun FloatingDock(
+private fun Dock(
     visible: Boolean,
     tabNavigator: Navigator,
-    hazeState: HazeState,
 ) {
-    val colors = MaterialTheme.colorScheme
-    // Frosted glass over whatever scrolls beneath; Haze falls back to a plain tint before Android 12
-    val glass = remember(colors) {
-        HazeBlurStyle {
-            blurRadius(24.dp)
-            backgroundColor(colors.surface)
-            colorEffects(listOf(HazeColorEffect.tint(colors.surfaceContainerHigh.copy(alpha = 0.72f))))
-            noiseFactor(0f)
-        }
-    }
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
     ) {
         Surface(
-            modifier = Modifier
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
-                .fillMaxWidth(),
-            shape = CircleShape,
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
-            shadowElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Row(
                 modifier = Modifier
-                    .hazeBlur(HazeInput.Sources(hazeState), glass)
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                     .selectableGroup()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 TABS.fastForEach { DockItem(it, tabNavigator) }
             }
@@ -319,18 +291,13 @@ private fun RowScope.DockItem(
     val options = tab.options(selected)
     val badge = tabBadge(tab)
     val colors = MaterialTheme.colorScheme
-    val weight by animateFloatAsState(
-        targetValue = if (selected) 2.4f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "dockItemWeight",
-    )
     val indicatorColor by animateColorAsState(
-        targetValue = if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
+        targetValue = if (selected) colors.primary else colors.primary.copy(alpha = 0f),
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "dockIndicatorColor",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        targetValue = if (selected) colors.onPrimary else colors.onSurfaceVariant,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "dockContentColor",
     )
@@ -344,11 +311,11 @@ private fun RowScope.DockItem(
         label = "dockItemPress",
     )
 
-    // Only the open tab spells out its name, so the dock stays one slim pill
+    // fill = false: the open tab's pill takes only the room its name needs, never the other icons'
     Row(
         modifier = Modifier
-            .weight(weight)
-            .height(48.dp)
+            .weight(1f, fill = false)
+            .height(44.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -372,7 +339,8 @@ private fun RowScope.DockItem(
                     }
                 },
             )
-            .semantics { contentDescription = options.title },
+            .semantics { contentDescription = options.title }
+            .padding(start = if (selected) 14.dp else 8.dp, end = if (selected) 18.dp else 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

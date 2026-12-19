@@ -310,7 +310,6 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.bundles.markdown)
     implementation(libs.materialKolor)
-    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
 
     // On-device OCR and translation of pages
     implementation(libs.bundles.mlkit)
