@@ -918,7 +918,12 @@ class PageTranslator(
         val bubbles = regions.filter { it.isBubble }
         val placed = translations.map { translation ->
             if (translation.soundEffect) return@map translation
+            // Text mostly out of a bubble, its middle too, is another bubble's beside it, often one not found
             val bubble = bubbles
+                .filter {
+                    it.bounds.contains(translation.bounds.centerX(), translation.bounds.centerY()) ||
+                        overlap(translation.bounds, it.bounds) >= MIN_OUTSIDE_OVERLAP
+                }
                 .maxByOrNull { overlap(translation.bounds, it.bounds) }
                 ?.takeIf { overlap(translation.bounds, it.bounds) >= MIN_BUBBLE_OVERLAP }
             translation.copy(bubble = bubble?.bounds)
@@ -950,6 +955,7 @@ class PageTranslator(
 
         /** Gemini's box of a line cut by a panel's border or set big in a bubble's corner reaches out of it. */
         const val MIN_BUBBLE_OVERLAP = 0.3f
+        const val MIN_OUTSIDE_OVERLAP = 0.6f
         const val MAX_ERRORS = 20
         const val MAX_CAUSES = 4
         const val MAX_FRAMES = 8
@@ -965,7 +971,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p15"
+        const val PAINTING = "p16"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }

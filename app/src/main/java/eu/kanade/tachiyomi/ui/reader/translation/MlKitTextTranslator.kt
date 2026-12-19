@@ -238,9 +238,13 @@ class MlKitTextTranslator : Closeable {
         val byRegion = lines.groupBy { line -> regions.maxByOrNull { overlap(line.bounds, it.bounds) } }
         return byRegion.flatMap { (region, members) ->
             // A bubble's box often stops short of its outline, as where a bubble runs over a panel's border, and a
-            // line it cuts left out would be translated twice, once more as loose text covered over the art
-            val minOverlap = if (region?.isBubble == true) MIN_BUBBLE_OVERLAP else MIN_OVERLAP
-            val inRegion = members.filter { region != null && overlap(it.bounds, region.bounds) >= minOverlap }
+            // line it cuts left out would be translated twice, once more as loose text covered over the art,
+            // unless its middle lies out of the box too, as a line of another bubble beside it does
+            val inRegion = members.filter { line ->
+                val share = if (region == null) 0f else overlap(line.bounds, region.bounds)
+                val centred = region?.bounds?.contains(line.bounds.centerX(), line.bounds.centerY()) == true
+                share >= MIN_OVERLAP || (region?.isBubble == true && centred && share >= MIN_BUBBLE_OVERLAP)
+            }
             val outside = members - inRegion.toSet()
             val grouped = if (region != null && inRegion.isNotEmpty()) {
                 val bounds = Rect(inRegion.first().bounds).apply { inRegion.forEach { union(it.bounds) } }
