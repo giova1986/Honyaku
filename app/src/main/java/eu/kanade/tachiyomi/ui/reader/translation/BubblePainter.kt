@@ -71,29 +71,33 @@ class BubblePainter(
         val dialoguePaint = textPaint(locale, style.typeface)
         val captionPaint = textPaint(locale, captionTypeface)
         val paints = tones.map { if (it == Tone.CAPTION) captionPaint else dialoguePaint }
-        val hyphenated = BooleanArray(translations.size)
-        val fitted = shapes.mapIndexed { index, shape ->
-            shape ?: return@mapIndexed null
-            paints[index].style(tones[index])
-            val fit = { hyphenate: Boolean ->
+        val fits = { index: Int, hyphenate: Boolean ->
+            shapes[index]?.let { shape ->
+                paints[index].style(tones[index])
                 fitSize(texts[index], paints[index], shape.text, shape.silhouette, alignmentOf(tones[index]), hyphenate)
             }
-            val whole = fit(false)
-            val broken = fit(true)
-            // Letterers rather set a word a little smaller than break it, as in "guar-da" with room left
-            if (whole >= broken * MIN_UNHYPHENATED_SIZE) {
-                whole
-            } else {
-                hyphenated[index] = true
-                broken
-            }
         }
+        val broken = translations.indices.map { fits(it, true) }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
-        val dialogue = fitted.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
+        val dialogue = broken.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
         val pageSize = dialogue.takeIf { it.isNotEmpty() }?.median()?.div(bitmap.width)
         val size = listOfNotNull(pageSize, chapterSize).minOrNull()
             ?.let { min(it * PAGE_SIZE_SLACK, MAX_TEXT_SIZE_TO_WIDTH) * bitmap.width }
             ?: Float.MAX_VALUE
+        val hyphenated = BooleanArray(translations.size)
+        val fitted = broken.mapIndexed { index, brokenSize ->
+            brokenSize ?: return@mapIndexed null
+            val cap = size * scaleOf(tones[index])
+            val whole = fits(index, false)!!
+            // Letterers rather set a word a little smaller than break it, as in "guar-da" with room left, and the
+            // page's size often leaves no difference at all
+            if (min(whole, cap) >= min(brokenSize, cap) * MIN_UNHYPHENATED_SIZE) {
+                whole
+            } else {
+                hyphenated[index] = true
+                brokenSize
+            }
+        }
         val canvas = Canvas(bitmap)
         translations.forEachIndexed { index, translation ->
             val shape = shapes[index]
@@ -108,12 +112,7 @@ class BubblePainter(
             }
             val onArt = erase(bitmap, canvas, shape)
             val tone = tones[index]
-            val scale = when (tone) {
-                Tone.SHOUT -> SHOUT_SCALE
-                Tone.WHISPER -> WHISPER_SCALE
-                else -> 1f
-            }
-            val textSize = min(fitted[index]!!, size * scale).coerceAtLeast(MIN_TEXT_SIZE)
+            val textSize = min(fitted[index]!!, size * scaleOf(tone)).coerceAtLeast(MIN_TEXT_SIZE)
             letter(bitmap, canvas, shape, texts[index], textSize, paints[index], tone, onArt, hyphenated[index])
         }
         return pageSize
@@ -132,6 +131,12 @@ class BubblePainter(
             original.length > 2 && original.first() in "(（" && original.last() in ")）" -> Tone.THOUGHT
             else -> Tone.SPEECH
         }
+    }
+
+    private fun scaleOf(tone: Tone): Float = when (tone) {
+        Tone.SHOUT -> SHOUT_SCALE
+        Tone.WHISPER -> WHISPER_SCALE
+        else -> 1f
     }
 
     /** Whether [original] is lettered in capitals, as most English comics are, which the translation then follows. */
@@ -971,7 +976,11 @@ class BubblePainter(
         val area = shape.text
         var lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
         // The page's size breaks the lines elsewhere than the size the text was fitted at, which may reach the outline
-        while (!withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) && paint.textSize > MIN_TEXT_SIZE) {
+        // or cut a word where a narrow line can't hold it
+        while (
+            paint.textSize > MIN_TEXT_SIZE &&
+            !(withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) && keepsWords(lettering, text, paint))
+        ) {
             paint.textSize = max(MIN_TEXT_SIZE, paint.textSize * SHRINK_STEP)
             lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
         }
