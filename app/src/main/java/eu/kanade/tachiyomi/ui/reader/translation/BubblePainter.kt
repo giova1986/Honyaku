@@ -731,27 +731,42 @@ class BubblePainter(
             }
             if (right <= left) text.centerX() to text.centerX() else left to right
         }
-        return Outline(text, silhouette, isSpiky(lefts, rights, rows))
+        return Outline(text, silhouette, isSpiky(lefts, rights, rows, width))
     }
 
     private class Outline(val text: RectF, val silhouette: Silhouette, val spiky: Boolean)
 
     /**
-     * Whether the sides of an outline that spans [lefts] to [rights] on [rows] zigzag, as a shouted bubble's spikes
-     * do, rather than go out and back in once as a round one's.
+     * Whether the sides of an outline that spans [lefts] to [rights] on [rows], [width] wide, turn back and forth
+     * as a shouted bubble's spikes do, rather than go out and back in once as a round one's.
      */
-    private fun isSpiky(lefts: IntArray, rights: IntArray, rows: List<Int>): Boolean {
-        fun zigzag(sides: IntArray): Float {
-            var travelled = 0
-            var previous = -1
+    private fun isSpiky(lefts: IntArray, rights: IntArray, rows: List<Int>, width: Int): Boolean {
+        if (rows.size < MIN_SPIKY_ROWS) return false
+        val step = width * SPIKE_DEPTH
+        fun turns(sides: IntArray): Int {
+            var turns = 0
+            var direction = 0
+            var extreme = sides[rows.first()]
             for (y in rows) {
-                if (previous >= 0 && y == previous + 1) travelled += abs(sides[y] - sides[previous])
-                previous = y
+                val side = sides[y]
+                when {
+                    direction >= 0 && side < extreme - step -> {
+                        if (direction > 0) turns++
+                        direction = -1
+                        extreme = side
+                    }
+                    direction <= 0 && side > extreme + step -> {
+                        if (direction < 0) turns++
+                        direction = 1
+                        extreme = side
+                    }
+                    direction > 0 -> extreme = max(extreme, side)
+                    direction < 0 -> extreme = min(extreme, side)
+                }
             }
-            val reach = rows.maxOf { sides[it] } - rows.minOf { sides[it] }
-            return travelled.toFloat() / (2 * reach + 1)
+            return turns
         }
-        return rows.size >= MIN_SPIKY_ROWS && (zigzag(lefts) + zigzag(rights)) / 2 >= MIN_ZIGZAG
+        return turns(lefts) + turns(rights) >= MIN_SPIKE_TURNS
     }
 
     private fun ovalSilhouette(oval: RectF) = Silhouette { top, bottom ->
@@ -1033,7 +1048,10 @@ class BubblePainter(
         // or cut a word where a narrow line can't hold it
         while (
             paint.textSize > MIN_TEXT_SIZE &&
-            !(withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) && keepsWords(lettering, text, paint))
+            !(
+                withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) &&
+                    keepsWords(lettering, text, paint, hyphenate)
+                )
         ) {
             paint.textSize = max(MIN_TEXT_SIZE, paint.textSize * SHRINK_STEP)
             lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
@@ -1146,7 +1164,7 @@ class BubblePainter(
             paint.textSize = (low + high) / 2
             val lettering = layout(text, paint, area, silhouette, alignment, hyphenate)
             val fits = lettering.layout.height <= area.height() &&
-                keepsWords(lettering, text, paint) &&
+                keepsWords(lettering, text, paint, hyphenate) &&
                 withinShape(lettering, area, silhouette, alignment)
             if (fits) low = paint.textSize else high = paint.textSize
         }
@@ -1220,14 +1238,17 @@ class BubblePainter(
     }
 
     /**
-     * Whether every line of [lettering] ends between words or where a word hyphenates. A word is only cut without a
-     * hyphen when it's wider than the lines it's on, so a cut word that would fit one of them was hyphenated.
+     * Whether every line of [lettering] ends between words or, when it may [hyphenate], where a word hyphenates. A
+     * word is only cut without a hyphen when it's wider than the lines it's on, so a cut word that would fit one of
+     * them was hyphenated.
      */
-    private fun keepsWords(lettering: Lettering, text: String, paint: TextPaint): Boolean {
+    private fun keepsWords(lettering: Lettering, text: String, paint: TextPaint, hyphenate: Boolean): Boolean {
         val layout = lettering.layout
         return (0 until layout.lineCount - 1).all { line ->
             val end = layout.getLineEnd(line)
-            if (text[end - 1].isWhitespace() || text[end].isWhitespace()) return@all true
+            if (text[end - 1].isWhitespace() || text[end].isWhitespace() || text[end - 1] == '-') return@all true
+            // Without hyphenation, any word cut was cut without a hyphen
+            if (!hyphenate) return@all false
             var start = end
             while (start > 0 && !text[start - 1].isWhitespace()) start--
             var stop = end
@@ -1298,7 +1319,8 @@ class BubblePainter(
         const val MIN_STROKE = 3
         const val STROKE_TO_LINE = 0.2f
         const val MIN_SPIKY_ROWS = 12
-        const val MIN_ZIGZAG = 2.2f
+        const val SPIKE_DEPTH = 0.03f
+        const val MIN_SPIKE_TURNS = 4
         const val MIN_CAPITAL_LETTERS = 4
         const val CAPITAL_SHARE = 0.9f
         const val MIN_SLANT = 4f
