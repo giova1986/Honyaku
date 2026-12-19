@@ -297,6 +297,10 @@ class BubblePainter(
         if (!bubble) {
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
+        } else {
+            val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
+            val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
+            addEnclosedLetters(letters, similar, width, height, lineSize)
         }
         // The cores of the letters, as their soft edges are blended with the background
         val inkSamples = pixels.filterIndexed { index, _ -> letters[index] }
@@ -327,6 +331,61 @@ class BubblePainter(
         // An inside that doesn't hold the original letters isn't the bubble's, and would squeeze the translation
         val (text, silhouette) = outline(inside, letters, region) ?: return null
         return Traced(glyphs, ink, text, silhouette)
+    }
+
+    /**
+     * Adds to [letters] the marks within the bubble that no reader found, such as a line left in the original or
+     * a handwritten one: what isn't [similar] to the bubble's colour, no taller than a line of [lineSize], and
+     * enclosed by its colour without a way out to the region's edge through it. The outline and the art past it
+     * border what lies outside the bubble, so they stay, as does all of it when the region cuts into the bubble.
+     */
+    private fun addEnclosedLetters(
+        letters: BooleanArray,
+        similar: BooleanArray,
+        width: Int,
+        height: Int,
+        lineSize: Float,
+    ) {
+        val exterior = floodFromEdges(BooleanArray(similar.size) { !similar[it] }, width, height)
+        val seen = BooleanArray(similar.size)
+        val queue = IntArray(similar.size)
+        for (start in similar.indices) {
+            if (similar[start] || seen[start]) continue
+            seen[start] = true
+            queue[0] = start
+            var tail = 1
+            var head = 0
+            var enclosed = true
+            var top = height
+            var bottom = -1
+            while (head < tail) {
+                val index = queue[head++]
+                val x = index % width
+                val y = index / width
+                top = min(top, y)
+                bottom = max(bottom, y)
+                if (x == 0 || y == 0 || x == width - 1 || y == height - 1) enclosed = false
+                forEachNeighbour(index, width, height) { next ->
+                    if (similar[next]) {
+                        if (exterior[next]) enclosed = false
+                    } else if (!seen[next]) {
+                        seen[next] = true
+                        queue[tail++] = next
+                    }
+                }
+            }
+            if (enclosed && bottom - top + 1 <= lineSize * MAX_MARK_TO_LINE) {
+                for (i in 0 until tail) letters[queue[i]] = true
+            }
+        }
+    }
+
+    private inline fun forEachNeighbour(index: Int, width: Int, height: Int, action: (Int) -> Unit) {
+        val x = index % width
+        if (x > 0) action(index - 1)
+        if (x < width - 1) action(index + 1)
+        if (index >= width) action(index - width)
+        if (index < width * (height - 1)) action(index + width)
     }
 
     /** The share of the pixels of [lines] that lie [inside], a grid covering [region]. */
@@ -916,6 +975,7 @@ class BubblePainter(
         const val CORNER_RATIO = 0.2f
         const val MAX_SAMPLES = 2000f
         const val SHAPE_PASSES = 2
+        const val MAX_MARK_TO_LINE = 1.6f
         const val SOUND_EFFECT_OUTLINE = 0.18f
         const val LABEL_SIZE_TO_WIDTH = 0.028f
         const val LABEL_PADDING = 0.3f
