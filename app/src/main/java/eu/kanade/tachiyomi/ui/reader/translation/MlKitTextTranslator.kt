@@ -237,7 +237,10 @@ class MlKitTextTranslator : Closeable {
     private fun group(lines: List<Line>, regions: List<TextRegion>, source: TranslationSource): List<TranslatedText> {
         val byRegion = lines.groupBy { line -> regions.maxByOrNull { overlap(line.bounds, it.bounds) } }
         return byRegion.flatMap { (region, members) ->
-            val inRegion = members.filter { region != null && overlap(it.bounds, region.bounds) >= MIN_OVERLAP }
+            // A bubble's box often stops short of its outline, as where a bubble runs over a panel's border, and a
+            // line it cuts left out would be translated twice, once more as loose text covered over the art
+            val minOverlap = if (region?.isBubble == true) MIN_BUBBLE_OVERLAP else MIN_OVERLAP
+            val inRegion = members.filter { region != null && overlap(it.bounds, region.bounds) >= minOverlap }
             val outside = members - inRegion.toSet()
             val grouped = if (region != null && inRegion.isNotEmpty()) {
                 val bounds = Rect(inRegion.first().bounds).apply { inRegion.forEach { union(it.bounds) } }
@@ -287,6 +290,7 @@ class MlKitTextTranslator : Closeable {
 
     private companion object {
         const val MIN_OVERLAP = 0.5f
+        const val MIN_BUBBLE_OVERLAP = 0.25f
 
         /** Past these, a page holds more empty bubbles than missed text, and reading each costs time. */
         const val MAX_SECOND_LOOKS = 12

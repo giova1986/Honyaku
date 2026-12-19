@@ -911,16 +911,32 @@ class PageTranslator(
     }
 
     /**
-     * [translations] each in the bubble of [regions] that holds it, as Gemini's boxes are only around the text.
+     * [translations] each in the bubble of [regions] that holds it, as Gemini's boxes are only around the text, and
+     * those of one bubble joined in reading order, as each lettered on its own would overlap the others.
      */
     private fun inBubbles(translations: List<TranslatedText>, regions: List<TextRegion>): List<TranslatedText> {
         val bubbles = regions.filter { it.isBubble }
-        return translations.map { translation ->
+        val placed = translations.map { translation ->
             if (translation.soundEffect) return@map translation
             val bubble = bubbles
                 .maxByOrNull { overlap(translation.bounds, it.bounds) }
                 ?.takeIf { overlap(translation.bounds, it.bounds) >= MIN_BUBBLE_OVERLAP }
             translation.copy(bubble = bubble?.bounds)
+        }
+        val byBubble = placed.filter { it.bubble != null }.groupBy { it.bubble }
+        return placed.mapNotNull { translation ->
+            val shared = byBubble[translation.bubble ?: return@mapNotNull translation].orEmpty()
+            if (shared.size < 2) return@mapNotNull translation
+            if (translation !== shared.first()) return@mapNotNull null
+            val ordered = shared.sortedBy { it.bounds.top }
+            ordered.first().copy(
+                bounds = Rect(ordered.first().bounds).apply { ordered.forEach { union(it.bounds) } },
+                text = ordered.joinToString(" ") { it.text },
+                original = ordered.joinToString("\n") { it.original },
+                lines = ordered.flatMap { it.lines },
+                note = ordered.map { it.note }.filter { it.isNotBlank() }.joinToString(" "),
+                tone = ordered.firstOrNull { it.tone != Tone.SPEECH }?.tone ?: Tone.SPEECH,
+            )
         }
     }
 
@@ -931,7 +947,9 @@ class PageTranslator(
         /** Fewer lines than this hold nothing to make consistent. */
         const val MIN_REVIEW_LINES = 4
         const val MAX_SAVED_BYTES = 500L * 1024 * 1024
-        const val MIN_BUBBLE_OVERLAP = 0.6f
+
+        /** Gemini's box of a line cut by a panel's border or set big in a bubble's corner reaches out of it. */
+        const val MIN_BUBBLE_OVERLAP = 0.3f
         const val MAX_ERRORS = 20
         const val MAX_CAUSES = 4
         const val MAX_FRAMES = 8
