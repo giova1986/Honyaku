@@ -15,6 +15,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -108,7 +109,7 @@ class MlKitTextTranslator : Closeable {
                     crop.left + ceil(box.right / scale).toInt(),
                     crop.top + ceil(box.bottom / scale).toInt(),
                 )
-                Line(bounds, line.text, 0)
+                Line(bounds, line.text, 0, angleOf(line))
             }
         } finally {
             if (image !== part) image.recycle()
@@ -205,7 +206,7 @@ class MlKitTextTranslator : Closeable {
                 block.lines.mapNotNullTo(lines) { line ->
                     val bounds = line.boundingBox ?: return@mapNotNullTo null
                     if (line.text.none(Char::isLetter)) return@mapNotNullTo null
-                    Line(Rect(bounds).apply { offset(0, tile.top) }, line.text, blockId)
+                    Line(Rect(bounds).apply { offset(0, tile.top) }, line.text, blockId, angleOf(line))
                 }
             }
         }
@@ -247,6 +248,7 @@ class MlKitTextTranslator : Closeable {
                         text = text,
                         lines = inRegion.map { it.bounds },
                         bubble = region.bounds.takeIf { region.isBubble },
+                        angle = inRegion.map { it.angle }.sorted()[inRegion.size / 2],
                     ),
                 )
             } else {
@@ -258,6 +260,7 @@ class MlKitTextTranslator : Closeable {
                     bounds = bounds,
                     text = block.joinToString(source.lineSeparator) { it.text },
                     lines = block.map { it.bounds },
+                    angle = block.map { it.angle }.sorted()[block.size / 2],
                 )
             }
         }
@@ -271,7 +274,16 @@ class MlKitTextTranslator : Closeable {
         return if (vertical) lines.sortedByDescending { it.bounds.right } else lines.sortedBy { it.bounds.top }
     }
 
-    private data class Line(val bounds: Rect, val text: String, val blockId: Int)
+    /** How far [line] is turned clockwise, in degrees, from the top edge of its corners. */
+    private fun angleOf(line: Text.Line): Float {
+        val corners = line.cornerPoints ?: return 0f
+        if (corners.size < 2) return 0f
+        val dx = (corners[1].x - corners[0].x).toDouble()
+        val dy = (corners[1].y - corners[0].y).toDouble()
+        return Math.toDegrees(atan2(dy, dx)).toFloat()
+    }
+
+    private data class Line(val bounds: Rect, val text: String, val blockId: Int, val angle: Float = 0f)
 
     private companion object {
         const val MIN_OVERLAP = 0.5f

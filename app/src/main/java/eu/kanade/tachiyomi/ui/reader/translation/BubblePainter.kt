@@ -59,11 +59,15 @@ class BubblePainter(
         val locale = Locale.forLanguageTag(language)
         val texts = translations.map {
             val text = withoutAddedEmoji(it.text, it.original)
-            if (style.uppercase && !it.soundEffect) text.uppercase(locale) else text
+            if ((style.uppercase || isCapitals(it.original)) && !it.soundEffect) text.uppercase(locale) else text
         }
-        val tones = translations.map(::toneOf)
         // Worked out before painting, as a painted bubble may border the next one
         val shapes = translations.map { if (it.soundEffect) null else shapeOf(bitmap, it) }
+        // A spiky bubble is a shout whatever the engine said, as the reader sees it as one
+        val tones = translations.mapIndexed { index, translation ->
+            val tone = toneOf(translation)
+            if (tone == Tone.SPEECH && shapes[index]?.spiky == true) Tone.SHOUT else tone
+        }
         val dialoguePaint = textPaint(locale, style.typeface)
         val captionPaint = textPaint(locale, captionTypeface)
         val paints = tones.map { if (it == Tone.CAPTION) captionPaint else dialoguePaint }
@@ -110,7 +114,7 @@ class BubblePainter(
                 else -> 1f
             }
             val textSize = min(fitted[index]!!, size * scale).coerceAtLeast(MIN_TEXT_SIZE)
-            letter(canvas, shape, texts[index], textSize, paints[index], tone, onArt, hyphenated[index])
+            letter(bitmap, canvas, shape, texts[index], textSize, paints[index], tone, onArt, hyphenated[index])
         }
         return pageSize
     }
@@ -128,6 +132,13 @@ class BubblePainter(
             original.length > 2 && original.first() in "(（" && original.last() in ")）" -> Tone.THOUGHT
             else -> Tone.SPEECH
         }
+    }
+
+    /** Whether [original] is lettered in capitals, as most English comics are, which the translation then follows. */
+    private fun isCapitals(original: String): Boolean {
+        val letters = original.filter { it in 'A'..'Z' || it in 'a'..'z' }
+        return letters.length >= MIN_CAPITAL_LETTERS &&
+            letters.count(Char::isUpperCase) >= letters.length * CAPITAL_SHARE
     }
 
     /** Shouts in bold and thoughts slanted, as letterers set them, whatever the font has. */
@@ -175,6 +186,8 @@ class BubblePainter(
         val lines: List<RectF>,
         val clip: RectF?,
         val square: Boolean,
+        val spiky: Boolean = false,
+        val angle: Float = 0f,
     )
 
     /**
@@ -214,6 +227,7 @@ class BubblePainter(
                 lines = inOval,
                 clip = clip,
                 square = traced == null && isSquare(bitmap, oval, background),
+                spiky = traced?.spiky == true,
             )
         }
 
@@ -234,10 +248,11 @@ class BubblePainter(
             ceil(area.bottom).toInt(),
         )
         val traced = trace(bitmap, region, background, lines, bubble = false, emptyList())
+        val angle = translation.angle.takeIf { abs(it) in MIN_SLANT..MAX_SLANT } ?: 0f
         return Shape(
             background = background,
-            ink = inkOf(traced?.ink, background),
-            text = area,
+            ink = inkOf(traced?.ink ?: inkOn(bitmap, translation.lines, background), background),
+            text = unturned(area, angle) ?: area,
             silhouette = null,
             glyphs = traced?.glyphs,
             cover = area,
@@ -245,10 +260,89 @@ class BubblePainter(
             lines = lines,
             clip = null,
             square = true,
+            angle = if (unturned(area, angle) != null) angle else 0f,
         )
     }
 
-    private class Traced(val glyphs: Glyphs, val ink: Int, val text: RectF?, val silhouette: Silhouette?)
+    /**
+     * The box, around the centre of [area], that turned by [angle] degrees has [area] as its bounds: where text at
+     * that slant goes. Null when there is none, as for a slant near a diagonal.
+     */
+    private fun unturned(area: RectF, angle: Float): RectF? {
+        if (angle == 0f) return null
+        val radians = Math.toRadians(abs(angle).toDouble())
+        val cos = kotlin.math.cos(radians).toFloat()
+        val sin = kotlin.math.sin(radians).toFloat()
+        val denominator = cos * cos - sin * sin
+        if (denominator <= 0f) return null
+        val width = (area.width() * cos - area.height() * sin) / denominator
+        val height = (area.height() * cos - area.width() * sin) / denominator
+        if (width < MIN_REGION_SIDE || height < MIN_REGION_SIDE) return null
+        return RectF(
+            area.centerX() - width / 2,
+            area.centerY() - height / 2,
+            area.centerX() + width / 2,
+            area.centerY() + height / 2,
+        )
+    }
+
+    /**
+     * The colour of the original letters on [lines] of [bitmap] over the art: the cores of what differs most from
+     * the [background] around them, or null when nothing does.
+     */
+    private fun inkOn(bitmap: Bitmap, lines: List<Rect>, background: Int): Int? {
+        val samples = mutableListOf<Int>()
+        lines.forEach { line ->
+            val bounds = Rect(line)
+            if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return@forEach
+            val step = max(1, sqrt(bounds.width() * bounds.height() / MAX_SAMPLES).toInt())
+            for (y in bounds.top until bounds.bottom step step) {
+                for (x in bounds.left until bounds.right step step) samples += bitmap.getPixel(x, y)
+            }
+        }
+        val cores = samples
+            .filter { colorDistance(it, background) >= SAME_COLOR_DISTANCE }
+            .sortedByDescending { colorDistance(it, background) }
+            .let { it.take(it.size / 2) }
+        if (cores.isEmpty()) return null
+        return Color.rgb(
+            cores.map(Color::red).median(),
+            cores.map(Color::green).median(),
+            cores.map(Color::blue).median(),
+        )
+    }
+
+    /**
+     * Whether letters in [ink] over [area] of [bitmap] need a halo to be read: where enough of what's behind them is
+     * too close to the ink, as on busy art.
+     */
+    private fun needsHalo(bitmap: Bitmap, area: RectF, ink: Int): Boolean {
+        val bounds =
+            Rect(floor(area.left).toInt(), floor(area.top).toInt(), ceil(area.right).toInt(), ceil(area.bottom).toInt())
+        if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return true
+        val step = max(1, sqrt(bounds.width() * bounds.height() / MAX_SAMPLES).toInt())
+        var all = 0
+        var close = 0
+        for (y in bounds.top until bounds.bottom step step) {
+            for (x in bounds.left until bounds.right step step) {
+                all++
+                if (ColorUtils.calculateContrast(ink or OPAQUE, bitmap.getPixel(x, y) or OPAQUE) <
+                    MIN_INK_CONTRAST
+                ) {
+                    close++
+                }
+            }
+        }
+        return all == 0 || close > all * MAX_CLOSE_SHARE
+    }
+
+    private class Traced(
+        val glyphs: Glyphs,
+        val ink: Int,
+        val text: RectF?,
+        val silhouette: Silhouette?,
+        val spiky: Boolean = false,
+    )
 
     /**
      * The letters within [region] of [bitmap], told from its flat [background] as what differs from it without
@@ -341,8 +435,8 @@ class BubblePainter(
         // Lines the inside leaves out would keep their letters and squeeze the translation into the rest
         if (heldShare(exactLines, region, inside) < MIN_HELD_LINES) return null
         // An inside that doesn't hold the original letters isn't the bubble's, and would squeeze the translation
-        val (text, silhouette) = outline(inside, letters, region) ?: return null
-        return Traced(glyphs, ink, text, silhouette)
+        val outline = outline(inside, letters, region) ?: return null
+        return Traced(glyphs, ink, outline.text, outline.silhouette, outline.spiky)
     }
 
     /**
@@ -520,7 +614,7 @@ class BubblePainter(
      * The area for the translation in the [inside] of a bubble's outline within [region], and the width it has at
      * each height: on every row, the run of the inside through the middle of the original [letters].
      */
-    private fun outline(inside: BooleanArray, letters: BooleanArray, region: Rect): Pair<RectF, Silhouette>? {
+    private fun outline(inside: BooleanArray, letters: BooleanArray, region: Rect): Outline? {
         val width = region.width()
         val height = region.height()
         var minX = width
@@ -583,7 +677,27 @@ class BubblePainter(
             }
             if (right <= left) text.centerX() to text.centerX() else left to right
         }
-        return text to silhouette
+        return Outline(text, silhouette, isSpiky(lefts, rights, rows))
+    }
+
+    private class Outline(val text: RectF, val silhouette: Silhouette, val spiky: Boolean)
+
+    /**
+     * Whether the sides of an outline that spans [lefts] to [rights] on [rows] zigzag, as a shouted bubble's spikes
+     * do, rather than go out and back in once as a round one's.
+     */
+    private fun isSpiky(lefts: IntArray, rights: IntArray, rows: List<Int>): Boolean {
+        fun zigzag(sides: IntArray): Float {
+            var travelled = 0
+            var previous = -1
+            for (y in rows) {
+                if (previous >= 0 && y == previous + 1) travelled += abs(sides[y] - sides[previous])
+                previous = y
+            }
+            val reach = rows.maxOf { sides[it] } - rows.minOf { sides[it] }
+            return travelled.toFloat() / (2 * reach + 1)
+        }
+        return rows.size >= MIN_SPIKY_ROWS && (zigzag(lefts) + zigzag(rights)) / 2 >= MIN_ZIGZAG
     }
 
     private fun ovalSilhouette(oval: RectF) = Silhouette { top, bottom ->
@@ -708,130 +822,6 @@ class BubblePainter(
         return false
     }
 
-    /**
-     * Has the art drawn again where the lines of [shape] were, within the outline of a round bubble, and returns
-     * whether it was.
-     */
-    private fun redraw(bitmap: Bitmap, shape: Shape): Boolean {
-        if (shape.lines.isEmpty()) return false
-        val bounds = RectF(shape.lines.first())
-        shape.lines.forEach { bounds.union(it) }
-        val margin = max(bounds.width(), bounds.height()) * INPAINT_CONTEXT
-        val region = Rect(
-            floor(bounds.left - margin).toInt(),
-            floor(bounds.top - margin).toInt(),
-            ceil(bounds.right + margin).toInt(),
-            ceil(bounds.bottom + margin).toInt(),
-        )
-        if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return false
-        val width = region.width()
-        // Kept off the outline, which the art drawn again would otherwise trace a second time inside the bubble
-        val roundClip = shape.oval.takeIf { !shape.square }
-        val hole = BooleanArray(width * region.height()) { index ->
-            val x = region.left + index % width + 0.5f
-            val y = region.top + index / width + 0.5f
-            shape.lines.any { it.contains(x, y) } && (roundClip == null || inOval(roundClip, x, y))
-        }
-        if (hole.none { it }) return false
-        if (isFlatAround(bitmap, region, hole, shape.background)) return false
-        return inpaint(bitmap, region, hole)
-    }
-
-    /**
-     * Whether what's around [hole] in [region] is mostly [background], such as a bubble the detector missed, which
-     * its colour covers exactly where the model could make something up.
-     */
-    private fun isFlatAround(bitmap: Bitmap, region: Rect, hole: BooleanArray, background: Int): Boolean {
-        val pixels = IntArray(region.width() * region.height())
-        bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
-        var around = 0
-        var flat = 0
-        pixels.forEachIndexed { index, pixel ->
-            if (hole[index]) return@forEachIndexed
-            around++
-            if (colorDistance(pixel, background) < SAME_COLOR_DISTANCE) flat++
-        }
-        return around == 0 || flat >= around * MIN_FLAT_SHARE
-    }
-
-    private fun textPaint(locale: Locale, typeface: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.typeface = typeface
-        textLocale = locale
-        strokeJoin = Paint.Join.ROUND
-    }
-
-    /**
-     * Letters [text] in [shape] with [paint] in its [tone], with a halo [onArt] for it to read over the drawing.
-     */
-    private fun letter(
-        canvas: Canvas,
-        shape: Shape,
-        text: String,
-        size: Float,
-        paint: TextPaint,
-        tone: Tone,
-        onArt: Boolean,
-        hyphenate: Boolean,
-    ) {
-        paint.textSize = size
-        paint.style(tone)
-        val ink = if (tone == Tone.WHISPER) {
-            ColorUtils.blendARGB(shape.ink, shape.background, WHISPER_FADE)
-        } else {
-            shape.ink
-        }
-        val area = shape.text
-        var lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
-        // The page's size breaks the lines elsewhere than the size the text was fitted at, which may reach the outline
-        while (!withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) && paint.textSize > MIN_TEXT_SIZE) {
-            paint.textSize = max(MIN_TEXT_SIZE, paint.textSize * SHRINK_STEP)
-            lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
-        }
-        val layout = lettering.layout
-        canvas.save()
-        canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
-        // The layout draws with the paint it was made with, so the halo goes first and the letters over it
-        if (onArt) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = paint.textSize * HALO
-            paint.color = if (ColorUtils.calculateLuminance(ink) > 0.5) Color.BLACK else Color.WHITE
-            layout.draw(canvas)
-            paint.style = Paint.Style.FILL
-        }
-        paint.color = ink
-        layout.draw(canvas)
-        canvas.restore()
-    }
-
-    private fun soundEffectArea(translation: TranslatedText, pageWidth: Int): RectF {
-        val area = RectF(translation.bounds)
-        translation.lines.forEach { area.union(RectF(it)) }
-        val minWidth = area.height() * MIN_WIDTH_TO_HEIGHT
-        if (area.width() < minWidth) {
-            val extra = (minWidth - area.width()) / 2
-            area.left = max(0f, area.left - extra)
-            area.right = min(pageWidth.toFloat(), area.right + extra)
-        }
-        return area
-    }
-
-    private fun letterSoundEffect(canvas: Canvas, area: RectF, text: String, locale: Locale) {
-        val paint = textPaint(locale, soundEffectTypeface)
-        paint.textSize = fitSize(text, paint, area, null)
-        val layout = layout(text, paint, area, null).layout
-        canvas.save()
-        canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
-        // The layout draws with the paint it was made with, so the outline goes first and the fill over it
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = paint.textSize * SOUND_EFFECT_OUTLINE
-        paint.color = Color.WHITE
-        layout.draw(canvas)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.BLACK
-        layout.draw(canvas)
-        canvas.restore()
-    }
-
     /** The [pixels] of [region] that are a bubble's [outline], to be put back after the bubble is covered. */
     private class OutlineGuard(val region: Rect, val pixels: IntArray, val outline: BooleanArray) {
         fun restore(bitmap: Bitmap) {
@@ -902,6 +892,135 @@ class BubblePainter(
         val outline = BooleanArray(pixels.size) { reached[it] && covered[it] }
         if (outline.none { it }) return null
         return OutlineGuard(region, pixels, outline)
+    }
+
+    /**
+     * Has the art drawn again where the lines of [shape] were, within the outline of a round bubble, and returns
+     * whether it was.
+     */
+    private fun redraw(bitmap: Bitmap, shape: Shape): Boolean {
+        if (shape.lines.isEmpty()) return false
+        val bounds = RectF(shape.lines.first())
+        shape.lines.forEach { bounds.union(it) }
+        val margin = max(bounds.width(), bounds.height()) * INPAINT_CONTEXT
+        val region = Rect(
+            floor(bounds.left - margin).toInt(),
+            floor(bounds.top - margin).toInt(),
+            ceil(bounds.right + margin).toInt(),
+            ceil(bounds.bottom + margin).toInt(),
+        )
+        if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return false
+        val width = region.width()
+        // Kept off the outline, which the art drawn again would otherwise trace a second time inside the bubble
+        val roundClip = shape.oval.takeIf { !shape.square }
+        val hole = BooleanArray(width * region.height()) { index ->
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            shape.lines.any { it.contains(x, y) } && (roundClip == null || inOval(roundClip, x, y))
+        }
+        if (hole.none { it }) return false
+        if (isFlatAround(bitmap, region, hole, shape.background)) return false
+        return inpaint(bitmap, region, hole)
+    }
+
+    /**
+     * Whether what's around [hole] in [region] is mostly [background], such as a bubble the detector missed, which
+     * its colour covers exactly where the model could make something up.
+     */
+    private fun isFlatAround(bitmap: Bitmap, region: Rect, hole: BooleanArray, background: Int): Boolean {
+        val pixels = IntArray(region.width() * region.height())
+        bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+        var around = 0
+        var flat = 0
+        pixels.forEachIndexed { index, pixel ->
+            if (hole[index]) return@forEachIndexed
+            around++
+            if (colorDistance(pixel, background) < SAME_COLOR_DISTANCE) flat++
+        }
+        return around == 0 || flat >= around * MIN_FLAT_SHARE
+    }
+
+    private fun textPaint(locale: Locale, typeface: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textLocale = locale
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    /**
+     * Letters [text] in [shape] on [bitmap] through [canvas] with [paint] in its [tone], at the shape's slant, with a
+     * halo [onArt] where the drawing behind would hide the letters.
+     */
+    private fun letter(
+        bitmap: Bitmap,
+        canvas: Canvas,
+        shape: Shape,
+        text: String,
+        size: Float,
+        paint: TextPaint,
+        tone: Tone,
+        onArt: Boolean,
+        hyphenate: Boolean,
+    ) {
+        paint.textSize = size
+        paint.style(tone)
+        val ink = if (tone == Tone.WHISPER) {
+            ColorUtils.blendARGB(shape.ink, shape.background, WHISPER_FADE)
+        } else {
+            shape.ink
+        }
+        val area = shape.text
+        var lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
+        // The page's size breaks the lines elsewhere than the size the text was fitted at, which may reach the outline
+        while (!withinShape(lettering, area, shape.silhouette, alignmentOf(tone)) && paint.textSize > MIN_TEXT_SIZE) {
+            paint.textSize = max(MIN_TEXT_SIZE, paint.textSize * SHRINK_STEP)
+            lettering = layout(text, paint, area, shape.silhouette, alignmentOf(tone), hyphenate)
+        }
+        val layout = lettering.layout
+        // Read before drawing, from what the letters go over once the original is gone
+        val halo = onArt && needsHalo(bitmap, area, ink)
+        canvas.save()
+        if (shape.angle != 0f) canvas.rotate(shape.angle, area.centerX(), area.centerY())
+        canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
+        // The layout draws with the paint it was made with, so the halo goes first and the letters over it
+        if (halo) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = paint.textSize * HALO
+            paint.color = if (ColorUtils.calculateLuminance(ink) > 0.5) Color.BLACK else Color.WHITE
+            layout.draw(canvas)
+            paint.style = Paint.Style.FILL
+        }
+        paint.color = ink
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
+    private fun soundEffectArea(translation: TranslatedText, pageWidth: Int): RectF {
+        val area = RectF(translation.bounds)
+        translation.lines.forEach { area.union(RectF(it)) }
+        val minWidth = area.height() * MIN_WIDTH_TO_HEIGHT
+        if (area.width() < minWidth) {
+            val extra = (minWidth - area.width()) / 2
+            area.left = max(0f, area.left - extra)
+            area.right = min(pageWidth.toFloat(), area.right + extra)
+        }
+        return area
+    }
+
+    private fun letterSoundEffect(canvas: Canvas, area: RectF, text: String, locale: Locale) {
+        val paint = textPaint(locale, soundEffectTypeface)
+        paint.textSize = fitSize(text, paint, area, null)
+        val layout = layout(text, paint, area, null).layout
+        canvas.save()
+        canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
+        // The layout draws with the paint it was made with, so the outline goes first and the fill over it
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = paint.textSize * SOUND_EFFECT_OUTLINE
+        paint.color = Color.WHITE
+        layout.draw(canvas)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.BLACK
+        layout.draw(canvas)
+        canvas.restore()
     }
 
     /**
@@ -1111,6 +1230,13 @@ class BubblePainter(
         const val SHAPE_PASSES = 4
         const val SHAPE_SLACK = 1f
         const val MAX_MARK_TO_LINE = 1.6f
+        const val MIN_SPIKY_ROWS = 12
+        const val MIN_ZIGZAG = 2.2f
+        const val MIN_CAPITAL_LETTERS = 4
+        const val CAPITAL_SHARE = 0.9f
+        const val MIN_SLANT = 4f
+        const val MAX_SLANT = 35f
+        const val MAX_CLOSE_SHARE = 0.08f
         const val SHRINK_STEP = 0.95f
         const val MIN_UNHYPHENATED_SIZE = 0.9f
         const val SOUND_EFFECT_OUTLINE = 0.18f

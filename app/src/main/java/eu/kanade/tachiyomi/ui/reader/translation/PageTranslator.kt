@@ -786,6 +786,7 @@ class PageTranslator(
         val soundEffect: Boolean = false,
         val note: String = "",
         val tone: Tone = Tone.SPEECH,
+        val angle: Float = 0f,
     ) {
         fun toTranslatedText(): TranslatedText {
             val bounds = rectOf(bounds)
@@ -798,6 +799,7 @@ class PageTranslator(
                 soundEffect = soundEffect,
                 note = note,
                 tone = tone,
+                angle = angle,
             )
         }
 
@@ -811,6 +813,7 @@ class PageTranslator(
                 soundEffect = translation.soundEffect,
                 note = translation.note,
                 tone = translation.tone,
+                angle = translation.angle,
             )
 
             private fun valuesOf(rect: Rect) = listOf(rect.left, rect.top, rect.right, rect.bottom)
