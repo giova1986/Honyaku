@@ -15,6 +15,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.math.ceil
+import kotlin.math.min
 
 /**
  * Reads the text of a page and translates it a speech bubble at a time, all on the device. Nothing leaves it but the
@@ -39,14 +41,80 @@ class MlKitTextTranslator : Closeable {
         regions: List<TextRegion> = emptyList(),
         reread: ((Rect) -> String?)? = null,
     ): List<TranslatedText> {
+        val found = recognize(bitmap, source)
         // Another model may read the text better, from the lines ML Kit found
-        val lines = recognize(bitmap, source).map { line ->
+        val lines = found.map { line ->
             reread?.invoke(line.bounds)?.let { line.copy(text = it) } ?: line
-        }
+        } + secondLook(bitmap, source, regions, found, reread)
         if (lines.isEmpty()) return emptyList()
         // A bubble's text box would split its lines from the bubble they're grouped by
         val groups = regions.filter { it.kind != TextRegion.Kind.BUBBLE_TEXT }
         return group(lines, groups, source).map { it.copy(original = it.text) }
+    }
+
+    /**
+     * The lines of the bubbles and free text of [regions] that none of the lines [found] on the whole page fall in,
+     * read again from the region alone and enlarged, as on the whole page ML Kit misses small or handwritten text
+     * that would stay untranslated. A one line text box [reread] can read stands in when ML Kit still finds nothing.
+     */
+    private fun secondLook(
+        bitmap: Bitmap,
+        source: TranslationSource,
+        regions: List<TextRegion>,
+        found: List<Line>,
+        reread: ((Rect) -> String?)?,
+    ): List<Line> {
+        val empty = regions
+            .filter { it.kind != TextRegion.Kind.BUBBLE_TEXT }
+            .filter { region -> found.none { overlap(it.bounds, region.bounds) >= MIN_OVERLAP } }
+            .take(MAX_SECOND_LOOKS)
+        var blockId = found.maxOfOrNull { it.blockId } ?: 0
+        return empty.flatMap { region ->
+            blockId++
+            val lines = recognizeAlone(bitmap, source, region.bounds).map { line ->
+                reread?.invoke(line.bounds)?.let { line.copy(text = it, blockId = blockId) }
+                    ?: line.copy(blockId = blockId)
+            }
+            if (lines.isNotEmpty() || reread == null) return@flatMap lines
+            regions
+                .filter { it.kind == TextRegion.Kind.BUBBLE_TEXT && overlap(it.bounds, region.bounds) >= MIN_OVERLAP }
+                .filter { it.bounds.width() >= it.bounds.height() * ONE_LINE_RATIO }
+                .mapNotNull { box ->
+                    reread(box.bounds)
+                        ?.takeIf { read -> read.any(Char::isLetter) }
+                        ?.let { Line(Rect(box.bounds), it, blockId) }
+                }
+        }
+    }
+
+    /** The lines in [bounds] of [bitmap], read on their own, enlarged when small, in page coordinates. */
+    private fun recognizeAlone(bitmap: Bitmap, source: TranslationSource, bounds: Rect): List<Line> {
+        val crop = Rect(bounds).apply { intersect(0, 0, bitmap.width, bitmap.height) }
+        if (crop.width() < MIN_CROP_SIDE || crop.height() < MIN_CROP_SIDE) return emptyList()
+        val scale = (SECOND_LOOK_SIDE.toFloat() / min(crop.width(), crop.height())).coerceIn(1f, MAX_SECOND_LOOK_SCALE)
+        val part = Bitmap.createBitmap(bitmap, crop.left, crop.top, crop.width(), crop.height())
+        val image = if (scale > 1f) {
+            Bitmap.createScaledBitmap(part, (crop.width() * scale).toInt(), (crop.height() * scale).toInt(), true)
+        } else {
+            part
+        }
+        return try {
+            process(image, source).textBlocks.flatMap { it.lines }.mapNotNull { line ->
+                val box = line.boundingBox ?: return@mapNotNull null
+                if (line.text.none(Char::isLetter)) return@mapNotNull null
+                val bounds = Rect(
+                    crop.left + (box.left / scale).toInt(),
+                    crop.top + (box.top / scale).toInt(),
+                    crop.left + ceil(box.right / scale).toInt(),
+                    crop.top + ceil(box.bottom / scale).toInt(),
+                )
+                Line(bounds, line.text, 0)
+            }
+        } finally {
+            if (image !== part) image.recycle()
+            // A crop of the whole page is the page itself
+            if (part !== bitmap) part.recycle()
+        }
     }
 
     /**
@@ -207,6 +275,13 @@ class MlKitTextTranslator : Closeable {
 
     private companion object {
         const val MIN_OVERLAP = 0.5f
+
+        /** Past these, a page holds more empty bubbles than missed text, and reading each costs time. */
+        const val MAX_SECOND_LOOKS = 12
+        const val MIN_CROP_SIDE = 12
+        const val SECOND_LOOK_SIDE = 160
+        const val MAX_SECOND_LOOK_SCALE = 3f
+        const val ONE_LINE_RATIO = 1.5f
 
         /** The smallest side ML Kit reads an image with. */
         const val MIN_IMAGE_SIZE = 32
