@@ -20,7 +20,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -36,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -66,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -75,6 +74,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -84,13 +84,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import eu.kanade.presentation.components.EReaderOfferDialog
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
@@ -217,17 +210,12 @@ fun HomeScreen() {
             TabContent(tabNavigator)
         }
     } else {
-        val hazeState = rememberHazeState()
         Scaffold(
-            bottomBar = { FloatingDock(visible = dockVisible, tabNavigator = tabNavigator, hazeState = hazeState) },
+            bottomBar = { Dock(visible = dockVisible, tabNavigator = tabNavigator) },
             contentWindowInsets = WindowInsets(0),
         ) { contentPadding ->
-            // Tabs draw behind the floating dock and pad their lists instead, so covers scroll under it
-            Box(
-                modifier = Modifier
-                    .consumeWindowInsets(contentPadding)
-                    .hazeSource(hazeState),
-            ) {
+            // Tabs draw behind the dock and pad their lists instead, so covers scroll under its rounded corners
+            Box(modifier = Modifier.consumeWindowInsets(contentPadding)) {
                 CompositionLocalProvider(
                     LocalFloatingBottomBarPadding provides contentPadding.calculateBottomPadding(),
                 ) {
@@ -263,45 +251,31 @@ fun HomeScreen() {
 }
 
 /**
- * Phone navigation as a floating pill, matching the floating selection bars and reader toolbar.
+ * Phone navigation bar where only the open tab shows its name, in a filled pill. The other tabs share the
+ * remaining width equally, so their icons keep an even rhythm whichever tab is open.
  */
 @Composable
-private fun FloatingDock(
+private fun Dock(
     visible: Boolean,
     tabNavigator: Navigator,
-    hazeState: HazeState,
 ) {
-    val colors = MaterialTheme.colorScheme
-    // Frosted glass over whatever scrolls beneath; Haze falls back to a plain tint before Android 12
-    val glass = remember(colors) {
-        HazeBlurStyle {
-            blurRadius(24.dp)
-            backgroundColor(colors.surface)
-            colorEffects(listOf(HazeColorEffect.tint(colors.surfaceContainerHigh.copy(alpha = 0.72f))))
-            noiseFactor(0f)
-        }
-    }
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
     ) {
         Surface(
-            modifier = Modifier
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
-                .fillMaxWidth(),
-            shape = CircleShape,
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
-            shadowElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Row(
                 modifier = Modifier
-                    .hazeBlur(HazeInput.Sources(hazeState), glass)
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                     .selectableGroup()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .height(DockHeight)
+                    .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 TABS.fastForEach { DockItem(it, tabNavigator) }
             }
@@ -319,42 +293,36 @@ private fun RowScope.DockItem(
     val options = tab.options(selected)
     val badge = tabBadge(tab)
     val colors = MaterialTheme.colorScheme
-    val weight by animateFloatAsState(
-        targetValue = if (selected) 2.4f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "dockItemWeight",
-    )
-    val indicatorColor by animateColorAsState(
-        targetValue = if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
+    val pillColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.primary.copy(alpha = 0f),
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dockIndicatorColor",
+        label = "dockPillColor",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        targetValue = if (selected) colors.onPrimary else colors.onSurfaceVariant,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "dockContentColor",
     )
-
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
+        targetValue = if (pressed) 0.9f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "dockItemPress",
     )
 
-    // Only the open tab spells out its name, so the dock stays one slim pill
-    Row(
-        modifier = Modifier
-            .weight(weight)
-            .height(48.dp)
+    // The open tab sizes to its name; the others take equal slots of what is left
+    val slot = if (selected) Modifier.widthIn(max = 172.dp) else Modifier.weight(1f)
+    Box(
+        modifier = slot
+            .height(PillHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(indicatorColor)
+            .background(pillColor)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
@@ -373,32 +341,42 @@ private fun RowScope.DockItem(
                 },
             )
             .semantics { contentDescription = options.title },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        BadgedBox(badge = { badge?.invoke() }) {
-            Icon(
-                painter = options.icon,
-                contentDescription = null,
-                tint = contentColor,
-            )
-        }
-        AnimatedVisibility(
-            visible = selected,
-            enter = expandHorizontally() + fadeIn(),
-            exit = shrinkHorizontally() + fadeOut(),
+        Row(
+            modifier = Modifier.padding(horizontal = if (selected) 16.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = options.title,
-                modifier = Modifier.padding(start = 8.dp),
-                color = contentColor,
-                style = MaterialTheme.typography.labelLargeEmphasized,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            BadgedBox(badge = { badge?.invoke() }) {
+                Icon(
+                    painter = options.icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                )
+            }
+            AnimatedVisibility(
+                visible = selected,
+                enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                    fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                    fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
+                Text(
+                    text = options.title,
+                    modifier = Modifier.padding(start = 8.dp),
+                    color = contentColor,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
+
+private val DockHeight = 72.dp
+private val PillHeight = 48.dp
 
 @Composable
 private fun NavigationSuiteItem(

@@ -37,7 +37,7 @@ android {
     defaultConfig {
         applicationId = "app.honyaku"
 
-        versionCode = 78
+        versionCode = 80
         versionName = "0.21.3"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
@@ -310,7 +310,6 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.bundles.markdown)
     implementation(libs.materialKolor)
-    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
 
     // On-device OCR and translation of pages
     implementation(libs.bundles.mlkit)
