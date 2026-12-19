@@ -687,6 +687,7 @@ class BubblePainter(
         if (shape.oval == null && redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
         if (shape.oval != null) {
+            val outline = outlineIn(bitmap, shape)
             // Only in a box: the oval of a bubble that isn't one, such as two joined, crosses its outline
             if (shape.square) canvas.drawOval(shape.oval, fill)
             // Text that reaches into the corners of a square caption is outside the oval, while in a round bubble
@@ -699,6 +700,7 @@ class BubblePainter(
             }
             shape.lines.forEach { canvas.drawRect(it, fill) }
             canvas.restore()
+            outline?.restore(bitmap)
         } else {
             val radius = min(shape.cover.width(), shape.cover.height()) * CORNER_RATIO
             canvas.drawRoundRect(shape.cover, radius, radius, fill)
@@ -828,6 +830,78 @@ class BubblePainter(
         paint.color = Color.BLACK
         layout.draw(canvas)
         canvas.restore()
+    }
+
+    /** The [pixels] of [region] that are a bubble's [outline], to be put back after the bubble is covered. */
+    private class OutlineGuard(val region: Rect, val pixels: IntArray, val outline: BooleanArray) {
+        fun restore(bitmap: Bitmap) {
+            val width = region.width()
+            val current = IntArray(pixels.size)
+            bitmap.getPixels(current, 0, width, region.left, region.top, width, region.height())
+            outline.forEachIndexed { index, kept -> if (kept) current[index] = pixels[index] }
+            bitmap.setPixels(current, 0, width, region.left, region.top, width, region.height())
+        }
+    }
+
+    /**
+     * What the cover of the bubble [shape] would take of its outline: the marks within the lines' boxes and past its
+     * oval that join up with marks past it outside all of them, as an outline runs on around the bubble while the
+     * letters stay inside the lines. Null when the cover takes none of it, or the bubble isn't flat enough to tell.
+     */
+    private fun outlineIn(bitmap: Bitmap, shape: Shape): OutlineGuard? {
+        val bounds = RectF(shape.lines.firstOrNull() ?: return null)
+        shape.lines.forEach { bounds.union(it) }
+        val region = Rect(
+            floor(bounds.left).toInt() - 1,
+            floor(bounds.top).toInt() - 1,
+            ceil(bounds.right).toInt() + 1,
+            ceil(bounds.bottom).toInt() + 1,
+        )
+        if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return null
+        val width = region.width()
+        val height = region.height()
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
+        val oval = shape.oval ?: return null
+        val mark = BooleanArray(pixels.size) { colorDistance(pixels[it], shape.background) >= SAME_COLOR_DISTANCE }
+        val covered = BooleanArray(pixels.size)
+        // The outline runs past the oval, while the letters keep inside it
+        val rim = BooleanArray(pixels.size)
+        var inner = 0
+        var flat = 0
+        for (index in pixels.indices) {
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            covered[index] = shape.lines.any { it.contains(x, y) }
+            rim[index] = !inOval(oval, x, y)
+            if (!rim[index] && !covered[index]) {
+                inner++
+                if (!mark[index]) flat++
+            }
+        }
+        // In a see-through bubble the art behind joins up with the letters, which would all be kept
+        if (inner > 0 && flat < inner * MIN_FLAT_BUBBLE) return null
+        val reached = BooleanArray(pixels.size)
+        val queue = IntArray(pixels.size)
+        var tail = 0
+        for (index in pixels.indices) {
+            if (mark[index] && rim[index] && !covered[index]) {
+                reached[index] = true
+                queue[tail++] = index
+            }
+        }
+        var head = 0
+        while (head < tail) {
+            forEachNeighbour(queue[head++], width, height) { next ->
+                if (mark[next] && rim[next] && !reached[next]) {
+                    reached[next] = true
+                    queue[tail++] = next
+                }
+            }
+        }
+        val outline = BooleanArray(pixels.size) { reached[it] && covered[it] }
+        if (outline.none { it }) return null
+        return OutlineGuard(region, pixels, outline)
     }
 
     /**
