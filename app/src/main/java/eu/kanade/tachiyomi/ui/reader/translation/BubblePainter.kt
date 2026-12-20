@@ -1011,7 +1011,8 @@ class BubblePainter(
         }
         val outline = outlineIn(bitmap, shape)
         eraseLettering(bitmap, shape)?.let { overArt ->
-            outline?.restore(bitmap)
+            // Loose text takes off the letters alone, which the art crossing the halo around them would bring back
+            if (shape.oval != null) outline?.restore(bitmap)
             return overArt
         }
         // The model makes up what it doesn't see, such as a face, in a hole as large as a bubble's lines, so a
