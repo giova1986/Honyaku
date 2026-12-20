@@ -9,7 +9,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import okio.Buffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -23,9 +25,17 @@ class DrawnPage(
     val background: (Canvas) -> Unit,
     val bubbles: List<Path>,
     val blocks: List<Block>,
+    val textSize: Float = 30f,
 ) {
     /** Lines lettered centred on [x], the first at [y]. */
     class Block(val x: Float, val y: Float, vararg val lines: String)
+
+    private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        textSize = this@DrawnPage.textSize
+        typeface = Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
 
     fun draw(canvas: Canvas) {
         background(canvas)
@@ -33,9 +43,39 @@ class DrawnPage(
             canvas.drawPath(it, fill)
             canvas.drawPath(it, ink)
         }
+        drawLetters(canvas, letters)
+    }
+
+    private fun drawLetters(canvas: Canvas, paint: Paint) {
+        val spacing = textSize * LINE_SPACING
         blocks.forEach { block ->
-            block.lines.forEachIndexed { index, line -> canvas.drawText(line, block.x, block.y + index * 36f, letters) }
+            block.lines.forEachIndexed { index, line ->
+                canvas.drawText(line, block.x, block.y + index * spacing, paint)
+            }
         }
+    }
+
+    /** Where the page's bubbles are, filled or only their outlines [width] wide. */
+    fun bubbleMask(width: Float, fill: Boolean): BooleanArray {
+        val paint = Paint().apply {
+            color = Color.WHITE
+            style = if (fill) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+            strokeWidth = width
+        }
+        return mask { canvas -> bubbles.forEach { canvas.drawPath(it, paint) } }
+    }
+
+    /** Where the lines were lettered. */
+    fun letterMask(): BooleanArray = mask { canvas ->
+        drawLetters(canvas, Paint(letters).apply { color = Color.WHITE })
+    }
+
+    private fun mask(draw: (Canvas) -> Unit): BooleanArray {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.BLACK)
+        draw(canvas)
+        return pixelsOf(bitmap).map { Color.red(it) > 127 }.toBooleanArray()
     }
 
     /** The page as a JPEG, like a source serves. */
@@ -49,6 +89,7 @@ class DrawnPage(
         const val WIDTH = 800
         const val HEIGHT = 1200
         const val OUTLINE_WIDTH = 4f
+        const val LINE_SPACING = 1.2f
 
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -56,17 +97,10 @@ class DrawnPage(
             style = Paint.Style.STROKE
             strokeWidth = OUTLINE_WIDTH
         }
-        private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-
-        private fun oval(left: Float, top: Float, right: Float, bottom: Float) =
+        fun oval(left: Float, top: Float, right: Float, bottom: Float) =
             Path().apply { addOval(RectF(left, top, right, bottom), Path.Direction.CW) }
 
-        private fun cloud(centreX: Float, centreY: Float, width: Float, height: Float): Path {
+        fun cloud(centreX: Float, centreY: Float, width: Float, height: Float): Path {
             val path = oval(centreX - width / 2, centreY - height / 2, centreX + width / 2, centreY + height / 2)
             val puffs = 14
             val radius = min(width, height) / 6
@@ -80,7 +114,7 @@ class DrawnPage(
         }
 
         /** A shouting bubble, its outline zigzagging between an inner and an outer oval. */
-        private fun spiky(centreX: Float, centreY: Float, width: Float, height: Float): Path {
+        fun spiky(centreX: Float, centreY: Float, width: Float, height: Float): Path {
             val spikes = 18
             return Path().apply {
                 for (i in 0 until spikes * 2) {
@@ -141,3 +175,44 @@ class DrawnPage(
         )
     }
 }
+
+fun pixelsOf(bitmap: Bitmap): IntArray {
+    check(bitmap.width == DrawnPage.WIDTH && bitmap.height == DrawnPage.HEIGHT)
+    return IntArray(bitmap.width * bitmap.height).also {
+        bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    }
+}
+
+/** The most any colour channel moved between [a] and [b]. */
+fun difference(a: Int, b: Int) = max(
+    abs(Color.red(a) - Color.red(b)),
+    max(abs(Color.green(a) - Color.green(b)), abs(Color.blue(a) - Color.blue(b))),
+)
+
+fun grey(pixel: Int) = (Color.red(pixel) * 299 + Color.green(pixel) * 587 + Color.blue(pixel) * 114) / 1000
+
+/** How the drawn pages are translated: on the phone, as CI has no keys. */
+val DRAWN_PAGE_SETTINGS = TranslationSettings(
+    enabled = true,
+    engine = TranslationEngine.ML_KIT,
+    from = TranslationSource.ENGLISH,
+    to = "it",
+    detectBubbles = true,
+    mangaOcr = false,
+    paddleOcr = false,
+    keepHonorifics = true,
+    soundEffects = false,
+    geminiApiKey = "",
+    geminiModel = "",
+    openRouterApiKey = "",
+    openRouterModel = "",
+    groqApiKey = "",
+    groqModel = "",
+    deeplApiKey = "",
+    fallback = false,
+    letteringFont = LetteringFont.COMIC_NEUE,
+    uppercase = false,
+    soundEffectsBeside = false,
+    memory = false,
+    nnapi = false,
+)
