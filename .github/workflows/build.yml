@@ -229,7 +229,8 @@ jobs:
           path: app/build/reports/androidTests/connected
 
   # Records which code starting the app and opening its tabs runs, so release builds compile it ahead of time, and
-  # times a cold start with and without that profile. The profile goes to its own branch, to be committed from there.
+  # times a cold start with and without the profile committed. The new profile goes to its own branch, to be
+  # committed from there.
   startup-profile:
     name: Profile and time the app's start on an emulator
     runs-on: 'ubuntu-26.04'
@@ -256,8 +257,14 @@ jobs:
       - name: Start an emulator
         uses: ./.github/actions/emulator
 
+      # Only the release variant: the plugin's own task, merging into main, would build and profile every build type
       - name: Generate the startup profile
-        run: ./gradlew :app:generateReleaseBaselineProfile -PbaselineProfileOnConnectedDevice
+        run: |
+          ./gradlew :baseline-profile:connectedNonMinifiedReleaseAndroidTest -PbaselineProfileOnConnectedDevice \
+            -Pandroid.testInstrumentationRunnerArguments.class=mihon.baselineprofile.BaselineProfileGenerator,mihon.baselineprofile.StartupProfileGenerator
+          mkdir profile
+          find baseline-profile/build -name '*-prof.txt' -exec cp {} profile/ \;
+          ls -l profile
 
       # An emulator's timings only compare runs on the same runner, so both are taken here, one after the other
       - name: Time a cold start
@@ -278,8 +285,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          mkdir profile
-          cp app/src/main/baselineProfiles/*.txt profile/
           cd profile
           git init -q -b baseline-profile
           git add .
