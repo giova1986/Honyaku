@@ -442,6 +442,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             DownloadedModel.Kind.QWEN -> stringResource(MR.strings.downloaded_model_qwen)
             DownloadedModel.Kind.BUBBLE_DETECTOR -> stringResource(MR.strings.downloaded_model_bubbles)
             DownloadedModel.Kind.INPAINTER -> stringResource(MR.strings.downloaded_model_inpainter)
+            DownloadedModel.Kind.TEXT_SEGMENTATION -> stringResource(MR.strings.downloaded_model_text_segmentation)
             DownloadedModel.Kind.MANGA_OCR -> stringResource(MR.strings.downloaded_model_manga_ocr)
             DownloadedModel.Kind.PADDLE_OCR -> stringResource(MR.strings.downloaded_model_paddle_ocr)
             DownloadedModel.Kind.OPUS_MT -> stringResource(MR.strings.downloaded_model_opus_mt, language)

@@ -84,6 +84,7 @@ class PageTranslator(
     private val paddleOcr = PaddleOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
     private val inpainter = Inpainter(client, directory)
+    private val segmenter = TextSegmenter(client, directory)
     private val fonts = LetteringFont.entries.associateWith {
         ResourcesCompat.getFont(context, it.font) ?: Typeface.DEFAULT_BOLD
     }
@@ -97,17 +98,27 @@ class PageTranslator(
         ResourcesCompat.getFont(context, R.font.bangers) ?: Typeface.DEFAULT_BOLD,
         // PT Serif by ParaType (SIL OFL 1.1, https://github.com/google/fonts/tree/main/ofl/ptserif)
         ResourcesCompat.getFont(context, R.font.pt_serif_bold) ?: Typeface.SERIF,
-    ) { bitmap, region, hole ->
-        // Without the model, such as before its first download while offline, the text is covered instead
-        try {
-            inpainter.inpaint(bitmap, region, hole)
-            true
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Inpainting failed" }
-            record("Inpainting", e)
-            false
-        }
-    }
+        inpaint = { bitmap, region, hole ->
+            // Without the model, such as before its first download while offline, the text is covered instead
+            try {
+                inpainter.inpaint(bitmap, region, hole)
+                true
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Inpainting failed" }
+                record("Inpainting", e)
+                false
+            }
+        },
+        textMask = { bitmap, region ->
+            try {
+                segmenter.textIn(bitmap, region)
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Text segmentation failed" }
+                record("Text segmentation", e)
+                null
+            }
+        },
+    )
     private val pages = File(directory, PAGES)
     private val memory = TranslationMemory.of(File(directory, MEMORY))
 
@@ -462,6 +473,7 @@ class PageTranslator(
         mlKit.close()
         detector.close()
         inpainter.close()
+        segmenter.close()
         mangaOcr.close()
         paddleOcr.close()
         opusMt.close()
@@ -971,7 +983,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p16"
+        const val PAINTING = "p17"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }

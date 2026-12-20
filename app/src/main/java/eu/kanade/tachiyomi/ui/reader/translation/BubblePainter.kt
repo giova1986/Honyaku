@@ -31,11 +31,13 @@ import kotlin.math.sqrt
  *
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
  * them, and returns whether it could.
+ * @param textMask the pixels of a region of the page that are lettering, row by row, or null when it can't tell.
  */
 class BubblePainter(
     private val soundEffectTypeface: Typeface,
     private val captionTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
+    private val textMask: (bitmap: Bitmap, region: Rect) -> BooleanArray?,
 ) {
 
     /**
@@ -922,12 +924,16 @@ class BubblePainter(
             glyphs.touching?.let { inpaint(bitmap, region, it) }
             return false
         }
+        val outline = outlineIn(bitmap, shape)
+        eraseLettering(bitmap, shape)?.let { overArt ->
+            outline?.restore(bitmap)
+            return overArt
+        }
         // The model makes up what it doesn't see, such as a face, in a hole as large as a bubble's lines, so a
         // bubble is covered with its own colour instead
         if (shape.oval == null && redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
         if (shape.oval != null) {
-            val outline = outlineIn(bitmap, shape)
             // Only in a box: the oval of a bubble that isn't one, such as two joined, crosses its outline
             if (shape.square) canvas.drawOval(shape.oval, fill)
             // Text that reaches into the corners of a square caption is outside the oval, while in a round bubble
@@ -943,12 +949,90 @@ class BubblePainter(
             outline?.restore(bitmap)
         } else {
             // Text by a panel's border or an outline would otherwise take a piece of it under the cover
-            val lines = outlineIn(bitmap, shape)
             val radius = min(shape.cover.width(), shape.cover.height()) * CORNER_RATIO
             canvas.drawRoundRect(shape.cover, radius, radius, fill)
-            lines?.restore(bitmap)
+            outline?.restore(bitmap)
         }
         return false
+    }
+
+    /**
+     * Takes off the letters [textMask] finds within the lines of [shape], where tracing couldn't tell them from what
+     * is around them, and returns whether the translation now goes over the art, or null when none were found. The
+     * art is drawn again under the letters alone, a hole too thin for the inpainter to make anything up in, or they
+     * are painted the background's colour where that is all around them.
+     */
+    private fun eraseLettering(bitmap: Bitmap, shape: Shape): Boolean? {
+        if (shape.lines.isEmpty()) return null
+        val bounds = RectF(shape.lines.first())
+        shape.lines.forEach { bounds.union(it) }
+        val margin = max(bounds.width(), bounds.height()) * INPAINT_CONTEXT
+        val region = Rect(
+            floor(bounds.left - margin).toInt(),
+            floor(bounds.top - margin).toInt(),
+            ceil(bounds.right + margin).toInt(),
+            ceil(bounds.bottom + margin).toInt(),
+        )
+        if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return null
+        if (region.width().toLong() * region.height() > MAX_REGION_PIXELS) return null
+        val found = textMask(bitmap, region) ?: return null
+        val width = region.width()
+        val height = region.height()
+        // Kept off a round bubble's outline, which the model may take for a stroke of a letter
+        val roundClip = shape.oval.takeIf { !shape.square }
+        val inLines = BooleanArray(width * height) { index ->
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            shape.lines.any { it.contains(x, y) } && (roundClip == null || inOval(roundClip, x, y))
+        }
+        val letters = BooleanArray(inLines.size) { found[it] && inLines[it] }
+        val lineArea = inLines.count { it }
+        if (lineArea == 0 || letters.count { it } < lineArea * MIN_LETTERING_SHARE) return null
+        // The model's edge falls inside the letters' soft rims, which would be left as grey ghosts
+        val lineHeight = shape.lines.map { min(it.width(), it.height()) }.median()
+        val radius = max(LETTERING_GROWTH, (lineHeight * LETTERING_GROWTH_TO_LINE).roundToInt())
+        val hole = dilate(letters, width, height, radius)
+        for (index in hole.indices) hole[index] = hole[index] && inLines[index]
+        if (!isFlatAround(bitmap, region, hole, shape.background) && inpaint(bitmap, region, hole)) {
+            return shape.oval == null
+        }
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
+        val background = shape.background or OPAQUE
+        hole.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
+        bitmap.setPixels(pixels, 0, width, region.left, region.top, width, height)
+        return false
+    }
+
+    /** [mask] grown by [radius] pixels each way, as a square. */
+    private fun dilate(mask: BooleanArray, width: Int, height: Int, radius: Int): BooleanArray {
+        val across = BooleanArray(mask.size)
+        for (y in 0 until height) {
+            var last = Int.MIN_VALUE / 2
+            for (x in 0 until width) {
+                if (mask[y * width + x]) last = x
+                if (x - last <= radius) across[y * width + x] = true
+            }
+            last = Int.MAX_VALUE / 2
+            for (x in width - 1 downTo 0) {
+                if (mask[y * width + x]) last = x
+                if (last - x <= radius) across[y * width + x] = true
+            }
+        }
+        val grown = BooleanArray(mask.size)
+        for (x in 0 until width) {
+            var last = Int.MIN_VALUE / 2
+            for (y in 0 until height) {
+                if (across[y * width + x]) last = y
+                if (y - last <= radius) grown[y * width + x] = true
+            }
+            last = Int.MAX_VALUE / 2
+            for (y in height - 1 downTo 0) {
+                if (across[y * width + x]) last = y
+                if (last - y <= radius) grown[y * width + x] = true
+            }
+        }
+        return grown
     }
 
     /** The [pixels] of [region] that are a bubble's [outline], to be put back after the bubble is covered. */
@@ -1418,6 +1502,9 @@ class BubblePainter(
         const val PAGE_SIZE_SLACK = 1.15f
         const val MAX_TEXT_SIZE_TO_WIDTH = 0.045f
         const val INPAINT_CONTEXT = 0.25f
+        const val MIN_LETTERING_SHARE = 0.03f
+        const val LETTERING_GROWTH = 2
+        const val LETTERING_GROWTH_TO_LINE = 0.04f
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
         const val MIN_TOUCHING = 0.01f

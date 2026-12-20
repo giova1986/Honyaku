@@ -157,6 +157,9 @@ jobs:
   # held up, to catch a model that fails to download, load or run before the APK reaches a phone
   device-tests:
     name: Translate test pages on an emulator
+    # The test pages are cleaned with the text segmentation model, which the app downloads from its release
+    needs: text-segmentation-model
+    if: ${{ !cancelled() }}
     runs-on: 'ubuntu-26.04'
     timeout-minutes: 90
     permissions:
