@@ -306,6 +306,7 @@ class ReaderSettingsViewModel(
         preferences.soundEffectsBeside,
         preferences.translationMemory,
         preferences.translationNnapi,
+        preferences.lamaCleaning,
     ) {
         translationSettings()
     }

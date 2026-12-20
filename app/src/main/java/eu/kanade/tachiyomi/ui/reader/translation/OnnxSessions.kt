@@ -13,6 +13,10 @@ import tachiyomi.core.common.util.system.logcat
 @Volatile
 internal var useNnapi = false
 
+/** Whether text is cleaned off the art with LaMa rather than MI-GAN, as the settings of the pages being painted say. */
+@Volatile
+internal var useLama = false
+
 /**
  * A session for the model at [path] that runs on XNNPACK, ONNX Runtime's kernels tuned for phone processors,
  * falling back to its plain ones for a model XNNPACK can't take, and first on NNAPI when [useNnapi].

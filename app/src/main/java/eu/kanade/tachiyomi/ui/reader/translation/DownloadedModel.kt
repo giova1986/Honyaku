@@ -19,7 +19,17 @@ data class DownloadedModel(
     val bytes: Long?,
     private val files: List<File>,
 ) {
-    enum class Kind { QWEN, BUBBLE_DETECTOR, INPAINTER, TEXT_SEGMENTATION, MANGA_OCR, PADDLE_OCR, OPUS_MT, ML_KIT }
+    enum class Kind {
+        QWEN,
+        BUBBLE_DETECTOR,
+        INPAINTER,
+        LAMA,
+        TEXT_SEGMENTATION,
+        MANGA_OCR,
+        PADDLE_OCR,
+        OPUS_MT,
+        ML_KIT,
+    }
 
     /** Deletes the model from the phone. Blocking. */
     fun delete(context: Context) {
@@ -46,6 +56,7 @@ fun downloadedModels(context: Context): List<DownloadedModel> {
                 name.startsWith("manga-ocr") -> DownloadedModel.Kind.MANGA_OCR to null
                 name.startsWith("paddleocr-") -> DownloadedModel.Kind.PADDLE_OCR to null
                 name.startsWith("migan") -> DownloadedModel.Kind.INPAINTER to null
+                name.startsWith("lama-") -> DownloadedModel.Kind.LAMA to null
                 name.startsWith("manga-text-segmentation") -> DownloadedModel.Kind.TEXT_SEGMENTATION to null
                 name.startsWith("opus-mt-") -> {
                     DownloadedModel.Kind.OPUS_MT to name.removePrefix("opus-mt-").substringBefore('-')

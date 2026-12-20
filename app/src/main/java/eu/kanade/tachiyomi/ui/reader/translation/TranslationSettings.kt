@@ -15,6 +15,7 @@ package eu.kanade.tachiyomi.ui.reader.translation
  * scanlators do, rather than over them.
  * @property memory whether lines a series translated before are used again rather than sent to an engine.
  * @property nnapi whether models on the phone also run on its accelerator.
+ * @property lama whether the art under text is drawn again by LaMa, better than MI-GAN but ten times its size.
  * @property detectSource whether the language pages are read in is told from their script rather than [from], which
  * is kept for pages with too little text to tell, as for sources in several languages.
  */
@@ -42,6 +43,7 @@ data class TranslationSettings(
     val memory: Boolean,
     val nnapi: Boolean,
     val detectSource: Boolean = false,
+    val lama: Boolean = false,
 )
 
 /**

@@ -279,6 +279,11 @@ data object SettingsTranslationScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.pref_paddle_ocr_summary),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPref.lamaCleaning,
+                        title = stringResource(MR.strings.pref_translate_lama),
+                        subtitle = stringResource(MR.strings.pref_translate_lama_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = readerPref.translationNnapi,
                         title = stringResource(MR.strings.pref_translation_nnapi),
                         subtitle = stringResource(MR.strings.pref_translation_nnapi_summary),
@@ -442,6 +447,7 @@ data object SettingsTranslationScreen : SearchableSettings {
             DownloadedModel.Kind.QWEN -> stringResource(MR.strings.downloaded_model_qwen)
             DownloadedModel.Kind.BUBBLE_DETECTOR -> stringResource(MR.strings.downloaded_model_bubbles)
             DownloadedModel.Kind.INPAINTER -> stringResource(MR.strings.downloaded_model_inpainter)
+            DownloadedModel.Kind.LAMA -> stringResource(MR.strings.downloaded_model_lama)
             DownloadedModel.Kind.TEXT_SEGMENTATION -> stringResource(MR.strings.downloaded_model_text_segmentation)
             DownloadedModel.Kind.MANGA_OCR -> stringResource(MR.strings.downloaded_model_manga_ocr)
             DownloadedModel.Kind.PADDLE_OCR -> stringResource(MR.strings.downloaded_model_paddle_ocr)

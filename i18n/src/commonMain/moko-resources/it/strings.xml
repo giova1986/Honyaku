@@ -501,6 +501,9 @@
     <string name="downloaded_model_manga_ocr">manga-ocr (lettura del giapponese)</string>
     <string name="downloaded_model_inpainter">MI-GAN (pulizia del testo sui disegni)</string>
     <string name="downloaded_model_text_segmentation">Manga Text Segmentation (trova le lettere da pulire)</string>
+    <string name="downloaded_model_lama">LaMa (pulizia di alta qualità dei disegni)</string>
+    <string name="pref_translate_lama">Pulizia di alta qualità</string>
+    <string name="pref_translate_lama_summary">LaMa ridisegna meglio del modello standard i disegni, i retini e le linee cinetiche sotto il testo. Si scarica una volta, circa 200 MB, ed è più lento sui telefoni meno recenti.</string>
     <string name="action_report_page">Segnala questa pagina</string>
     <string name="page_report_unavailable">Questa pagina non è ancora stata tradotta</string>
     <string name="downloaded_model_opus_mt">Offline+: da %1$s a inglese</string>

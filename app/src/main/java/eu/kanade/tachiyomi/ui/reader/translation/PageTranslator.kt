@@ -88,6 +88,7 @@ class PageTranslator(
     private val paddleOcr = PaddleOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
     private val inpainter = Inpainter(client, directory)
+    private val lama = LamaInpainter(client, directory)
     private val segmenter = TextSegmenter(client, directory)
     private val fonts = LetteringFont.entries.associateWith {
         ResourcesCompat.getFont(context, it.font) ?: Typeface.DEFAULT_BOLD
@@ -105,7 +106,17 @@ class PageTranslator(
         inpaint = { bitmap, region, hole ->
             // Without the model, such as before its first download while offline, the text is covered instead
             try {
-                inpainter.inpaint(bitmap, region, hole)
+                if (useLama) {
+                    try {
+                        lama.inpaint(bitmap, region, hole)
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e) { "LaMa failed" }
+                        record("LaMa", e)
+                        inpainter.inpaint(bitmap, region, hole)
+                    }
+                } else {
+                    inpainter.inpaint(bitmap, region, hole)
+                }
                 true
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Inpainting failed" }
@@ -241,6 +252,7 @@ class PageTranslator(
     ): Pair<BufferedSource, Boolean> {
         if (!settings.enabled || closed.get()) return image to false
         useNnapi = settings.nnapi
+        useLama = settings.lama
         if (ImageUtil.isAnimatedAndSupported(image)) return image to true
         val hash = image.peek().readByteString().sha256().hex()
         val name = "${chapter?.mangaId ?: 0}-$hash-${settings.pageKey()}"
@@ -515,6 +527,7 @@ class PageTranslator(
         mlKit.close()
         detector.close()
         inpainter.close()
+        lama.close()
         segmenter.close()
         mangaOcr.close()
         paddleOcr.close()
@@ -885,7 +898,8 @@ class PageTranslator(
     private fun TranslationSettings.paintingKey(): String {
         // Only added when on, so pages painted before are still found
         val soundEffectsKey = if (soundEffectsBeside) "-sfxlabel" else ""
-        return "$PAINTING-${letteringFont.name}-$uppercase$soundEffectsKey"
+        val lamaKey = if (lama) "-lama" else ""
+        return "$PAINTING-${letteringFont.name}-$uppercase$soundEffectsKey$lamaKey"
     }
 
     /**
