@@ -228,3 +228,61 @@ jobs:
           name: device-test-report-${{ github.sha }}
           path: app/build/reports/androidTests/connected
 
+  # Records which code starting the app and opening its tabs runs, so release builds compile it ahead of time, and
+  # times a cold start with and without that profile. The profile goes to its own branch, to be committed from there.
+  startup-profile:
+    name: Profile and time the app's start on an emulator
+    runs-on: 'ubuntu-26.04'
+    timeout-minutes: 90
+    permissions:
+      # To publish the profile to its branch
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Start an emulator
+        uses: ./.github/actions/emulator
+
+      - name: Generate the startup profile
+        run: ./gradlew :app:generateReleaseBaselineProfile -PbaselineProfileOnConnectedDevice
+
+      # An emulator's timings only compare runs on the same runner, so both are taken here, one after the other
+      - name: Time a cold start
+        run: |
+          ./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest -PbaselineProfileOnConnectedDevice \
+            -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
+            -Pandroid.testInstrumentationRunnerArguments.class=mihon.baselineprofile.ColdStartupBenchmark#startupCompilationNone,mihon.baselineprofile.ColdStartupBenchmark#startupCompilationBaselineProfiles
+          results=$(find baseline-profile/build -name '*benchmarkData.json' | head -n 1)
+          summary=$(jq -r '.benchmarks[] | "\(.name): \(.metrics.timeToInitialDisplayMs.median | floor) ms"' "$results")
+          echo "$summary"
+          echo "::warning title=Cold start (median of 10)::$(echo "$summary" | sed ':a;N;$!ba;s/\n/%0A/g')"
+
+      - name: Publish the profile
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir profile
+          cp app/src/main/baselineProfiles/*.txt profile/
+          cd profile
+          git init -q -b baseline-profile
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -q -m "Startup profile of $HEAD_SHA"
+          git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" baseline-profile
