@@ -117,9 +117,8 @@ class SyntheticPageScore {
         val cleaned = BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
         cleaning.clear()
         if (texts.isEmpty()) {
-            cleaning += "nothing read" +
-                translator.recentErrors.lastOrNull()?.let { ", last error: ${it.lines().take(ERROR_LINES).joinToString(" ").replace('|', '/')}" }
-                    .orEmpty()
+            val error = translator.recentErrors.firstOrNull()?.lines()?.take(ERROR_LINES)?.joinToString(" ")
+            cleaning += "nothing read" + error?.let { ", last error: ${it.replace('|', '/')}" }.orEmpty()
         }
         painter.paint(
             cleaned,
