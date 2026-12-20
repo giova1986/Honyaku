@@ -203,7 +203,13 @@ class BubblePainter(
      * The pixels of [region] to paint out, row by row, and those of letters [touching] the outline, which need the
      * art drawn again.
      */
-    private class Glyphs(val region: Rect, val mask: BooleanArray, val touching: BooleanArray?)
+    private class Glyphs(
+        val region: Rect,
+        val mask: BooleanArray,
+        val touching: BooleanArray?,
+        val shaded: Boolean,
+        val how: String,
+    )
 
     /** The span a line of text has between [top] and [bottom], as its left and right, both in page coordinates. */
     private fun interface Silhouette {
@@ -413,6 +419,7 @@ class BubblePainter(
         var interior: BooleanArray? = null
         var spared: BooleanArray? = null
         var art: BooleanArray? = null
+        var closed = false
         if (!bubble) {
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
@@ -426,6 +433,7 @@ class BubblePainter(
             art = found.art
             val exterior = found.exterior
             if (exterior != null) {
+                closed = true
                 interior = found.interior
                 // The outline's own stroke, as far in from the outside as it is thick, which drawing again would blur
                 val stroke = exterior.copyOf()
@@ -460,18 +468,30 @@ class BubblePainter(
         repeat(GLYPH_GROWTH) { grow(mask, walls, width, height, null) }
         val faint = BooleanArray(pixels.size) { colorDistance(pixels[it], background) >= FAINT_DISTANCE }
         repeat(FAINT_GROWTH) { grow(mask, walls, width, height, faint) }
+        // A shade or a gradient behind the text is within the colour distance of the letters' halo, so it is drawn
+        // again from its own run rather than painted out in one colour
+        // Within a closed bubble, its own fill, rather than the page around it
+        val around = if (bubble) BooleanArray(pixels.size) { similar[it] && !outside[it] } else similar
+        val shaded = isShaded(pixels, around, inLines, background)
         // Letters blurred by upscaling leave a halo wider than the growth reaches, which shows as a grey ghost
-        for (index in mask.indices) {
-            if (faint[index] && inLines[index] && !walls[index]) mask[index] = true
+        if (!shaded) {
+            for (index in mask.indices) {
+                if (faint[index] && inLines[index] && !walls[index]) mask[index] = true
+            }
         }
         // The whole inside of a closed bubble is painted flat, as faint ghosts of the original stay anywhere in it,
         // all but next to the outline, whose soft edge it keeps
-        interior?.let { inner ->
+        interior?.takeIf { !shaded }?.let { inner ->
             val nearWall = walls.copyOf()
             repeat(WALL_MARGIN) { grow(nearWall, BooleanArray(pixels.size), width, height, null) }
             for (index in mask.indices) if (inner[index] && !nearWall[index]) mask[index] = true
         }
-        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, walls, spared))
+        val how = when {
+            !bubble -> "loose"
+            closed -> "closed bubble"
+            else -> "open bubble"
+        } + if (shaded) ", shaded" else ""
+        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, walls, spared), shaded, how)
         if (!bubble) return Traced(glyphs, ink, null, null)
 
         val inside = BooleanArray(pixels.size) { !outside[it] }
@@ -481,6 +501,17 @@ class BubblePainter(
         // An inside that doesn't hold the original letters isn't the bubble's, and would squeeze the translation
         val outline = outline(inside, letters, region) ?: return null
         return Traced(glyphs, ink, outline.text, outline.silhouette, outline.spiky)
+    }
+
+    /**
+     * Whether the colour [around] the text, outside [inLines], varies more than a flat [background] under JPEG noise
+     * does, as a shade or a gradient.
+     */
+    private fun isShaded(pixels: IntArray, around: BooleanArray, inLines: BooleanArray, background: Int): Boolean {
+        val distances = pixels.indices.filter { around[it] && !inLines[it] }
+            .map { colorDistance(pixels[it], background) }
+        if (distances.size < MIN_SHADE_SAMPLES) return false
+        return distances.sorted()[(distances.size * SHADE_PERCENTILE).toInt()] > SHADE_DISTANCE
     }
 
     /**
@@ -519,6 +550,9 @@ class BubblePainter(
             }
         }
         val closed = outward < inward
+        val oval = RectF(0f, 0f, width.toFloat(), height.toFloat()).apply {
+            inset(width * OUTLINE_INSET * 2, height * OUTLINE_INSET * 2)
+        }
         // Read before the letters change, as where the bubble's colour starts around them
         val seeds = letters.copyOf()
         val wall = BooleanArray(similar.size)
@@ -557,7 +591,9 @@ class BubblePainter(
                 }
             }
             val large = bottom - top + 1 > lineSize * MAX_MARK_TO_LINE || right - left + 1 > lineSize * MAX_MARK_WIDTH
-            if (enclosed && bottom - top + 1 < lineSize * MAX_SPECK_TO_LINE &&
+            // In a bubble the region cuts into nothing is enclosed, so its marks count within the oval of its box
+            val within = enclosed || (!closed && inOval(oval, (left + right) / 2f, (top + bottom) / 2f))
+            if (within && bottom - top + 1 < lineSize * MAX_SPECK_TO_LINE &&
                 (0 until tail).none { seeds[queue[it]] }
             ) {
                 specks++
@@ -936,11 +972,13 @@ class BubblePainter(
             val region = glyphs.region
             val pixels = IntArray(region.width() * region.height())
             bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
-            val background = shape.background or OPAQUE
-            glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
-            bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            if (!glyphs.shaded || !redrawArt(bitmap, region, glyphs.mask)) {
+                val background = shape.background or OPAQUE
+                glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
+                bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            }
             glyphs.touching?.let { redrawArt(bitmap, region, it) }
-            explain(if (glyphs.touching != null) "traced, touching redrawn" else "traced")
+            explain("traced ${glyphs.how}" + if (glyphs.touching != null) ", touching redrawn" else "")
             return false
         }
         val outline = outlineIn(bitmap, shape)
@@ -1033,6 +1071,13 @@ class BubblePainter(
         explain("letters found, painted flat")
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
+        // On through what still stands out from the background next to the letters, as the outline letterers draw
+        // around text over the art would stay as a ghost of it
+        val outside = BooleanArray(inLines.size) { !inLines[it] }
+        val standsOut = BooleanArray(pixels.size) { colorDistance(pixels[it], shape.background) >= SAME_COLOR_DISTANCE }
+        repeat(max(LETTERING_GROWTH, (lineHeight * HALO_GROWTH_TO_LINE).roundToInt())) {
+            grow(hole, outside, width, height, standsOut)
+        }
         val background = shape.background or OPAQUE
         hole.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
         bitmap.setPixels(pixels, 0, width, region.left, region.top, width, height)
@@ -1512,6 +1557,9 @@ class BubblePainter(
         const val MAX_MARK_WIDTH = 10f
         const val MAX_SPECK_TO_LINE = 0.3f
         const val MAX_SPECKS = 20
+        const val MIN_SHADE_SAMPLES = 50
+        const val SHADE_PERCENTILE = 0.9f
+        const val SHADE_DISTANCE = 24
         const val GUARD_MARGIN = 2
         const val MIN_STROKE = 3
         const val STROKE_TO_LINE = 0.2f
@@ -1560,6 +1608,7 @@ class BubblePainter(
         const val MIN_LETTERING_SHARE = 0.03f
         const val LETTERING_GROWTH = 2
         const val LETTERING_GROWTH_TO_LINE = 0.04f
+        const val HALO_GROWTH_TO_LINE = 0.2f
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
         const val MIN_TOUCHING = 0.01f
