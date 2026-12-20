@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import mihon.domain.extension.model.ContentWarning
@@ -50,6 +51,9 @@ class AdultContent(
     }
 
     val isShown: Flow<Boolean> = securityPreferences.showAdultContent.changes()
+
+    /** Whether [manga] is kept out of sight now, for what isn't a list, such as an app shortcut. */
+    suspend fun isHidden(manga: Manga): Boolean = hiddenTest.first()?.invoke(manga) == true
 
     fun toggle() {
         securityPreferences.showAdultContent.toggle()
