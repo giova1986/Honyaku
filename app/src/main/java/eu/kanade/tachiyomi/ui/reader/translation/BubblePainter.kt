@@ -437,8 +437,9 @@ class BubblePainter(
             }
             val found =
                 bubbleInside(letters, similar, width, height, lineSize, onLines.takeIf { exactLines.isNotEmpty() })
-            // Screentone is no flat colour to paint the letters out with, and its dots would be taken for letters
-            if (found.textured) return null
+            // Screentone is no flat colour to paint the letters out with, and its dots would be taken for letters.
+            // Nor is a bubble whose marks all turned out to be its wall, where no letters are left to take off
+            if (found.textured || letters.none { it }) return null
             walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
             art = found.art
             val exterior = found.exterior
