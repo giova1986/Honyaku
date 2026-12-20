@@ -58,15 +58,26 @@ class DrawnPage(
     }
 
     fun draw(canvas: Canvas) {
+        drawUnlettered(canvas)
+        blocks.forEach { block ->
+            if (block.loose) drawLines(canvas, block, halo)
+            drawLines(canvas, block, letters.apply { color = block.color })
+        }
+    }
+
+    private fun drawUnlettered(canvas: Canvas) {
         background(canvas)
         bubbles.forEach {
             it.fill?.let { fill -> canvas.drawPath(it.path, fill) }
             canvas.drawPath(it.path, ink)
         }
-        blocks.forEach { block ->
-            if (block.loose) drawLines(canvas, block, halo)
-            drawLines(canvas, block, letters.apply { color = block.color })
-        }
+    }
+
+    /** The page as it would be with nothing lettered on it: what cleaning should bring back. */
+    fun unlettered(): IntArray {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        drawUnlettered(Canvas(bitmap))
+        return pixelsOf(bitmap)
     }
 
     private fun drawLines(canvas: Canvas, block: Block, paint: Paint) {

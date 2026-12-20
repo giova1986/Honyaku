@@ -117,6 +117,7 @@ class SyntheticPageScore {
         val after = pixelsOf(cleaned)
         val lettered = pixelsOf(BitmapFactory.decodeByteArray(translated, 0, translated.size))
         val letterColors = page.letterColors()
+        val unlettered = page.unlettered()
         val nearLetters = page.letterMask(grow = page.textSize * NEAR_LETTERS)
         val loose = page.looseMask()
         val inside = page.bubbleMask(DrawnPage.OUTLINE_WIDTH + 2 * MARGIN, fill = true)
@@ -133,9 +134,14 @@ class SyntheticPageScore {
         var interiorChanged = 0
         for (i in before.indices) {
             val letterColor = letterColors[i]
-            if (letterColor != 0 && difference(before[i], letterColor) < CHANGED) {
+            // Only where the letters stand out from what is behind them, and still do
+            if (letterColor != 0 && difference(before[i], letterColor) < CHANGED &&
+                difference(unlettered[i], letterColor) > CHANGED
+            ) {
                 letterInk++
-                if (difference(after[i], letterColor) < CHANGED) letterLeft++
+                if (difference(after[i], letterColor) < CHANGED && difference(after[i], unlettered[i]) > CHANGED) {
+                    letterLeft++
+                }
             }
             val allowed = inside[i] || loose[i]
             if (!allowed && difference(before[i], after[i]) > CHANGED) changedOutside++
