@@ -1084,7 +1084,26 @@ class BubblePainter(
             val y = region.top + index / width + 0.5f
             block.contains(x, y) && (roundClip == null || inOval(roundClip, x, y))
         }
-        val letters = BooleanArray(inLines.size) { found[it] && inLines[it] }
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
+        // The model misses letters with a halo, or over busy art, that are plain to see in the ink's colour. Only on
+        // the lines read, as bits of the art in that colour are as small as letters
+        val reach = lineHeight * GLYPH_REACH_TO_LINE
+        val readLines = shape.lines.map { RectF(it).apply { inset(-reach, -reach) } }
+        val onLines = BooleanArray(width * height) { index ->
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            inLines[index] && readLines.any { it.contains(x, y) }
+        }
+        val drawn = inkLetters(
+            pixels,
+            width,
+            onLines,
+            shape.ink,
+            maxSide = (lineHeight * MAX_GLYPH_TO_LINE).roundToInt(),
+            minSide = (lineHeight * MIN_GLYPH_TO_LINE).roundToInt(),
+        )
+        val letters = BooleanArray(inLines.size) { (found[it] || drawn[it]) && inLines[it] }
         val lineArea = inLines.count { it }
         if (lineArea == 0 || letters.count { it } < lineArea * MIN_LETTERING_SHARE) {
             explain("too few letters found")
@@ -1094,21 +1113,24 @@ class BubblePainter(
         val radius = max(LETTERING_GROWTH, (lineHeight * LETTERING_GROWTH_TO_LINE).roundToInt())
         val hole = dilate(letters, width, height, radius)
         for (index in hole.indices) hole[index] = hole[index] && inLines[index]
-        if (!isFlatAround(bitmap, region, hole, shape.background) && redrawArt(bitmap, region, hole)) {
+        val outside = BooleanArray(inLines.size) { !inLines[it] }
+        // The outline letterers draw around text over the art would stay as a ghost of it
+        // Loose text is told from the page past it, as the halo can take most of its lines
+        val page = if (shape.oval == null) colorAround(pixels, width, inLines) else null
+        haloColor(pixels, width, letters, inLines, page ?: shape.background)?.let { halo ->
+            val inHalo = BooleanArray(pixels.size) { colorDistance(pixels[it], halo) < SAME_COLOR_DISTANCE }
+            repeat(max(LETTERING_GROWTH, (lineHeight * HALO_GROWTH_TO_LINE).roundToInt())) {
+                grow(hole, outside, width, height, inHalo)
+            }
+            explain("halo")
+        }
+        // What is around the hole, rather than within the lines, where a halo can take most of them
+        val background = (colorAround(pixels, width, hole) ?: shape.background) or OPAQUE
+        if (!isFlatAround(bitmap, region, hole, background) && redrawArt(bitmap, region, hole)) {
             explain("letters found, redrawn")
             return shape.oval == null
         }
         explain("letters found, painted flat")
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
-        // On through what still stands out from the background next to the letters, as the outline letterers draw
-        // around text over the art would stay as a ghost of it
-        val outside = BooleanArray(inLines.size) { !inLines[it] }
-        val standsOut = BooleanArray(pixels.size) { colorDistance(pixels[it], shape.background) >= SAME_COLOR_DISTANCE }
-        repeat(max(LETTERING_GROWTH, (lineHeight * HALO_GROWTH_TO_LINE).roundToInt())) {
-            grow(hole, outside, width, height, standsOut)
-        }
-        val background = shape.background or OPAQUE
         hole.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
         bitmap.setPixels(pixels, 0, width, region.left, region.top, width, height)
         return false
@@ -1129,37 +1151,6 @@ class BubblePainter(
         }
         explain("model")
         return inpaint(bitmap, region, hole)
-    }
-
-    /** [mask] grown by [radius] pixels each way, as a square. */
-    private fun dilate(mask: BooleanArray, width: Int, height: Int, radius: Int): BooleanArray {
-        val across = BooleanArray(mask.size)
-        for (y in 0 until height) {
-            var last = Int.MIN_VALUE / 2
-            for (x in 0 until width) {
-                if (mask[y * width + x]) last = x
-                if (x - last <= radius) across[y * width + x] = true
-            }
-            last = Int.MAX_VALUE / 2
-            for (x in width - 1 downTo 0) {
-                if (mask[y * width + x]) last = x
-                if (last - x <= radius) across[y * width + x] = true
-            }
-        }
-        val grown = BooleanArray(mask.size)
-        for (x in 0 until width) {
-            var last = Int.MIN_VALUE / 2
-            for (y in 0 until height) {
-                if (across[y * width + x]) last = y
-                if (y - last <= radius) grown[y * width + x] = true
-            }
-            last = Int.MAX_VALUE / 2
-            for (y in height - 1 downTo 0) {
-                if (across[y * width + x]) last = y
-                if (last - y <= radius) grown[y * width + x] = true
-            }
-        }
-        return grown
     }
 
     /** The [pixels] of [region] that are a bubble's [outline], to be put back after the bubble is covered. */
@@ -1639,6 +1630,9 @@ class BubblePainter(
         const val LETTERING_GROWTH = 2
         const val LETTERING_GROWTH_TO_LINE = 0.04f
         const val HALO_GROWTH_TO_LINE = 0.2f
+        const val MAX_GLYPH_TO_LINE = 1.3f
+        const val MIN_GLYPH_TO_LINE = 0.2f
+        const val GLYPH_REACH_TO_LINE = 0.25f
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
         const val MIN_TOUCHING = 0.01f
