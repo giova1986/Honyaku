@@ -618,9 +618,9 @@ class BubblePainter(
             val large = bottom - top + 1 > lineSize * MAX_MARK_TO_LINE || right - left + 1 > lineSize * MAX_MARK_WIDTH
             // In a bubble the region cuts into nothing is enclosed, so its marks count within the oval of its box
             val within = enclosed || (!closed && inOval(oval, (left + right) / 2f, (top + bottom) / 2f))
-            if (within && bottom - top + 1 < lineSize * MAX_SPECK_TO_LINE &&
-                (0 until tail).none { seeds[queue[it]] }
-            ) {
+            // Off the lines read, rather than off the letters, as the dots within the lines' reach are taken for them
+            val away = onLines ?: seeds
+            if (within && bottom - top + 1 < lineSize * MAX_SPECK_TO_LINE && (0 until tail).none { away[queue[it]] }) {
                 specks++
             }
             if (large) for (i in 0 until tail) art[queue[i]] = true
