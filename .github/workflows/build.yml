@@ -229,6 +229,27 @@ jobs:
           fi
           echo "::warning title=Synthetic pages score::$summary"
 
+      # The same with the optional LaMa cleaning, on fewer pages as it's slower
+      - name: Score the synthetic pages with LaMa
+        if: always() && steps.emulator.outcome == 'success'
+        timeout-minutes: 30
+        run: |
+          adb shell am instrument -w -e synthetic true -e lama true -e pages 60 \
+            -e class eu.kanade.tachiyomi.ui.reader.translation.SyntheticPageScore \
+            app.honyaku.dev.test/androidx.test.runner.AndroidJUnitRunner | tee synthetic-lama.log
+          files=$(adb shell run-as app.honyaku.dev ls files/synthetic-lama 2>&1 | tr -d '\r')
+          mkdir -p gallery/synthetic-lama
+          for file in $files; do
+            adb exec-out run-as app.honyaku.dev cat "files/synthetic-lama/$file" > "gallery/synthetic-lama/$file"
+          done
+          cp synthetic-lama.log gallery/synthetic-lama/
+          if [ -f gallery/synthetic-lama/score.md ]; then
+            summary=$(head -n 8 gallery/synthetic-lama/score.md | sed ':a;N;$!ba;s/\n/%0A/g')
+          else
+            summary=$(tail -c 3000 synthetic-lama.log | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')
+          fi
+          echo "::warning title=Synthetic pages score with LaMa::$summary"
+
       - name: Publish the gallery
         if: >-
           always() && github.event_name == 'pull_request'

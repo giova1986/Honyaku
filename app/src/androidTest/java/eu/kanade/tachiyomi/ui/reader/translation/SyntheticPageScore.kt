@@ -64,7 +64,9 @@ class SyntheticPageScore {
     fun scorePages() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("synthetic") == "true")
         val count = InstrumentationRegistry.getArguments().getString("pages")?.toInt() ?: PAGES
-        val out = File(context.filesDir, "synthetic").apply {
+        // The high quality cleaning, LaMa, scored on its own
+        val withLama = InstrumentationRegistry.getArguments().getString("lama") == "true"
+        val out = File(context.filesDir, if (withLama) "synthetic-lama" else "synthetic").apply {
             deleteRecursively()
             mkdirs()
         }
@@ -72,12 +74,17 @@ class SyntheticPageScore {
         val translator = PageTranslator(context, client, SeriesGlossaries(preferences), GeminiUsage(preferences))
         val models = File(context.filesDir, "translation")
         val inpainter = Inpainter(client, models)
+        val lama = LamaInpainter(client, models)
         val segmenter = TextSegmenter(client, models)
         // The same painter as the reader's, which cleaning alone is measured with
         val painter = BubblePainter(
             Typeface.DEFAULT_BOLD,
             Typeface.SERIF,
-            inpaint = { bitmap, region, hole -> runCatching { inpainter.inpaint(bitmap, region, hole) }.isSuccess },
+            inpaint = { bitmap, region, hole ->
+                runCatching {
+                    if (withLama) lama.inpaint(bitmap, region, hole) else inpainter.inpaint(bitmap, region, hole)
+                }.onFailure { cleaning += "inpainting failed: $it" }.isSuccess
+            },
             textMask = { bitmap, region -> runCatching { segmenter.textIn(bitmap, region) }.getOrNull() },
             explain = { cleaning += it },
         )
@@ -86,12 +93,16 @@ class SyntheticPageScore {
         } finally {
             translator.close()
             inpainter.close()
+            lama.close()
             segmenter.close()
         }
 
         val worst = scores.filter { it.problems.isNotEmpty() }.sortedByDescending { it.badness }.take(WORST_SAVED)
         worst.forEach { File(out, "${it.page.name}.jpg").writeBytes(it.image) }
-        File(out, "score.md").writeText(report(scores, worst))
+        File(
+            out,
+            "score.md",
+        ).writeText(report(if (withLama) "Synthetic pages with LaMa" else "Synthetic pages", scores, worst))
     }
 
     /** How the painter took each text of the page being scored off it. */
@@ -177,7 +188,7 @@ class SyntheticPageScore {
         )
     }
 
-    private fun report(scores: List<Score>, worst: List<Score>): String = buildString {
+    private fun report(title: String, scores: List<Score>, worst: List<Score>): String = buildString {
         appendLine(
             "# Synthetic pages: ${scores.size} pages, ${scores.count {
                 it.problems.isNotEmpty()
