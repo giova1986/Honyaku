@@ -32,12 +32,14 @@ import kotlin.math.sqrt
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
  * them, and returns whether it could.
  * @param textMask the pixels of a region of the page that are lettering, row by row, or null when it can't tell.
+ * @param explain told how each text was taken off the page, for tests to see why a page came out as it did.
  */
 class BubblePainter(
     private val soundEffectTypeface: Typeface,
     private val captionTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
     private val textMask: (bitmap: Bitmap, region: Rect) -> BooleanArray?,
+    private val explain: (String) -> Unit = {},
 ) {
 
     /**
@@ -921,7 +923,8 @@ class BubblePainter(
             val background = shape.background or OPAQUE
             glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
             bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
-            glyphs.touching?.let { inpaint(bitmap, region, it) }
+            glyphs.touching?.let { redrawArt(bitmap, region, it) }
+            explain(if (glyphs.touching != null) "traced, touching redrawn" else "traced")
             return false
         }
         val outline = outlineIn(bitmap, shape)
@@ -933,6 +936,17 @@ class BubblePainter(
         // bubble is covered with its own colour instead
         if (shape.oval == null && redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
+        explain(
+            if (shape.oval ==
+                null
+            ) {
+                "covered"
+            } else if (shape.square) {
+                "covered, square bubble"
+            } else {
+                "covered, round bubble"
+            },
+        )
         if (shape.oval != null) {
             // Only in a box: the oval of a bubble that isn't one, such as two joined, crosses its outline
             if (shape.square) canvas.drawOval(shape.oval, fill)
@@ -975,7 +989,7 @@ class BubblePainter(
         )
         if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return null
         if (region.width().toLong() * region.height() > MAX_REGION_PIXELS) return null
-        val found = textMask(bitmap, region) ?: return null
+        val found = textMask(bitmap, region) ?: return null.also { explain("no text mask") }
         val width = region.width()
         val height = region.height()
         // Kept off a round bubble's outline, which the model may take for a stroke of a letter
@@ -987,21 +1001,43 @@ class BubblePainter(
         }
         val letters = BooleanArray(inLines.size) { found[it] && inLines[it] }
         val lineArea = inLines.count { it }
-        if (lineArea == 0 || letters.count { it } < lineArea * MIN_LETTERING_SHARE) return null
+        if (lineArea == 0 || letters.count { it } < lineArea * MIN_LETTERING_SHARE) {
+            explain("too few letters found")
+            return null
+        }
         // The model's edge falls inside the letters' soft rims, which would be left as grey ghosts
         val lineHeight = shape.lines.map { min(it.width(), it.height()) }.median()
         val radius = max(LETTERING_GROWTH, (lineHeight * LETTERING_GROWTH_TO_LINE).roundToInt())
         val hole = dilate(letters, width, height, radius)
         for (index in hole.indices) hole[index] = hole[index] && inLines[index]
-        if (!isFlatAround(bitmap, region, hole, shape.background) && inpaint(bitmap, region, hole)) {
+        if (!isFlatAround(bitmap, region, hole, shape.background) && redrawArt(bitmap, region, hole)) {
+            explain("letters found, redrawn")
             return shape.oval == null
         }
+        explain("letters found, painted flat")
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
         val background = shape.background or OPAQUE
         hole.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
         bitmap.setPixels(pixels, 0, width, region.left, region.top, width, height)
         return false
+    }
+
+    /**
+     * Draws the art again in [hole] of [region]: from the pattern around it where one repeats, as screentone or a
+     * shade does exactly, or else by the inpainting model, which blurs and smudges such patterns. Returns whether
+     * either could.
+     */
+    private fun redrawArt(bitmap: Bitmap, region: Rect, hole: BooleanArray): Boolean {
+        val pixels = IntArray(region.width() * region.height())
+        bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+        if (fillFromPattern(pixels, region.width(), hole)) {
+            bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            explain("pattern")
+            return true
+        }
+        explain("model")
+        return inpaint(bitmap, region, hole)
     }
 
     /** [mask] grown by [radius] pixels each way, as a square. */
@@ -1135,7 +1171,8 @@ class BubblePainter(
         }
         if (hole.none { it }) return false
         if (isFlatAround(bitmap, region, hole, shape.background)) return false
-        return inpaint(bitmap, region, hole)
+        explain("lines redrawn")
+        return redrawArt(bitmap, region, hole)
     }
 
     /**
