@@ -41,6 +41,7 @@ class SyntheticPageScore {
         val insideDamaged: Float,
         val letteredOutside: Int,
         val missed: Int,
+        val cleaning: List<String>,
         val image: ByteArray,
     ) {
         val problems
@@ -78,6 +79,7 @@ class SyntheticPageScore {
             Typeface.SERIF,
             inpaint = { bitmap, region, hole -> runCatching { inpainter.inpaint(bitmap, region, hole) }.isSuccess },
             textMask = { bitmap, region -> runCatching { segmenter.textIn(bitmap, region) }.getOrNull() },
+            explain = { cleaning += it },
         )
         val scores = try {
             (1..count).map { seed -> score(SyntheticPages.page(seed), seed, translator, painter) }
@@ -92,6 +94,9 @@ class SyntheticPageScore {
         File(out, "score.md").writeText(report(scores, worst))
     }
 
+    /** How the painter took each text of the page being scored off it. */
+    private val cleaning = mutableListOf<String>()
+
     private fun score(page: DrawnPage, seed: Int, translator: PageTranslator, painter: BubblePainter): Score {
         val original = page.jpeg()
         val chapter = Chapter.create().copy(id = CHAPTER_ID, mangaId = 1)
@@ -99,6 +104,7 @@ class SyntheticPageScore {
             .readByteArray()
         val texts = translator.translationsOf(chapter.id, seed).orEmpty()
         val cleaned = BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
+        cleaning.clear()
         painter.paint(
             cleaned,
             texts.map { it.copy(text = "") },
@@ -156,6 +162,7 @@ class SyntheticPageScore {
             insideDamaged = if (interior == 0) 0f else interiorChanged.toFloat() / interior,
             letteredOutside = letteredOutside,
             missed = missed,
+            cleaning = cleaning.toList(),
             image = sideBySide(
                 BitmapFactory.decodeByteArray(original, 0, original.size),
                 cleaned,
@@ -215,15 +222,15 @@ class SyntheticPageScore {
         appendLine("Worst pages, saved as original, cleaned and lettered: ${worst.joinToString { it.page.name }}")
         appendLine()
         appendLine(
-            "| Page | Problems | Leftover | Outside | Outline lost | Fill changed | Lettered outside | Missed | Kinds |",
+            "| Page | Problems | Leftover | Outside | Outline lost | Fill changed | Lettered outside | Missed | Kinds | Cleaning |",
         )
-        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         scores.forEach {
             appendLine(
                 "| ${it.page.name} | ${it.problems.joinToString(" ")} | ${percent(it.leftover.toDouble())} | " +
                     "${it.changedOutside} | ${percent(it.outlineLost.toDouble())} | " +
                     "${percent(it.insideDamaged.toDouble())} | ${it.letteredOutside} | ${it.missed} | " +
-                    "${it.page.tags.sorted().joinToString(", ")} |",
+                    "${it.page.tags.sorted().joinToString(", ")} | ${it.cleaning.joinToString("; ")} |",
             )
         }
     }
