@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageErrorView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
+import eu.kanade.tachiyomi.ui.reader.viewer.findPanels
 import eu.kanade.tachiyomi.ui.reader.viewer.processPagedImage
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
 import kotlinx.coroutines.Dispatchers
@@ -197,6 +198,12 @@ class PagerPageHolder(
             } else {
                 emptyList()
             }
+            val guided = viewer.paged.page.guidedView && partner == null && !viewer.paged.page.cropBorders
+            val panels = if (guided && !isAnimated) {
+                withContext(Dispatchers.Default) { findPanels(source, rightToLeft = viewer is R2LPagerViewer) }
+            } else {
+                emptyList()
+            }
             withContext(Dispatchers.Main) {
                 setImage(
                     source,
@@ -208,6 +215,7 @@ class PagerPageHolder(
                         zoomStartPosition = viewer.imageZoomType,
                         landscapeZoom = viewer.paged.page.landscapeZoom,
                         bubbles = bubbles,
+                        panels = panels,
                     ),
                 )
                 if (!isAnimated) {

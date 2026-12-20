@@ -487,6 +487,8 @@
     <string name="scale_type_original_size">Original size</string>
     <string name="scale_type_smart_fit">Smart fit</string>
     <string name="pref_navigate_pan">Pan wide images</string>
+    <string name="pref_guided_view">Guided view</string>
+    <string name="pref_guided_view_summary">Tapping to turn the page zooms through its panels one at a time first, like a comic app. Pages with a single panel, two pages side by side and cropped borders are shown whole.</string>
     <string name="pref_landscape_zoom">Automatically zoom into wide images</string>
     <string name="pref_zoom_start">Zoom start position</string>
     <string name="zoom_start_automatic">Automatic</string>

@@ -205,6 +205,11 @@ data object SettingsReaderScreen : SearchableSettings {
                     visible = navMode != 5,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.guidedView,
+                    title = stringResource(MR.strings.pref_guided_view),
+                    subtitle = stringResource(MR.strings.pref_guided_view_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = dualPageSplitPref,
                     title = stringResource(MR.strings.pref_dual_page_split),
                     onValueChanged = {

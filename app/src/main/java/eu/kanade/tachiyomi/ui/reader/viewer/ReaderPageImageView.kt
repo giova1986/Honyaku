@@ -186,13 +186,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
         with(pageView as? SubsamplingScaleImageView) {
             if (this == null) return
             if (isReady) {
-                landscapeZoom(forward)
+                startZoom(forward)
             } else {
                 setOnImageEventListener(
                     object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                         override fun onReady() {
                             setupZoom(config)
-                            landscapeZoom(forward)
+                            startZoom(forward)
                             this@ReaderPageImageView.onImageLoaded()
                         }
 
@@ -203,6 +203,54 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 )
             }
         }
+    }
+
+    /** Index of the panel shown in the guided view, or -1 when the page is shown whole. */
+    private var panelIndex = -1
+
+    /** Whether taps to turn the page go through its panels first, in the guided view. */
+    val hasPanels: Boolean
+        get() = config?.panels.orEmpty().isNotEmpty() && (pageView as? SubsamplingScaleImageView)?.isReady == true
+
+    /** Zooms to the next panel, or returns false after the last one so the page turns. */
+    fun nextPanel(): Boolean {
+        val panels = config?.panels.orEmpty()
+        if (panelIndex >= panels.lastIndex) return false
+        showPanel(++panelIndex)
+        return true
+    }
+
+    /** Zooms to the panel before, or returns false on the first one so the page turns back. */
+    fun previousPanel(): Boolean {
+        if (panelIndex <= 0) return false
+        showPanel(--panelIndex)
+        return true
+    }
+
+    private fun showPanel(index: Int) {
+        val view = pageView as? SubsamplingScaleImageView ?: return
+        val panel = config?.panels?.getOrNull(index) ?: return
+        val target = min(
+            view.width / (panel.width * PANEL_MARGIN),
+            view.height / (panel.height * PANEL_MARGIN),
+        ).coerceIn(view.minScale, view.maxScale)
+        val centre = PointF((panel.left + panel.right) / 2f, (panel.top + panel.bottom) / 2f)
+        view.animateScaleAndCenter(target, centre)!!
+            .withDuration(config!!.zoomDuration.getSystemScaledDuration().toLong())
+            .withEasing(EASE_IN_OUT_QUAD)
+            .withInterruptible(true)
+            .start()
+    }
+
+    /** Shows the first panel when reached [forward], else the last, or zooms as set for a page without panels. */
+    private fun SubsamplingScaleImageView.startZoom(forward: Boolean) {
+        val panels = config?.panels.orEmpty()
+        if (panels.isEmpty()) {
+            landscapeZoom(forward)
+            return
+        }
+        panelIndex = if (forward) 0 else panels.lastIndex
+        showPanel(panelIndex)
     }
 
     private fun SubsamplingScaleImageView.landscapeZoom(forward: Boolean) {
@@ -381,7 +429,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                 override fun onReady() {
                     setupZoom(config)
-                    if (isVisibleOnScreen()) landscapeZoom(true)
+                    if (isVisibleOnScreen()) startZoom(true)
                     this@ReaderPageImageView.onImageLoaded()
                 }
 
@@ -538,6 +586,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val landscapeZoom: Boolean = false,
         /** The translated bubbles in the image, which a double tap zooms to. */
         val bubbles: List<Rect> = emptyList(),
+        /** The panels in reading order, which the guided view zooms through one at a time. */
+        val panels: List<Panel> = emptyList(),
     )
 
     enum class ZoomStartPosition {
@@ -548,6 +598,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
 }
 
 private const val MAX_ZOOM_SCALE = 5F
+
+/** Room left around a panel zoomed to, as a share of its size. */
+private const val PANEL_MARGIN = 1.05F
 
 /** Room left around a bubble zoomed to, as a share of its size. */
 private const val BUBBLE_MARGIN = 1.25F

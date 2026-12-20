@@ -307,9 +307,31 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      */
     protected open val isReversed = false
 
-    override fun moveForward() = if (isReversed) moveLeft() else moveRight()
+    override fun moveForward() {
+        val holder = currentHolder()
+        when {
+            holder?.hasPanels != true -> if (isReversed) moveLeft() else moveRight()
+            holder.nextPanel() -> Unit
+            // Zoomed in on the last panel, which panning would otherwise move across
+            else -> turnPage(forward = true)
+        }
+    }
 
-    override fun moveBackward() = if (isReversed) moveRight() else moveLeft()
+    override fun moveBackward() {
+        val holder = currentHolder()
+        when {
+            holder?.hasPanels != true -> if (isReversed) moveRight() else moveLeft()
+            holder.previousPanel() -> Unit
+            else -> turnPage(forward = false)
+        }
+    }
+
+    private fun currentHolder() = (tracker.currentPage as? ReaderPage)?.let(::getPageHolder)
+
+    private fun turnPage(forward: Boolean) {
+        val target = pager.currentItem + if (forward != isReversed) 1 else -1
+        if (target in 0..<adapter.count) pager.setCurrentItem(target, general.usePageTransitions)
+    }
 
     /**
      * Moves to the page at the right.

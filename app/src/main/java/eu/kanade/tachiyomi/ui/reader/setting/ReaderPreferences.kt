@@ -101,6 +101,8 @@ class ReaderPreferences(
 
     val navigateToPan: Preference<Boolean> = preferenceStore.getBoolean("navigate_pan", true)
 
+    val guidedView: Preference<Boolean> = preferenceStore.getBoolean("pref_reader_guided_view", false)
+
     val landscapeZoom: Preference<Boolean> = preferenceStore.getBoolean("landscape_zoom", true)
 
     val cropBordersWebtoon: Preference<Boolean> = preferenceStore.getBoolean("crop_borders_webtoon", false)

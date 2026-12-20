@@ -19,5 +19,7 @@ data class PagedSettings(
         val zoomStart: ReaderPreferences.ZoomStartType,
         val cropBorders: Boolean,
         val landscapeZoom: Boolean,
+        /** Whether taps zoom through the panels of a page before turning it. */
+        val guidedView: Boolean,
     )
 }
