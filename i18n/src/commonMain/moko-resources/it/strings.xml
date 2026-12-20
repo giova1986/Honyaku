@@ -524,7 +524,7 @@
     <string name="pref_dual_page_view">Doppia pagina</string>
     <string name="dual_page_view_never">Mai</string>
     <string name="dual_page_view_always">Sempre</string>
-    <string name="dual_page_view_wide">In orizzontale</string>
+    <string name="dual_page_view_wide">Su schermi larghi</string>
     <string name="pref_keep_honorifics">Mantieni gli onorifici</string>
     <string name="pref_keep_honorifics_summary">Lascia -san, -kun, -nim e simili attaccati ai nomi, come negli scanlation.</string>
     <string name="pref_translate_sfx">Traduci gli effetti sonori</string>
