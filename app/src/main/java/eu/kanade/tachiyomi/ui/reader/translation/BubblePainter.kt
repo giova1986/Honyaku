@@ -420,6 +420,8 @@ class BubblePainter(
             val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
             val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
             val found = bubbleInside(letters, similar, width, height, lineSize)
+            // Screentone is no flat colour to paint the letters out with, and its dots would be taken for letters
+            if (found.textured) return null
             walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
             art = found.art
             val exterior = found.exterior
@@ -490,6 +492,7 @@ class BubblePainter(
         val art: BooleanArray,
         val interior: BooleanArray,
         val exterior: BooleanArray?,
+        val textured: Boolean,
     )
 
     /**
@@ -522,6 +525,8 @@ class BubblePainter(
         val art = BooleanArray(similar.size)
         val seen = BooleanArray(similar.size)
         val queue = IntArray(similar.size)
+        // Marks far smaller than a letter away from the lines, which screentone is made of
+        var specks = 0
         for (start in similar.indices) {
             if (similar[start] || seen[start]) continue
             seen[start] = true
@@ -552,6 +557,11 @@ class BubblePainter(
                 }
             }
             val large = bottom - top + 1 > lineSize * MAX_MARK_TO_LINE || right - left + 1 > lineSize * MAX_MARK_WIDTH
+            if (enclosed && bottom - top + 1 < lineSize * MAX_SPECK_TO_LINE &&
+                (0 until tail).none { seeds[queue[it]] }
+            ) {
+                specks++
+            }
             if (large) for (i in 0 until tail) art[queue[i]] = true
             when {
                 large || (closed && !enclosed) -> for (i in 0 until tail) {
@@ -562,7 +572,13 @@ class BubblePainter(
             }
         }
         if (closed) {
-            return BubbleInside(wall, art, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
+            return BubbleInside(
+                wall,
+                art,
+                BooleanArray(similar.size) { similar[it] && !exterior[it] },
+                exterior,
+                specks > MAX_SPECKS,
+            )
         }
         // The bubble's colour reached from around the letters
         val interior = BooleanArray(similar.size)
@@ -585,7 +601,7 @@ class BubblePainter(
                 }
             }
         }
-        return BubbleInside(wall, art, interior, null)
+        return BubbleInside(wall, art, interior, null, specks > MAX_SPECKS)
     }
 
     private inline fun forEachNeighbour(index: Int, width: Int, height: Int, action: (Int) -> Unit) {
@@ -1494,6 +1510,8 @@ class BubblePainter(
         const val MAX_MARK_TO_LINE = 1.6f
         const val WALL_MARGIN = 2
         const val MAX_MARK_WIDTH = 10f
+        const val MAX_SPECK_TO_LINE = 0.3f
+        const val MAX_SPECKS = 20
         const val GUARD_MARGIN = 2
         const val MIN_STROKE = 3
         const val STROKE_TO_LINE = 0.2f
