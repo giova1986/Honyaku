@@ -1039,7 +1039,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p21"
+        const val PAINTING = "p22"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }

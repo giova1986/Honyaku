@@ -426,7 +426,17 @@ class BubblePainter(
         } else {
             val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
             val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
-            val found = bubbleInside(letters, similar, width, height, lineSize)
+            val onLines = BooleanArray(pixels.size)
+            exactLines.forEach { line ->
+                val left = (line.left - region.left).coerceIn(0, width)
+                val right = (line.right - region.left).coerceIn(0, width)
+                for (y in (line.top - region.top).coerceIn(0, height) until
+                    (line.bottom - region.top).coerceIn(0, height)) {
+                    onLines.fill(true, y * width + left, y * width + right)
+                }
+            }
+            val found =
+                bubbleInside(letters, similar, width, height, lineSize, onLines.takeIf { exactLines.isNotEmpty() })
             // Screentone is no flat colour to paint the letters out with, and its dots would be taken for letters
             if (found.textured) return null
             walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
@@ -472,7 +482,7 @@ class BubblePainter(
         // again from its own run rather than painted out in one colour
         // Within a closed bubble, its own fill, rather than the page around it
         val around = if (bubble) BooleanArray(pixels.size) { similar[it] && !outside[it] } else similar
-        val shaded = isShaded(pixels, around, inLines, background)
+        val shaded = isShaded(pixels, around, inLines, width, background)
         // Letters blurred by upscaling leave a halo wider than the growth reaches, which shows as a grey ghost
         if (!shaded) {
             for (index in mask.indices) {
@@ -505,13 +515,27 @@ class BubblePainter(
 
     /**
      * Whether the colour [around] the text, outside [inLines], varies more than a flat [background] under JPEG noise
-     * does, as a shade or a gradient.
+     * does, as a shade, a gradient or light screentone. Pixels next to a mark, as the soft edge of an outline, don't
+     * count.
      */
-    private fun isShaded(pixels: IntArray, around: BooleanArray, inLines: BooleanArray, background: Int): Boolean {
-        val distances = pixels.indices.filter { around[it] && !inLines[it] }
-            .map { colorDistance(pixels[it], background) }
-        if (distances.size < MIN_SHADE_SAMPLES) return false
-        return distances.sorted()[(distances.size * SHADE_PERCENTILE).toInt()] > SHADE_DISTANCE
+    private fun isShaded(
+        pixels: IntArray,
+        around: BooleanArray,
+        inLines: BooleanArray,
+        width: Int,
+        background: Int,
+    ): Boolean {
+        var counted = 0
+        var off = 0
+        for (index in pixels.indices) {
+            if (!around[index] || inLines[index]) continue
+            var clear = true
+            forEachNeighbour(index, width, pixels.size / width) { if (!around[it] && !inLines[it]) clear = false }
+            if (!clear) continue
+            counted++
+            if (colorDistance(pixels[index], background) > SHADE_DISTANCE) off++
+        }
+        return counted >= MIN_SHADE_SAMPLES && off >= counted * MIN_SHADED_SHARE
     }
 
     /**
@@ -539,6 +563,7 @@ class BubblePainter(
         width: Int,
         height: Int,
         lineSize: Float,
+        onLines: BooleanArray?,
     ): BubbleInside {
         val exterior = floodFromEdges(BooleanArray(similar.size) { !similar[it] }, width, height)
         var outward = 0
@@ -599,8 +624,11 @@ class BubblePainter(
                 specks++
             }
             if (large) for (i in 0 until tail) art[queue[i]] = true
+            // Where the region cuts into the bubble, screentone or art past its outline within the lines' reach would
+            // otherwise be painted out with the letters
+            val offLines = !closed && onLines != null && (0 until tail).none { onLines[queue[it]] }
             when {
-                large || (closed && !enclosed) -> for (i in 0 until tail) {
+                large || (closed && !enclosed) || offLines -> for (i in 0 until tail) {
                     wall[queue[i]] = true
                     letters[queue[i]] = false
                 }
@@ -1048,10 +1076,13 @@ class BubblePainter(
         val height = region.height()
         // Kept off a round bubble's outline, which the model may take for a stroke of a letter
         val roundClip = shape.oval.takeIf { !shape.square }
+        val lineHeight = shape.lines.map { min(it.width(), it.height()) }.median()
+        // A line the reader missed beside those it read is lettering too, which would stay under the translation
+        val block = RectF(bounds).apply { inset(-lineHeight * MISSED_LINE_REACH, -lineHeight * MISSED_LINE_REACH) }
         val inLines = BooleanArray(width * height) { index ->
             val x = region.left + index % width + 0.5f
             val y = region.top + index / width + 0.5f
-            shape.lines.any { it.contains(x, y) } && (roundClip == null || inOval(roundClip, x, y))
+            block.contains(x, y) && (roundClip == null || inOval(roundClip, x, y))
         }
         val letters = BooleanArray(inLines.size) { found[it] && inLines[it] }
         val lineArea = inLines.count { it }
@@ -1060,7 +1091,6 @@ class BubblePainter(
             return null
         }
         // The model's edge falls inside the letters' soft rims, which would be left as grey ghosts
-        val lineHeight = shape.lines.map { min(it.width(), it.height()) }.median()
         val radius = max(LETTERING_GROWTH, (lineHeight * LETTERING_GROWTH_TO_LINE).roundToInt())
         val hole = dilate(letters, width, height, radius)
         for (index in hole.indices) hole[index] = hole[index] && inLines[index]
@@ -1558,7 +1588,7 @@ class BubblePainter(
         const val MAX_SPECK_TO_LINE = 0.3f
         const val MAX_SPECKS = 20
         const val MIN_SHADE_SAMPLES = 50
-        const val SHADE_PERCENTILE = 0.9f
+        const val MIN_SHADED_SHARE = 0.03f
         const val SHADE_DISTANCE = 24
         const val GUARD_MARGIN = 2
         const val MIN_STROKE = 3
