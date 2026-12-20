@@ -1105,7 +1105,12 @@ class BubblePainter(
             maxSide = (lineHeight * MAX_GLYPH_TO_LINE).roundToInt(),
             minSide = (lineHeight * MIN_GLYPH_TO_LINE).roundToInt(),
         )
-        val letters = BooleanArray(inLines.size) { (found[it] || drawn[it]) && inLines[it] }
+        // Past the lines read, where only a missed line in the same ink is, the model takes curved strokes of the art
+        // for letters too
+        val letters = BooleanArray(inLines.size) {
+            val read = found[it] && (onLines[it] || colorDistance(pixels[it], shape.ink) < INK_DISTANCE)
+            inLines[it] && (drawn[it] || read)
+        }
         val lineArea = inLines.count { it }
         if (lineArea == 0 || letters.count { it } < lineArea * MIN_LETTERING_SHARE) {
             explain("too few letters found")
@@ -1635,6 +1640,7 @@ class BubblePainter(
         const val MAX_GLYPH_TO_LINE = 1.3f
         const val MIN_GLYPH_TO_LINE = 0.2f
         const val GLYPH_REACH_TO_LINE = 0.25f
+        const val INK_DISTANCE = 120
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
         const val MIN_TOUCHING = 0.01f
