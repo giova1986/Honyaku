@@ -118,7 +118,7 @@ class SyntheticPageScore {
         cleaning.clear()
         if (texts.isEmpty()) {
             cleaning += "nothing read" +
-                translator.recentErrors.lastOrNull()?.let { ", last error: ${it.lines().first().replace('|', '/')}" }
+                translator.recentErrors.lastOrNull()?.let { ", last error: ${it.lines().take(ERROR_LINES).joinToString(" ").replace('|', '/')}" }
                     .orEmpty()
         }
         painter.paint(
@@ -277,6 +277,7 @@ class SyntheticPageScore {
         const val CHAPTER_ID = 901L
         const val WORST_SAVED = 12
         const val GAP = 16
+        const val ERROR_LINES = 4
 
         /** Room around a bubble's outline where antialiasing and JPEG blur may differ. */
         const val MARGIN = 6f
