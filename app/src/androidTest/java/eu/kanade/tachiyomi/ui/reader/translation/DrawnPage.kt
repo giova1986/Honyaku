@@ -17,41 +17,61 @@ import kotlin.math.sin
 
 /**
  * A page drawn like those readers sent where bubbles were painted badly, as no free page has them. Its [bubbles] are
- * drawn in order over [background], white with an ink outline, and [blocks] of lines lettered over them; so the
+ * drawn in order over [background], filled and with an ink outline, and [blocks] of lines lettered over them; so the
  * outlines, the lettering and where nothing may change are known exactly.
  */
 class DrawnPage(
     val name: String,
     val background: (Canvas) -> Unit,
-    val bubbles: List<Path>,
+    val bubbles: List<Bubble>,
     val blocks: List<Block>,
     val textSize: Float = 30f,
+    val typeface: Typeface = Typeface.DEFAULT_BOLD,
+    val tags: Set<String> = emptySet(),
 ) {
-    /** Lines lettered centred on [x], the first at [y]. */
-    class Block(val x: Float, val y: Float, vararg val lines: String)
+    /** A bubble drawn as [path], filled with [fill] or see-through without one. */
+    class Bubble(val path: Path, val fill: Paint? = white)
+
+    /**
+     * Lines lettered centred on [x], the first at [y], in [color]; [loose] ones stand over the art with a white
+     * outline, as captions and asides do.
+     */
+    class Block(
+        val x: Float,
+        val y: Float,
+        vararg val lines: String,
+        val color: Int = Color.BLACK,
+        val loose: Boolean = false,
+    )
 
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK
         textSize = this@DrawnPage.textSize
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = this@DrawnPage.typeface
         textAlign = Paint.Align.CENTER
+    }
+
+    private val halo = Paint(letters).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = textSize * HALO
+        strokeJoin = Paint.Join.ROUND
     }
 
     fun draw(canvas: Canvas) {
         background(canvas)
         bubbles.forEach {
-            canvas.drawPath(it, fill)
-            canvas.drawPath(it, ink)
+            it.fill?.let { fill -> canvas.drawPath(it.path, fill) }
+            canvas.drawPath(it.path, ink)
         }
-        drawLetters(canvas, letters)
+        blocks.forEach { block ->
+            if (block.loose) drawLines(canvas, block, halo)
+            drawLines(canvas, block, letters.apply { color = block.color })
+        }
     }
 
-    private fun drawLetters(canvas: Canvas, paint: Paint) {
-        val spacing = textSize * LINE_SPACING
-        blocks.forEach { block ->
-            block.lines.forEachIndexed { index, line ->
-                canvas.drawText(line, block.x, block.y + index * spacing, paint)
-            }
+    private fun drawLines(canvas: Canvas, block: Block, paint: Paint) {
+        block.lines.forEachIndexed { index, line ->
+            canvas.drawText(line, block.x, block.y + index * textSize * LINE_SPACING, paint)
         }
     }
 
@@ -62,12 +82,47 @@ class DrawnPage(
             style = if (fill) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
             strokeWidth = width
         }
-        return mask { canvas -> bubbles.forEach { canvas.drawPath(it, paint) } }
+        return mask { canvas -> bubbles.forEach { canvas.drawPath(it.path, paint) } }
     }
 
-    /** Where the lines were lettered. */
-    fun letterMask(): BooleanArray = mask { canvas ->
-        drawLetters(canvas, Paint(letters).apply { color = Color.WHITE })
+    /** Where the lines were lettered, with their halos, grown by [grow] pixels. */
+    fun letterMask(grow: Float = 0f): BooleanArray = mask { canvas ->
+        val paint = Paint(letters).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL_AND_STROKE
+        }
+        blocks.forEach { block ->
+            paint.strokeWidth = grow * 2 + if (block.loose) textSize * HALO else 0f
+            drawLines(canvas, block, paint)
+        }
+    }
+
+    /** The colour each pixel was lettered in, or 0 where none was. */
+    fun letterColors(): IntArray {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(letters)
+        blocks.forEach { block ->
+            paint.color = block.color
+            drawLines(canvas, block, paint)
+        }
+        return pixelsOf(bitmap).map { if (Color.alpha(it) > 200) it or OPAQUE else 0 }.toIntArray()
+    }
+
+    /** Where the [Block.loose] lines stand, with room around them: theirs to change. */
+    fun looseMask(): BooleanArray = mask { canvas ->
+        val paint = Paint().apply { color = Color.WHITE }
+        blocks.filter { it.loose }.forEach { block ->
+            val width = block.lines.maxOf { letters.measureText(it) }
+            val room = textSize * LOOSE_ROOM
+            canvas.drawRect(
+                block.x - width / 2 - room,
+                block.y - textSize - room,
+                block.x + width / 2 + room,
+                block.y + (block.lines.size - 1) * textSize * LINE_SPACING + textSize * 0.3f + room,
+                paint,
+            )
+        }
     }
 
     private fun mask(draw: (Canvas) -> Unit): BooleanArray {
@@ -90,8 +145,11 @@ class DrawnPage(
         const val HEIGHT = 1200
         const val OUTLINE_WIDTH = 4f
         const val LINE_SPACING = 1.2f
+        const val HALO = 0.25f
+        const val LOOSE_ROOM = 0.5f
+        private const val OPAQUE = 0xFF000000.toInt()
 
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             style = Paint.Style.STROKE
@@ -138,7 +196,11 @@ class DrawnPage(
             DrawnPage(
                 "joined",
                 filled(Color.rgb(58, 58, 66)),
-                listOf(oval(430f, 30f, 790f, 300f).apply { op(oval(300f, 230f, 700f, 560f), Path.Op.UNION) }),
+                listOf(
+                    oval(430f, 30f, 790f, 300f).apply {
+                        op(oval(300f, 230f, 700f, 560f), Path.Op.UNION)
+                    },
+                ).map { Bubble(it) },
                 listOf(
                     Block(610f, 130f, "WHERE IS THE SINK?", "AND THE SOAP?"),
                     Block(500f, 360f, "HOW DO THEY", "EXPECT US TO WASH", "OUR HANDS?"),
@@ -151,7 +213,7 @@ class DrawnPage(
                     canvas.drawRect(0f, 600f, 800f, 1200f, Paint().apply { color = Color.rgb(214, 186, 140) })
                     canvas.drawRect(0f, 600f, 800f, 1200f, ink)
                 },
-                listOf(oval(40f, -120f, 700f, 520f), oval(180f, 760f, 740f, 1180f)),
+                listOf(oval(40f, -120f, 700f, 520f), oval(180f, 760f, 740f, 1180f)).map { Bubble(it) },
                 listOf(
                     Block(370f, 180f, "WAIT, THAT'S NOT THE", "PART THAT REALLY", "MATTERS HERE, IS IT?"),
                     Block(460f, 900f, "WHY DID IT CHANGE?", "IS IT BECAUSE I", "OPENED THE DOOR", "JUST NOW?"),
@@ -160,7 +222,7 @@ class DrawnPage(
             DrawnPage(
                 "clouds",
                 filled(Color.rgb(240, 222, 170), top = 520f),
-                listOf(cloud(330f, 400f, 560f, 280f), cloud(470f, 200f, 440f, 260f)),
+                listOf(cloud(330f, 400f, 560f, 280f), cloud(470f, 200f, 440f, 260f)).map { Bubble(it) },
                 listOf(
                     Block(470f, 160f, "IT'S BIGGER! WHY", "WOULD THEY MAKE", "THE BUGS BIGGER?"),
                     Block(300f, 420f, "THAT'S GROSS.", "THAT'S SO GROSS."),
@@ -169,7 +231,7 @@ class DrawnPage(
             DrawnPage(
                 "spiky",
                 filled(Color.rgb(120, 160, 200)),
-                listOf(spiky(400f, 600f, 700f, 520f)),
+                listOf(spiky(400f, 600f, 700f, 520f)).map { Bubble(it) },
                 listOf(Block(400f, 570f, "GET OUT OF", "MY HOUSE!")),
             ),
         )

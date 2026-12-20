@@ -38,11 +38,25 @@ class SyntheticPageScore {
         val leftover: Float,
         val changedOutside: Int,
         val outlineLost: Float,
+        val insideDamaged: Float,
+        val letteredOutside: Int,
         val missed: Int,
         val image: ByteArray,
     ) {
-        val bad get() = leftover > MAX_LEFTOVER || changedOutside > MAX_CHANGED_OUTSIDE ||
-            outlineLost > MAX_OUTLINE_LOST || missed > 0
+        val problems
+            get() = listOfNotNull(
+                "leftover".takeIf { leftover > MAX_LEFTOVER },
+                "outside".takeIf { changedOutside > MAX_CHANGED_OUTSIDE },
+                "outline".takeIf { outlineLost > MAX_OUTLINE_LOST },
+                "inside".takeIf { insideDamaged > MAX_INSIDE_DAMAGED },
+                "lettering".takeIf { letteredOutside > MAX_CHANGED_OUTSIDE },
+                "missed".takeIf { missed > 0 },
+            )
+
+        /** How bad the page came out, for the worst to be saved. */
+        val badness get() = leftover / MAX_LEFTOVER + changedOutside.toFloat() / MAX_CHANGED_OUTSIDE +
+            outlineLost / MAX_OUTLINE_LOST + insideDamaged / MAX_INSIDE_DAMAGED +
+            letteredOutside.toFloat() / MAX_CHANGED_OUTSIDE + missed * 2
     }
 
     @Test
@@ -73,8 +87,7 @@ class SyntheticPageScore {
             segmenter.close()
         }
 
-        val worst = scores.sortedByDescending { it.leftover + it.outlineLost + it.changedOutside / 1000f + it.missed }
-            .take(WORST_SAVED)
+        val worst = scores.filter { it.problems.isNotEmpty() }.sortedByDescending { it.badness }.take(WORST_SAVED)
         worst.forEach { File(out, "${it.page.name}.jpg").writeBytes(it.image) }
         File(out, "score.md").writeText(report(scores, worst))
     }
@@ -82,7 +95,8 @@ class SyntheticPageScore {
     private fun score(page: DrawnPage, seed: Int, translator: PageTranslator, painter: BubblePainter): Score {
         val original = page.jpeg()
         val chapter = Chapter.create().copy(id = CHAPTER_ID, mangaId = 1)
-        translator.translatePage(Buffer().write(original), DRAWN_PAGE_SETTINGS, chapter, seed)
+        val translated = translator.translatePage(Buffer().write(original), DRAWN_PAGE_SETTINGS, chapter, seed)
+            .readByteArray()
         val texts = translator.translationsOf(chapter.id, seed).orEmpty()
         val cleaned = BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
         painter.paint(
@@ -95,23 +109,39 @@ class SyntheticPageScore {
 
         val before = pixelsOf(BitmapFactory.decodeByteArray(original, 0, original.size))
         val after = pixelsOf(cleaned)
-        val letters = page.letterMask()
+        val lettered = pixelsOf(BitmapFactory.decodeByteArray(translated, 0, translated.size))
+        val letterColors = page.letterColors()
+        val nearLetters = page.letterMask(grow = page.textSize * NEAR_LETTERS)
+        val loose = page.looseMask()
         val inside = page.bubbleMask(DrawnPage.OUTLINE_WIDTH + 2 * MARGIN, fill = true)
+        val filled = page.bubbleMask(0f, fill = true)
         val outline = page.bubbleMask(DrawnPage.OUTLINE_WIDTH + 2, fill = false)
+        val outlineBand = page.bubbleMask(DrawnPage.OUTLINE_WIDTH + 2 * MARGIN, fill = false)
         var letterInk = 0
         var letterLeft = 0
         var changedOutside = 0
+        var letteredOutside = 0
         var outlineInk = 0
         var outlineKept = 0
+        var interior = 0
+        var interiorChanged = 0
         for (i in before.indices) {
-            if (letters[i] && grey(before[i]) < INK) {
+            val letterColor = letterColors[i]
+            if (letterColor != 0 && difference(before[i], letterColor) < CHANGED) {
                 letterInk++
-                if (grey(after[i]) < INK) letterLeft++
+                if (difference(after[i], letterColor) < CHANGED) letterLeft++
             }
-            if (!inside[i] && difference(before[i], after[i]) > CHANGED) changedOutside++
-            if (outline[i] && !letters[i] && grey(before[i]) < INK) {
+            val allowed = inside[i] || loose[i]
+            if (!allowed && difference(before[i], after[i]) > CHANGED) changedOutside++
+            if (!allowed && difference(before[i], lettered[i]) > CHANGED) letteredOutside++
+            if (outline[i] && letterColor == 0 && grey(before[i]) < INK) {
                 outlineInk++
                 if (grey(after[i]) < KEPT_INK) outlineKept++
+            }
+            // A bubble's own fill, screentone or art behind a see-through one, away from the letters
+            if (filled[i] && !outlineBand[i] && !nearLetters[i]) {
+                interior++
+                if (difference(before[i], after[i]) > CHANGED) interiorChanged++
             }
         }
         val missed = page.blocks.count { block ->
@@ -123,57 +153,98 @@ class SyntheticPageScore {
             leftover = if (letterInk == 0) 0f else letterLeft.toFloat() / letterInk,
             changedOutside = changedOutside,
             outlineLost = if (outlineInk == 0) 0f else 1f - outlineKept.toFloat() / outlineInk,
+            insideDamaged = if (interior == 0) 0f else interiorChanged.toFloat() / interior,
+            letteredOutside = letteredOutside,
             missed = missed,
-            image = sideBySide(BitmapFactory.decodeByteArray(original, 0, original.size), cleaned),
+            image = sideBySide(
+                BitmapFactory.decodeByteArray(original, 0, original.size),
+                cleaned,
+                BitmapFactory.decodeByteArray(translated, 0, translated.size),
+            ),
         )
     }
 
     private fun report(scores: List<Score>, worst: List<Score>): String = buildString {
-        val bad = scores.count { it.bad }
-        appendLine("# Synthetic pages: ${scores.size} pages, $bad with a problem")
+        appendLine(
+            "# Synthetic pages: ${scores.size} pages, ${scores.count {
+                it.problems.isNotEmpty()
+            }} with a problem",
+        )
         appendLine()
-        val leftover = scores.count { it.leftover > MAX_LEFTOVER }
-        appendLine(
-            "- Leftover lettering: mean ${percent(
-                scores.map {
-                    it.leftover
-                }.average(),
-            )}, $leftover pages over 5%",
+        fun line(what: String, mean: String, over: Int, limit: String) =
+            appendLine("- $what: mean $mean, $over pages over $limit")
+        line(
+            "Leftover lettering",
+            percent(scores.map { it.leftover.toDouble() }.average()),
+            scores.count { it.leftover > MAX_LEFTOVER },
+            percent(MAX_LEFTOVER.toDouble()),
         )
-        val changed = scores.count { it.changedOutside > MAX_CHANGED_OUTSIDE }
-        appendLine(
-            "- Pixels changed outside bubbles: mean ${scores.map { it.changedOutside }.average().toInt()}, " +
-                "$changed pages over $MAX_CHANGED_OUTSIDE",
+        line(
+            "Changed outside bubbles by cleaning",
+            scores.map { it.changedOutside }.average().toInt().toString(),
+            scores.count { it.changedOutside > MAX_CHANGED_OUTSIDE },
+            "$MAX_CHANGED_OUTSIDE px",
         )
-        val lost = scores.count { it.outlineLost > MAX_OUTLINE_LOST }
-        appendLine("- Outline lost: mean ${percent(scores.map { it.outlineLost }.average())}, $lost pages over 3%")
+        line(
+            "Outline lost",
+            percent(scores.map { it.outlineLost.toDouble() }.average()),
+            scores.count { it.outlineLost > MAX_OUTLINE_LOST },
+            percent(MAX_OUTLINE_LOST.toDouble()),
+        )
+        line(
+            "Bubble fill changed away from the letters",
+            percent(scores.map { it.insideDamaged.toDouble() }.average()),
+            scores.count { it.insideDamaged > MAX_INSIDE_DAMAGED },
+            percent(MAX_INSIDE_DAMAGED.toDouble()),
+        )
+        line(
+            "Changed outside bubbles by the lettered page",
+            scores.map { it.letteredOutside }.average().toInt().toString(),
+            scores.count { it.letteredOutside > MAX_CHANGED_OUTSIDE },
+            "$MAX_CHANGED_OUTSIDE px",
+        )
         appendLine("- Blocks not found: ${scores.sumOf { it.missed }} of ${scores.sumOf { it.page.blocks.size }}")
         appendLine()
-        appendLine("Worst pages, saved original beside cleaned: ${worst.joinToString { it.page.name }}")
+        appendLine("| Kind | Pages | With a problem |")
+        appendLine("| --- | --- | --- |")
+        scores.flatMap { it.page.tags }.distinct().sorted().forEach { tag ->
+            val tagged = scores.filter { tag in it.page.tags }
+            appendLine("| $tag | ${tagged.size} | ${tagged.count { it.problems.isNotEmpty() }} |")
+        }
         appendLine()
-        appendLine("| Page | Leftover | Changed outside | Outline lost | Missed |")
-        appendLine("| --- | --- | --- | --- | --- |")
+        appendLine("Worst pages, saved as original, cleaned and lettered: ${worst.joinToString { it.page.name }}")
+        appendLine()
+        appendLine(
+            "| Page | Problems | Leftover | Outside | Outline lost | Fill changed | Lettered outside | Missed | Kinds |",
+        )
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         scores.forEach {
             appendLine(
-                "| ${it.page.name} | ${percent(it.leftover.toDouble())} | ${it.changedOutside} | " +
-                    "${percent(it.outlineLost.toDouble())} | ${it.missed} |",
+                "| ${it.page.name} | ${it.problems.joinToString(" ")} | ${percent(it.leftover.toDouble())} | " +
+                    "${it.changedOutside} | ${percent(it.outlineLost.toDouble())} | " +
+                    "${percent(it.insideDamaged.toDouble())} | ${it.letteredOutside} | ${it.missed} | " +
+                    "${it.page.tags.sorted().joinToString(", ")} |",
             )
         }
     }
 
     private fun percent(share: Double) = String.format(Locale.ROOT, "%.1f%%", share * 100)
 
-    private fun sideBySide(left: Bitmap, right: Bitmap): ByteArray {
-        val joined = Bitmap.createBitmap(left.width * 2 + GAP, left.height, Bitmap.Config.ARGB_8888)
+    private fun sideBySide(vararg pages: Bitmap): ByteArray {
+        val width = pages.first().width
+        val joined = Bitmap.createBitmap(
+            width * pages.size + GAP * (pages.size - 1),
+            pages.first().height,
+            Bitmap.Config.ARGB_8888,
+        )
         val canvas = Canvas(joined)
         canvas.drawColor(Color.DKGRAY)
-        canvas.drawBitmap(left, 0f, 0f, null)
-        canvas.drawBitmap(right, (left.width + GAP).toFloat(), 0f, null)
+        pages.forEachIndexed { index, page -> canvas.drawBitmap(page, (index * (width + GAP)).toFloat(), 0f, null) }
         return ByteArrayOutputStream().also { joined.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
     }
 
     private companion object {
-        const val PAGES = 120
+        const val PAGES = 150
         const val CHAPTER_ID = 901L
         const val WORST_SAVED = 12
         const val GAP = 16
@@ -187,5 +258,9 @@ class SyntheticPageScore {
         const val MAX_LEFTOVER = 0.05f
         const val MAX_CHANGED_OUTSIDE = 150
         const val MAX_OUTLINE_LOST = 0.03f
+        const val MAX_INSIDE_DAMAGED = 0.02f
+
+        /** How far from the letters, as a share of the text size, cleaning may change a bubble's fill. */
+        const val NEAR_LETTERS = 0.3f
     }
 }
