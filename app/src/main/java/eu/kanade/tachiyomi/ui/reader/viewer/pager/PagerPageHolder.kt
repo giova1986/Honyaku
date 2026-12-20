@@ -188,6 +188,15 @@ class PagerPageHolder(
                 }
                 Triple(source, isAnimated, background)
             }
+            // Paired pages and cropped borders move the image away from the points the bubbles were found at
+            val bubbles = if (partner == null && !viewer.paged.page.cropBorders && viewer.translation.enabled) {
+                withContext(Dispatchers.IO) {
+                    viewer.pageTranslator.translationsOf(page.chapter.chapter.id, page.index).orEmpty()
+                        .map { it.bubble ?: it.bounds }
+                }
+            } else {
+                emptyList()
+            }
             withContext(Dispatchers.Main) {
                 setImage(
                     source,
@@ -198,6 +207,7 @@ class PagerPageHolder(
                         cropBorders = viewer.paged.page.cropBorders,
                         zoomStartPosition = viewer.imageZoomType,
                         landscapeZoom = viewer.paged.page.landscapeZoom,
+                        bubbles = bubbles,
                     ),
                 )
                 if (!isAnimated) {

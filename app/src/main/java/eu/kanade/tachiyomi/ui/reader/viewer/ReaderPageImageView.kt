@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
@@ -44,6 +45,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
 import okio.BufferedSource
+import kotlin.math.min
 
 /**
  * A wrapper view for showing page image.
@@ -96,6 +98,19 @@ open class ReaderPageImageView @JvmOverloads constructor(
     var onScaleChanged: ((newScale: Float) -> Unit)? = null
     var onViewClicked: (() -> Unit)? = null
 
+    private val bubbleTaps = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                zoomingToBubble = zoomToBubble(e.x, e.y)
+                return zoomingToBubble
+            }
+        },
+    )
+
+    /** Whether the double tap under way zooms to a bubble, so the page view mustn't zoom in on its own. */
+    private var zoomingToBubble = false
+
     /**
      * For automatic background. Will be set as background color when [onImageLoaded] is called.
      */
@@ -120,6 +135,51 @@ open class ReaderPageImageView @JvmOverloads constructor(
     @CallSuper
     open fun onViewClicked() {
         onViewClicked?.invoke()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (config?.bubbles.isNullOrEmpty() || pageView !is SubsamplingScaleImageView) {
+            return super.dispatchTouchEvent(ev)
+        }
+        if (zoomingToBubble) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                zoomingToBubble = false
+            }
+            return true
+        }
+        bubbleTaps.onTouchEvent(ev)
+        if (!zoomingToBubble) return super.dispatchTouchEvent(ev)
+        // Ends the page view's own double tap, which would zoom on top and fire a click once its tap times out
+        val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        return true
+    }
+
+    /**
+     * Zooms the page fitted on screen so the translated bubble at the view point [x], [y] fills it, or returns false
+     * to leave the double tap to the page view.
+     */
+    private fun zoomToBubble(x: Float, y: Float): Boolean {
+        val view = pageView as? SubsamplingScaleImageView ?: return false
+        if (!view.isReady || view.scale > view.minScale * ZOOMED_OUT_SLACK) return false
+        val point = view.viewToSourceCoord(x - view.left, y - view.top) ?: return false
+        val bubble = config?.bubbles.orEmpty()
+            .filter { it.contains(point.x.toInt(), point.y.toInt()) }
+            .minByOrNull { it.width() * it.height() }
+            ?: return false
+        val target = min(
+            view.width / (bubble.width() * BUBBLE_MARGIN),
+            view.height / (bubble.height() * BUBBLE_MARGIN),
+        ).coerceAtMost(view.maxScale)
+        // A bubble that nearly fills the screen already zooms better the usual way
+        if (target <= view.scale * ZOOMED_OUT_SLACK) return false
+        view.animateScaleAndCenter(target, PointF(bubble.exactCenterX(), bubble.exactCenterY()))!!
+            .withDuration(config!!.zoomDuration.getSystemScaledDuration().toLong())
+            .withEasing(EASE_IN_OUT_QUAD)
+            .withInterruptible(true)
+            .start()
+        return true
     }
 
     open fun onPageSelected(forward: Boolean) {
@@ -476,6 +536,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val cropBorders: Boolean = false,
         val zoomStartPosition: ZoomStartPosition = ZoomStartPosition.CENTER,
         val landscapeZoom: Boolean = false,
+        /** The translated bubbles in the image, which a double tap zooms to. */
+        val bubbles: List<Rect> = emptyList(),
     )
 
     enum class ZoomStartPosition {
@@ -486,3 +548,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
 }
 
 private const val MAX_ZOOM_SCALE = 5F
+
+/** Room left around a bubble zoomed to, as a share of its size. */
+private const val BUBBLE_MARGIN = 1.25F
+
+/** How far over the fitted scale a page still counts as zoomed out. */
+private const val ZOOMED_OUT_SLACK = 1.1F
