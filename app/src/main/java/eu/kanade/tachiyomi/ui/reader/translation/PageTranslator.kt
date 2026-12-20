@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.os.Build
 import androidx.core.content.res.ResourcesCompat
 import com.google.mlkit.nl.translate.TranslateLanguage
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
@@ -37,6 +38,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.io.OutputStream
 import java.time.LocalTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -44,6 +46,8 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Translates the text of pages with the engine the settings pick, painting each translation over its text on a
@@ -355,6 +359,44 @@ class PageTranslator(
     fun translationsOf(chapterId: Long, pageIndex: Int): List<TranslatedText>? {
         val name = shown[chapterId to pageIndex] ?: return null
         return readTexts(File(pages, "$name.json"))
+    }
+
+    /**
+     * Writes to [out], as a zip, what it takes to see why the page at [pageIndex] of [chapterId] came out wrong: the
+     * [original] page, the page as translated, the texts found on it with their boxes, and how [settings] translate,
+     * without the keys. Returns false, writing nothing, when the page wasn't translated. Blocking.
+     */
+    fun writePageReport(
+        chapterId: Long,
+        pageIndex: Int,
+        settings: TranslationSettings,
+        original: ByteArray,
+        out: OutputStream,
+    ): Boolean {
+        val name = shown[chapterId to pageIndex] ?: return false
+        val texts = File(pages, "$name.json").takeIf { it.exists() } ?: return false
+        val painted = File(pages, "$name-${settings.paintingKey()}.jpg").takeIf { it.exists() }
+            ?: paintedPages(name).maxByOrNull { it.lastModified() }
+        val extension = ImageUtil.findImageType(original.inputStream())?.extension ?: "bin"
+        ZipOutputStream(out).use { zip ->
+            fun entry(entryName: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(entryName))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            entry("original.$extension", original)
+            painted?.let { entry("translated.jpg", it.readBytes()) }
+            entry("texts.json", texts.readBytes())
+            val about = buildString {
+                appendLine("Honyaku ${BuildConfig.VERSION_CODE}, painting $PAINTING")
+                appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+                appendLine("Page $name")
+                appendLine()
+                append(report(settings))
+            }
+            entry("report.txt", about.toByteArray())
+        }
+        return true
     }
 
     /**
