@@ -19,14 +19,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import okio.Buffer
+import okio.BufferedSource
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
+import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Holder of the webtoon reader for a single page of a chapter.
@@ -191,7 +196,8 @@ class WebtoonPageHolder(
                 // Translating waits on ML Kit's own threads
                 val source = withContext(Dispatchers.IO) {
                     val chapter = page?.chapter?.chapter
-                    viewer.pageTranslator.translatePage(processed, viewer.translation, chapter, page?.index) {
+                    val joined = page?.let { joinSeams(it, processed) } ?: processed
+                    viewer.pageTranslator.translatePage(joined, viewer.translation, chapter, page?.index) {
                         isActive
                     }
                 }
@@ -215,6 +221,33 @@ class WebtoonPageHolder(
             withContext(Dispatchers.Main) {
                 setError(e)
             }
+        }
+    }
+
+    /**
+     * [image] of [page] with the text cut between it and the next page moved into one of them, as
+     * [eu.kanade.tachiyomi.ui.reader.translation.PageTranslator.joinSeams] does, where the strip has no gaps to show
+     * the cut.
+     */
+    private suspend fun joinSeams(page: ReaderPage, image: BufferedSource): BufferedSource {
+        if (!viewer.isContinuous || !viewer.translation.enabled) return image
+        val next = page.chapter.pages?.getOrNull(page.index + 1)?.let { imageOf(it) }
+        return viewer.pageTranslator.joinSeams(image, next, page.index, viewer.translation)
+    }
+
+    /** The image of [page] as the strip shows it, once it's loaded, or null when it doesn't load. */
+    private suspend fun imageOf(page: ReaderPage): BufferedSource? {
+        // Loading this page loads the next few as well
+        val state = withTimeoutOrNull(NEXT_PAGE_TIMEOUT) {
+            page.statusFlow.first { it == Page.State.Ready || it is Page.State.Error }
+        }
+        if (state != Page.State.Ready) return null
+        return try {
+            val buffer = page.stream?.invoke()?.use { Buffer().readFrom(it) } ?: return null
+            viewer.simpleLongStrip.page.processStripImage(buffer)
+        } catch (e: IOException) {
+            logcat(LogPriority.WARN, e) { "Could not read the next page" }
+            null
         }
     }
 
@@ -272,3 +305,5 @@ class WebtoonPageHolder(
         }
     }
 }
+
+private val NEXT_PAGE_TIMEOUT = 1.minutes
