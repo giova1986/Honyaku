@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -214,6 +215,9 @@ class PageTranslator(
     /** The saved translation of each page of a chapter that was last shown, for it to be corrected. */
     private val shown = ConcurrentHashMap<Pair<Long, Int>, String>()
 
+    /** [seamDepth] of the images seen lately, by their hash. */
+    private val seams = LinkedHashMap<String, Int>()
+
     /**
      * [image] translated when [settings] enable it, or [image] itself when it can't be: an animated image, or a
      * failure such as the language model not downloading while offline, so the page still shows. A page of
@@ -240,6 +244,114 @@ class PageTranslator(
         pageIndex: Int,
     ): Boolean {
         return render(image, settings, chapter, pageIndex).second
+    }
+
+    /**
+     * [image], the image at [pageIndex] of a webtoon's chapter, with the top of [next], the image below it, that
+     * holds text cut by the edge between them, and without its own top that the image above takes the same way, so
+     * a bubble cut between two images is translated and shown whole in one. [image] itself when no text crosses its
+     * edges, or [settings] don't find bubbles. Blocking.
+     */
+    fun joinSeams(
+        image: BufferedSource,
+        next: BufferedSource?,
+        pageIndex: Int,
+        settings: TranslationSettings,
+    ): BufferedSource {
+        if (!settings.enabled || !settings.detectBubbles || closed.get()) return image
+        return try {
+            val head = if (pageIndex > 0) seamOf(image) else 0
+            val tail = next?.let(::seamOf) ?: 0
+            if (head == 0 && tail == 0) return image
+            joined(image, head, next.takeIf { tail > 0 }, tail)
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Could not join a page to the next" }
+            record("Joining pages", e)
+            image
+        }
+    }
+
+    /** [seamDepth] of the top of [image], remembered as both images beside an edge ask for it. */
+    private fun seamOf(image: BufferedSource): Int {
+        if (ImageUtil.isAnimatedAndSupported(image)) return 0
+        val hash = image.peek().readByteString().sha256().hex()
+        synchronized(seams) { seams[hash] }?.let { return it }
+        val decoder = regionDecoder(image)
+        val depth = try {
+            val width = decoder.width
+            val span = minOf(decoder.height, width * SEAM_SPAN_WIDTHS)
+            val top = decoder.decodeRegion(Rect(0, 0, width, span), null)
+            try {
+                val spans = detector.detect(top).map { it.bounds.top..it.bounds.bottom }
+                seamDepth(spans, width / SEAM_TOUCH_SHARE, width / SEAM_MARGIN_SHARE, span * SEAM_LIMIT / 10)
+            } finally {
+                top.recycle()
+            }
+        } finally {
+            decoder.recycle()
+        }
+        synchronized(seams) {
+            if (seams.size >= MAX_SEAMS) seams.remove(seams.keys.first())
+            seams[hash] = depth
+        }
+        return depth
+    }
+
+    /** [image] without its top [head] rows, and with the top [tail] rows of [next] below, scaled to its width. */
+    private fun joined(image: BufferedSource, head: Int, next: BufferedSource?, tail: Int): BufferedSource {
+        val upper = BitmapFactory.decodeStream(image.peek().inputStream()) ?: return image
+        try {
+            val lower = next?.let { source ->
+                val decoder = regionDecoder(source)
+                try {
+                    decoder.decodeRegion(Rect(0, 0, decoder.width, tail), null)
+                } finally {
+                    decoder.recycle()
+                }
+            }
+            try {
+                val lowerHeight = lower?.let { it.height * upper.width / it.width } ?: 0
+                val kept = upper.height - head
+                val bitmap = Bitmap.createBitmap(upper.width, kept + lowerHeight, Bitmap.Config.ARGB_8888)
+                try {
+                    val canvas = Canvas(bitmap)
+                    canvas.drawColor(Color.WHITE)
+                    canvas.drawBitmap(
+                        upper,
+                        Rect(0, head, upper.width, upper.height),
+                        Rect(0, 0, upper.width, kept),
+                        null,
+                    )
+                    if (lower != null) {
+                        canvas.drawBitmap(
+                            lower,
+                            null,
+                            Rect(0, kept, upper.width, kept + lowerHeight),
+                            Paint(Paint.FILTER_BITMAP_FLAG),
+                        )
+                    }
+                    return Buffer().also {
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it.outputStream())
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            } finally {
+                lower?.recycle()
+            }
+        } finally {
+            upper.recycle()
+        }
+    }
+
+    private fun regionDecoder(image: BufferedSource): BitmapRegionDecoder {
+        val stream = image.peek().inputStream()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            BitmapRegionDecoder.newInstance(stream)
+        } else {
+            @Suppress("DEPRECATION")
+            BitmapRegionDecoder.newInstance(stream, false)
+        } ?: throw IOException("Could not read the image")
     }
 
     /** [translatePage]'s page, and whether it's saved or needs no translating. */
@@ -1068,6 +1180,15 @@ class PageTranslator(
         /** Changed with how translations are painted, so pages painted before are painted again. */
         const val PAINTING = "p31"
         const val MAX_PAGES_AT_ONCE = 4
+
+        /** Text cut between two images of a webtoon is looked for this many widths down the lower one. */
+        const val SEAM_SPAN_WIDTHS = 2
+        const val SEAM_TOUCH_SHARE = 50
+        const val SEAM_MARGIN_SHARE = 100
+
+        /** Tenths of that span text may run down to and still be moved up. */
+        const val SEAM_LIMIT = 9
+        const val MAX_SEAMS = 32
     }
 }
 
