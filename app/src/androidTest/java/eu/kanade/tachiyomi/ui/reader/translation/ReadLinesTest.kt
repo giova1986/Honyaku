@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,28 @@ class ReadLinesTest {
         assertTrue(
             "${wrong.size} of $blocks texts kept lines off or took others':\n${wrong.joinToString("\n")}",
             wrong.size <= blocks * MAX_WRONG_SHARE,
+        )
+    }
+
+    @Test
+    fun textRunningIntoTheNextBubbleIsSplit() {
+        val upper = Rect(400, 100, 700, 400)
+        val lower = Rect(100, 350, 450, 600)
+        val lines = listOf(Rect(450, 150, 650, 180), Rect(450, 190, 650, 220), Rect(450, 230, 650, 260)) +
+            Rect(150, 450, 400, 480)
+        val translation = TranslatedText(
+            bounds = Rect(150, 150, 650, 480),
+            text = "In realtà era una mia compagna di classe al liceo! Eravamo molto amici!",
+            original = "ACTUALLY, SHE WAS MY CLASSMATE BACK IN HIGH SCHOOL! WE WERE GOOD FRIENDS!",
+            lines = lines,
+        )
+        val parts = acrossBubbles(translation, listOf(upper, lower))
+        assertEquals(listOf(lines.take(3), lines.drop(3)), parts.map { it.lines })
+        assertEquals(
+            listOf("In realtà era una mia compagna di classe al liceo!", "Eravamo molto amici!"),
+            parts.map {
+                it.text
+            },
         )
     }
 

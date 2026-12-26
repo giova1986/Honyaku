@@ -1011,7 +1011,7 @@ class PageTranslator(
      */
     private fun inBubbles(translations: List<TranslatedText>, regions: List<TextRegion>): List<TranslatedText> {
         val bubbles = regions.filter { it.isBubble }
-        val placed = translations.map { translation ->
+        val placed = translations.flatMap { acrossBubbles(it, bubbles.map(TextRegion::bounds)) }.map { translation ->
             if (translation.soundEffect) return@map translation
             // Text mostly out of a bubble, its middle too, is another bubble's beside it, often one not found
             val bubble = bubbles
