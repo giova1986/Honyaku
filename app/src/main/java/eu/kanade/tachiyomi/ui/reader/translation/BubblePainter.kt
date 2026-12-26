@@ -1152,7 +1152,32 @@ class BubblePainter(
             return true
         }
         explain("model")
-        return inpaint(bitmap, region, hole)
+        if (!inpaint(bitmap, region, hole)) return false
+        // The models paint in colour, which on a black and white page shows as made up yellow or orange shapes
+        if (isGrey(pixels, hole)) {
+            bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            hole.forEachIndexed { index, inHole ->
+                if (inHole) {
+                    val grey = (
+                        Color.red(pixels[index]) * 299 + Color.green(pixels[index]) * 587 +
+                            Color.blue(pixels[index]) * 114
+                        ) / 1000
+                    pixels[index] = Color.rgb(grey, grey, grey)
+                }
+            }
+            bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+        }
+        return true
+    }
+
+    /** Whether what is around [hole] in [pixels] is all shades of grey, as on a black and white page. */
+    private fun isGrey(pixels: IntArray, hole: BooleanArray): Boolean = pixels.indices.all { index ->
+        hole[index] || pixels[index].let { pixel ->
+            val red = Color.red(pixel)
+            val green = Color.green(pixel)
+            val blue = Color.blue(pixel)
+            max(red, max(green, blue)) - min(red, min(green, blue)) <= GREY_SPREAD
+        }
     }
 
     /** The [pixels] of [region] that are a bubble's [outline], to be put back after the bubble is covered. */
@@ -1635,6 +1660,9 @@ class BubblePainter(
         const val MAX_GLYPH_TO_LINE = 1.3f
         const val MIN_GLYPH_TO_LINE = 0.2f
         const val GLYPH_REACH_TO_LINE = 0.25f
+
+        /** How far apart a JPEG leaves the channels of a grey. */
+        const val GREY_SPREAD = 24
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
         const val MIN_TOUCHING = 0.01f
