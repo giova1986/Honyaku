@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 /**
  * Scores how cleanly the text comes off generated pages, so a change that cleans better or worse shows as a number:
@@ -66,7 +68,14 @@ class SyntheticPageScore {
         val count = InstrumentationRegistry.getArguments().getString("pages")?.toInt() ?: PAGES
         // The high quality cleaning, LaMa, scored on its own
         val withLama = InstrumentationRegistry.getArguments().getString("lama") == "true"
-        val out = File(context.filesDir, if (withLama) "synthetic-lama" else "synthetic").apply {
+        // Gemini's boxes, rough as they come, put on the page as the reader does
+        rough = InstrumentationRegistry.getArguments().getString("rough") == "true"
+        val name = when {
+            rough -> "synthetic-rough"
+            withLama -> "synthetic-lama"
+            else -> "synthetic"
+        }
+        val out = File(context.filesDir, name).apply {
             deleteRecursively()
             mkdirs()
         }
@@ -102,7 +111,35 @@ class SyntheticPageScore {
         File(
             out,
             "score.md",
-        ).writeText(report(if (withLama) "Synthetic pages with LaMa" else "Synthetic pages", scores, worst))
+        ).writeText(
+            report(
+                when {
+                    rough -> "Synthetic pages with rough boxes"
+                    withLama -> "Synthetic pages with LaMa"
+                    else -> "Synthetic pages"
+                },
+                scores,
+                worst,
+            ),
+        )
+    }
+
+    /** Whether the texts are given boxes as rough as Gemini's before they are put on the page. */
+    private var rough = false
+
+    /**
+     * [texts] as Gemini gives them: one box per text, off to a side by up to a third of a line, that sometimes stops
+     * short of the last line or reaches past the text, with no lines nor bubble of their own.
+     */
+    private fun roughened(texts: List<TranslatedText>, random: Random): List<TranslatedText> = texts.map { text ->
+        val lines = text.lines.sortedBy { it.top }
+        val height = lines.map { it.height() }.sorted()[lines.size / 2]
+        val kept = if (lines.size >= 2 && random.nextFloat() < SHORT_SHARE) lines.dropLast(1) else lines
+        val box = Rect(kept.first()).apply { kept.forEach { union(it) } }
+        if (random.nextFloat() < WIDE_SHARE) box.inset(-height / 3, -height / 3)
+        val reach = height / 3
+        box.offset(random.nextInt(-reach, reach + 1), random.nextInt(-reach, reach + 1))
+        TranslatedText(bounds = box, text = text.text, original = text.original, tone = text.tone)
     }
 
     /** How the painter took each text of the page being scored off it. */
@@ -113,7 +150,24 @@ class SyntheticPageScore {
         val chapter = Chapter.create().copy(id = CHAPTER_ID, mangaId = 1)
         val translated = translator.translatePage(Buffer().write(original), DRAWN_PAGE_SETTINGS, chapter, seed)
             .readByteArray()
-        val texts = translator.translationsOf(chapter.id, seed).orEmpty()
+        val read = translator.translationsOf(chapter.id, seed).orEmpty()
+        val texts = if (rough) {
+            val page = BitmapFactory.decodeByteArray(original, 0, original.size)
+            translator.placeOnPage(roughened(read, Random(seed)), page, DRAWN_PAGE_SETTINGS)
+        } else {
+            read
+        }
+        val lettering = BubblePainter.LetteringStyle(
+            Typeface.DEFAULT_BOLD,
+            uppercase = false,
+            soundEffectsBeside = false,
+        )
+        val letteredPage = if (rough) {
+            BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
+                .also { painter.paint(it, texts, DRAWN_PAGE_SETTINGS.to, lettering, null) }
+        } else {
+            BitmapFactory.decodeByteArray(translated, 0, translated.size)
+        }
         val cleaned = BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
         cleaning.clear()
         if (texts.isEmpty()) {
@@ -124,13 +178,13 @@ class SyntheticPageScore {
             cleaned,
             texts.map { it.copy(text = "") },
             DRAWN_PAGE_SETTINGS.to,
-            BubblePainter.LetteringStyle(Typeface.DEFAULT_BOLD, uppercase = false, soundEffectsBeside = false),
+            lettering,
             null,
         )
 
         val before = pixelsOf(BitmapFactory.decodeByteArray(original, 0, original.size))
         val after = pixelsOf(cleaned)
-        val lettered = pixelsOf(BitmapFactory.decodeByteArray(translated, 0, translated.size))
+        val lettered = pixelsOf(letteredPage)
         val letterColors = page.letterColors()
         val unlettered = page.unlettered()
         val nearLetters = page.letterMask(grow = page.textSize * NEAR_LETTERS)
@@ -187,7 +241,7 @@ class SyntheticPageScore {
             image = sideBySide(
                 BitmapFactory.decodeByteArray(original, 0, original.size),
                 cleaned,
-                BitmapFactory.decodeByteArray(translated, 0, translated.size),
+                letteredPage,
             ),
         )
     }
@@ -291,5 +345,8 @@ class SyntheticPageScore {
 
         /** How far from the letters, as a share of the text size, cleaning may change a bubble's fill. */
         const val NEAR_LETTERS = 0.3f
+
+        const val SHORT_SHARE = 0.4f
+        const val WIDE_SHARE = 0.3f
     }
 }

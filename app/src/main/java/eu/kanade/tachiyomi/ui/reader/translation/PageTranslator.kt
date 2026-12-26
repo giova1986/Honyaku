@@ -657,15 +657,14 @@ class PageTranslator(
                 }
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 chapter?.let { remember(it, settings, found) }
-                val read = readLines(bitmap, settings, regions)
-                val translations = inBubbles(onReadLines(found, read), regions)
+                val translations = placeOnPage(found, bitmap, settings, regions)
                 if (!isIncomplete(translations, regions)) return translations
                 // Asked once more, keeping whichever answer covers more of the page
                 record("Gemini (page half translated, asked again)", IllegalStateException("${found.size} texts"))
                 val (again, moreNames) = gemini.translate(bitmap, settings, chapter?.id, glossary)
                 chapter?.let { glossaries.learn(it.mangaId, moreNames) }
                 chapter?.let { remember(it, settings, again) }
-                val second = inBubbles(onReadLines(again, read), regions)
+                val second = placeOnPage(again, bitmap, settings, regions)
                 if (covered(second, regions) > covered(translations, regions)) second else translations
             }
             TranslationEngine.OPENROUTER -> {
@@ -978,6 +977,16 @@ class PageTranslator(
             }
         }
     }
+
+    /**
+     * Where Gemini's [found] texts go on [bitmap]: on the lines read there, each in the bubble of [regions] it is in.
+     */
+    internal fun placeOnPage(
+        found: List<TranslatedText>,
+        bitmap: Bitmap,
+        settings: TranslationSettings,
+        regions: List<TextRegion> = regions(bitmap, settings),
+    ): List<TranslatedText> = inBubbles(onReadLines(found, readLines(bitmap, settings, regions)), regions)
 
     /**
      * The texts ML Kit reads on [bitmap], for their lines' boxes alone, or none when it can't read, such as before its
