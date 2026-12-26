@@ -129,9 +129,13 @@ class SyntheticPageScore {
 
     /**
      * [texts] as Gemini gives them: one box per text, off to a side by up to a third of a line, that sometimes stops
-     * short of the last line or reaches past the text, with no lines nor bubble of their own.
+     * short of the last line or reaches past the text, with no lines nor bubble of their own. Like Gemini, the texts
+     * of two joined bubbles are sometimes given as one.
      */
-    private fun roughened(texts: List<TranslatedText>, random: Random): List<TranslatedText> = texts.map { text ->
+    private fun roughened(
+        texts: List<TranslatedText>,
+        random: Random,
+    ): List<TranslatedText> = joined(texts, random).map { text ->
         val lines = text.lines.sortedBy { it.top }
         val height = lines.map { it.height() }.sorted()[lines.size / 2]
         val kept = if (lines.size >= 2 && random.nextFloat() < SHORT_SHARE) lines.dropLast(1) else lines
@@ -140,6 +144,28 @@ class SyntheticPageScore {
         val reach = height / 3
         box.offset(random.nextInt(-reach, reach + 1), random.nextInt(-reach, reach + 1))
         TranslatedText(bounds = box, text = text.text, original = text.original, tone = text.tone)
+    }
+
+    private fun joined(texts: List<TranslatedText>, random: Random): List<TranslatedText> {
+        val result = mutableListOf<TranslatedText>()
+        for (text in texts.sortedBy { it.bounds.top }) {
+            val last = result.lastOrNull()
+            val above = last?.bubble
+            val below = text.bubble
+            val touching = above != null && below != null && above != below && Rect.intersects(above, below)
+            if (last != null && touching && random.nextFloat() < JOINED_SHARE) {
+                result[result.lastIndex] = last.copy(
+                    bounds = Rect(last.bounds).apply { union(text.bounds) },
+                    text = "${last.text} ${text.text}",
+                    original = "${last.original} ${text.original}",
+                    lines = last.lines + text.lines,
+                    bubble = null,
+                )
+            } else {
+                result += text
+            }
+        }
+        return result
     }
 
     /** How the painter took each text of the page being scored off it. */
@@ -348,5 +374,6 @@ class SyntheticPageScore {
 
         const val SHORT_SHARE = 0.4f
         const val WIDE_SHARE = 0.3f
+        const val JOINED_SHARE = 0.5f
     }
 }
