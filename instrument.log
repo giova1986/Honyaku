@@ -1,0 +1,49 @@
+
+eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery:
+Error in translatePages(eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery):
+okhttp3.internal.http2.StreamResetException: stream was reset: REFUSED_STREAM
+	at okhttp3.internal.http2.Http2Stream.takeHeaders(Http2Stream.kt:166)
+	at okhttp3.internal.http2.Http2ExchangeCodec.readResponseHeaders(Http2ExchangeCodec.kt:105)
+	at okhttp3.internal.connection.Exchange.readResponseHeaders(Exchange.kt:117)
+	at okhttp3.internal.http.CallServerInterceptor.intercept(CallServerInterceptor.kt:97)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.connection.ConnectInterceptor.intercept(ConnectInterceptor.kt:34)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.cache.CacheInterceptor.intercept(CacheInterceptor.kt:98)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.http.BridgeInterceptor.intercept(BridgeInterceptor.kt:83)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.http.RetryAndFollowUpInterceptor.intercept(RetryAndFollowUpInterceptor.kt:72)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.connection.RealCall.getResponseWithInterceptorChain$okhttp(RealCall.kt:234)
+	at okhttp3.internal.connection.RealCall.execute(RealCall.kt:189)
+	at eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery.download(TranslationGallery.kt:121)
+	at eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery.translatePages(TranslationGallery.kt:59)
+
+
+Time: 238.339
+There was 1 failure:
+1) translatePages(eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery)
+okhttp3.internal.http2.StreamResetException: stream was reset: REFUSED_STREAM
+	at okhttp3.internal.http2.Http2Stream.takeHeaders(Http2Stream.kt:166)
+	at okhttp3.internal.http2.Http2ExchangeCodec.readResponseHeaders(Http2ExchangeCodec.kt:105)
+	at okhttp3.internal.connection.Exchange.readResponseHeaders(Exchange.kt:117)
+	at okhttp3.internal.http.CallServerInterceptor.intercept(CallServerInterceptor.kt:97)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.connection.ConnectInterceptor.intercept(ConnectInterceptor.kt:34)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.cache.CacheInterceptor.intercept(CacheInterceptor.kt:98)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.http.BridgeInterceptor.intercept(BridgeInterceptor.kt:83)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.http.RetryAndFollowUpInterceptor.intercept(RetryAndFollowUpInterceptor.kt:72)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:332)
+	at okhttp3.internal.connection.RealCall.getResponseWithInterceptorChain$okhttp(RealCall.kt:234)
+	at okhttp3.internal.connection.RealCall.execute(RealCall.kt:189)
+	at eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery.download(TranslationGallery.kt:121)
+	at eu.kanade.tachiyomi.ui.reader.translation.TranslationGallery.translatePages(TranslationGallery.kt:59)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
