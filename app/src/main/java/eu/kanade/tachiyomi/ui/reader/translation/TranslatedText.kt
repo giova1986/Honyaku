@@ -42,6 +42,38 @@ internal fun overlap(inner: Rect, outer: Rect): Float {
 }
 
 /**
+ * [translations] on the lines of the texts [read] on the device, as Gemini's boxes are rough: they stop short of
+ * a line, such as a block's last, which then stays on the page, or sit beside the text, where the translation
+ * would be lettered over the art. Each line goes to the translation whose box covers most of it, and a line of a
+ * text none covers to the one that has that text's other lines next to it.
+ */
+internal fun onReadLines(translations: List<TranslatedText>, read: List<TranslatedText>): List<TranslatedText> {
+    val lines = read.flatMap { text -> text.lines.map { it to text } }
+    if (lines.isEmpty()) return translations
+    val dialogue = translations.indices.filter { !translations[it].soundEffect }
+    val owners = lines.map { (line, _) ->
+        dialogue.maxByOrNull { overlap(line, translations[it].bounds) }
+            ?.takeIf { overlap(line, translations[it].bounds) >= MIN_LINE_COVER }
+    }.toMutableList()
+    lines.forEachIndexed { index, (line, text) ->
+        if (owners[index] != null) return@forEachIndexed
+        val claimed = lines.indices.filter { lines[it].second === text && owners[it] != null }
+        val owner = claimed.map { owners[it] }.distinct().singleOrNull() ?: return@forEachIndexed
+        val reach = line.height() * MISSED_LINE_REACH
+        val near = claimed.any { other ->
+            val bounds = lines[other].first
+            line.top - bounds.bottom <= reach && bounds.top - line.bottom <= reach
+        }
+        if (near) owners[index] = owner
+    }
+    return translations.mapIndexed { index, translation ->
+        val own = lines.indices.filter { owners[it] == index }.map { lines[it].first }
+        if (own.isEmpty()) return@mapIndexed translation
+        translation.copy(bounds = Rect(own.first()).apply { own.forEach { union(it) } }, lines = own)
+    }
+}
+
+/**
  * A part of a page that [forEachTile] hands on, starting at [top] of the page. Parts cut where the strip has no gap
  * between panels overlap, so text on the cut is whole in one of them; each keeps only the text it [owns].
  */
@@ -134,3 +166,8 @@ private const val MIN_LAST_TILE_HEIGHT = 256
 private const val GAP_ROWS = 12
 private const val GAP_TOLERANCE = 36
 private const val GAP_STRAY_SHARE = 200
+
+private const val MIN_LINE_COVER = 0.3f
+
+/** How far, as a share of a line's height, the next line of the same text is. */
+private const val MISSED_LINE_REACH = 1.5f

@@ -657,14 +657,15 @@ class PageTranslator(
                 }
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 chapter?.let { remember(it, settings, found) }
-                val translations = inBubbles(found, regions)
+                val read = readLines(bitmap, settings, regions)
+                val translations = inBubbles(onReadLines(found, read), regions)
                 if (!isIncomplete(translations, regions)) return translations
                 // Asked once more, keeping whichever answer covers more of the page
                 record("Gemini (page half translated, asked again)", IllegalStateException("${found.size} texts"))
                 val (again, moreNames) = gemini.translate(bitmap, settings, chapter?.id, glossary)
                 chapter?.let { glossaries.learn(it.mangaId, moreNames) }
                 chapter?.let { remember(it, settings, again) }
-                val second = inBubbles(again, regions)
+                val second = inBubbles(onReadLines(again, read), regions)
                 if (covered(second, regions) > covered(translations, regions)) second else translations
             }
             TranslationEngine.OPENROUTER -> {
@@ -979,6 +980,23 @@ class PageTranslator(
     }
 
     /**
+     * The texts ML Kit reads on [bitmap], for their lines' boxes alone, or none when it can't read, such as before its
+     * model is downloaded.
+     */
+    private fun readLines(
+        bitmap: Bitmap,
+        settings: TranslationSettings,
+        regions: List<TextRegion>,
+    ): List<TranslatedText> {
+        return try {
+            mlKit.read(bitmap, settings.from, regions)
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "ML Kit failed, keeping Gemini's boxes" }
+            emptyList()
+        }
+    }
+
+    /**
      * [translations] each in the bubble of [regions] that holds it, as Gemini's boxes are only around the text, and
      * those of one bubble joined in reading order, as each lettered on its own would overlap the others.
      */
@@ -1039,7 +1057,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p26"
+        const val PAINTING = "p27"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }
