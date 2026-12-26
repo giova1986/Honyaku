@@ -236,7 +236,7 @@ class BubblePainter(
                 background = background,
                 ink = inkOf(traced?.ink, background),
                 text = traced?.text?.let { RectF(it).apply { if (!intersect(oval)) set(text) } } ?: text,
-                silhouette = traced?.silhouette?.let { within(it, oval) } ?: ovalSilhouette(text),
+                silhouette = traced?.silhouette?.let { within(it, oval, round = traced.spiky) } ?: ovalSilhouette(text),
                 glyphs = traced?.glyphs,
                 cover = oval,
                 oval = oval,
@@ -913,12 +913,16 @@ class BubblePainter(
     }
 
     /**
-     * [silhouette] kept within [bounds]: where a bubble's inside runs on out of its box, as through the gaps between
-     * a cloud's puffs, the translation would be lettered past its outline.
+     * [silhouette] kept within [bounds], or the oval in them when [round]: where a bubble's inside runs on out of its
+     * box, or between a cloud's puffs or a shout's points, the translation would be lettered past its outline.
      */
-    private fun within(silhouette: Silhouette, bounds: RectF) = Silhouette { top, bottom ->
-        val (from, to) = silhouette.span(top, bottom)
-        max(from, bounds.left) to min(to, bounds.right)
+    private fun within(silhouette: Silhouette, bounds: RectF, round: Boolean): Silhouette {
+        val oval = ovalSilhouette(bounds)
+        return Silhouette { top, bottom ->
+            val (from, to) = silhouette.span(top, bottom)
+            val (left, right) = if (round) oval.span(top, bottom) else bounds.left to bounds.right
+            max(from, left) to min(to, right)
+        }
     }
 
     private fun ovalSilhouette(oval: RectF) = Silhouette { top, bottom ->
