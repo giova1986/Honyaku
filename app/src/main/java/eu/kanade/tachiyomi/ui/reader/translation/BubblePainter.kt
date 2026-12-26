@@ -234,8 +234,8 @@ class BubblePainter(
             return Shape(
                 background = background,
                 ink = inkOf(traced?.ink, background),
-                text = traced?.text ?: text,
-                silhouette = traced?.silhouette ?: ovalSilhouette(text),
+                text = traced?.text?.let { RectF(it).apply { if (!intersect(oval)) set(text) } } ?: text,
+                silhouette = traced?.silhouette?.let { within(it, oval) } ?: ovalSilhouette(text),
                 glyphs = traced?.glyphs,
                 cover = oval,
                 oval = oval,
@@ -909,6 +909,15 @@ class BubblePainter(
         }
         // A round bubble's tail, or a neighbour it touches, turns one side back a couple of times too
         return min(turns(lefts), turns(rights)) >= MIN_SPIKE_TURNS
+    }
+
+    /**
+     * [silhouette] kept within [bounds]: where a bubble's inside runs on out of its box, as through the gaps between
+     * a cloud's puffs, the translation would be lettered past its outline.
+     */
+    private fun within(silhouette: Silhouette, bounds: RectF) = Silhouette { top, bottom ->
+        val (from, to) = silhouette.span(top, bottom)
+        max(from, bounds.left) to min(to, bounds.right)
     }
 
     private fun ovalSilhouette(oval: RectF) = Silhouette { top, bottom ->
