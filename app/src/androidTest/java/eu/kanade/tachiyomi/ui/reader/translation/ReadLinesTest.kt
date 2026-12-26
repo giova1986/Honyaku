@@ -36,7 +36,7 @@ class ReadLinesTest {
             onReadLines(rough, read).zip(read).forEach { (placed, text) ->
                 blocks++
                 if (placed.lines.toSet() != text.lines.toSet()) {
-                    wrong += "page $seed: ${text.original.replace('\n', ' / ')}: ${placed.lines.size} of " +
+                    wrong += "page $seed: ${text.original.replace("\n", " / ")}: ${placed.lines.size} of " +
                         "${text.lines.size} lines"
                 }
             }
