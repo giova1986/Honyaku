@@ -85,7 +85,7 @@ class WebtoonSeamTest {
             textAlign = Paint.Align.CENTER
         }
         LINES.forEachIndexed { index, line ->
-            canvas.drawText(line, WIDTH / 2f, FIRST_LINE + index * LINE_HEIGHT, text)
+            canvas.drawText(line, WIDTH / 2f, (FIRST_LINE + index * LINE_HEIGHT).toFloat(), text)
         }
         return bitmap
     }
