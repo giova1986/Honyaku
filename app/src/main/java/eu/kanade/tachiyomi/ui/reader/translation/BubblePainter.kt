@@ -84,7 +84,8 @@ class BubblePainter(
         val broken = translations.indices.map { fits(it, true) }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
         val dialogue = broken.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
-        val pageSize = dialogue.takeIf { it.isNotEmpty() }?.median()?.div(bitmap.width)
+        // The lower middle, as with two bubbles the upper is the larger, which caps nothing
+        val pageSize = dialogue.takeIf { it.isNotEmpty() }?.sorted()?.let { it[(it.size - 1) / 2] }?.div(bitmap.width)
         val size = listOfNotNull(pageSize, chapterSize).minOrNull()
             ?.let { min(it * PAGE_SIZE_SLACK, MAX_TEXT_SIZE_TO_WIDTH) * bitmap.width }
             ?: Float.MAX_VALUE
