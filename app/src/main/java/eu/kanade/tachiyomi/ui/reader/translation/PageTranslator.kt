@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.os.Build
 import androidx.core.content.res.ResourcesCompat
 import com.google.mlkit.nl.translate.TranslateLanguage
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
@@ -37,6 +38,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.io.OutputStream
 import java.time.LocalTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -44,6 +46,8 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Translates the text of pages with the engine the settings pick, painting each translation over its text on a
@@ -84,6 +88,8 @@ class PageTranslator(
     private val paddleOcr = PaddleOcr(client, directory)
     private val opusMt = OpusMtTranslator(client, directory)
     private val inpainter = Inpainter(client, directory)
+    private val lama = LamaInpainter(client, directory)
+    private val segmenter = TextSegmenter(client, directory)
     private val fonts = LetteringFont.entries.associateWith {
         ResourcesCompat.getFont(context, it.font) ?: Typeface.DEFAULT_BOLD
     }
@@ -97,17 +103,37 @@ class PageTranslator(
         ResourcesCompat.getFont(context, R.font.bangers) ?: Typeface.DEFAULT_BOLD,
         // PT Serif by ParaType (SIL OFL 1.1, https://github.com/google/fonts/tree/main/ofl/ptserif)
         ResourcesCompat.getFont(context, R.font.pt_serif_bold) ?: Typeface.SERIF,
-    ) { bitmap, region, hole ->
-        // Without the model, such as before its first download while offline, the text is covered instead
-        try {
-            inpainter.inpaint(bitmap, region, hole)
-            true
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Inpainting failed" }
-            record("Inpainting", e)
-            false
-        }
-    }
+        inpaint = { bitmap, region, hole ->
+            // Without the model, such as before its first download while offline, the text is covered instead
+            try {
+                if (useLama) {
+                    try {
+                        lama.inpaint(bitmap, region, hole)
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e) { "LaMa failed" }
+                        record("LaMa", e)
+                        inpainter.inpaint(bitmap, region, hole)
+                    }
+                } else {
+                    inpainter.inpaint(bitmap, region, hole)
+                }
+                true
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Inpainting failed" }
+                record("Inpainting", e)
+                false
+            }
+        },
+        textMask = { bitmap, region ->
+            try {
+                segmenter.textIn(bitmap, region)
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Text segmentation failed" }
+                record("Text segmentation", e)
+                null
+            }
+        },
+    )
     private val pages = File(directory, PAGES)
     private val memory = TranslationMemory.of(File(directory, MEMORY))
 
@@ -226,6 +252,7 @@ class PageTranslator(
     ): Pair<BufferedSource, Boolean> {
         if (!settings.enabled || closed.get()) return image to false
         useNnapi = settings.nnapi
+        useLama = settings.lama
         if (ImageUtil.isAnimatedAndSupported(image)) return image to true
         val hash = image.peek().readByteString().sha256().hex()
         val name = "${chapter?.mangaId ?: 0}-$hash-${settings.pageKey()}"
@@ -347,6 +374,44 @@ class PageTranslator(
     }
 
     /**
+     * Writes to [out], as a zip, what it takes to see why the page at [pageIndex] of [chapterId] came out wrong: the
+     * [original] page, the page as translated, the texts found on it with their boxes, and how [settings] translate,
+     * without the keys. Returns false, writing nothing, when the page wasn't translated. Blocking.
+     */
+    fun writePageReport(
+        chapterId: Long,
+        pageIndex: Int,
+        settings: TranslationSettings,
+        original: ByteArray,
+        out: OutputStream,
+    ): Boolean {
+        val name = shown[chapterId to pageIndex] ?: return false
+        val texts = File(pages, "$name.json").takeIf { it.exists() } ?: return false
+        val painted = File(pages, "$name-${settings.paintingKey()}.jpg").takeIf { it.exists() }
+            ?: paintedPages(name).maxByOrNull { it.lastModified() }
+        val extension = ImageUtil.findImageType(original.inputStream())?.extension ?: "bin"
+        ZipOutputStream(out).use { zip ->
+            fun entry(entryName: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(entryName))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            entry("original.$extension", original)
+            painted?.let { entry("translated.jpg", it.readBytes()) }
+            entry("texts.json", texts.readBytes())
+            val about = buildString {
+                appendLine("Honyaku ${BuildConfig.VERSION_CODE}, painting $PAINTING")
+                appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+                appendLine("Page $name")
+                appendLine()
+                append(report(settings))
+            }
+            entry("report.txt", about.toByteArray())
+        }
+        return true
+    }
+
+    /**
      * The translated bubble of the page at [pageIndex] of [chapterId] that holds the image point [x], [y], cut
      * from the saved page with a margin, to be shown enlarged; or null when there's none there. Blocking.
      */
@@ -462,6 +527,8 @@ class PageTranslator(
         mlKit.close()
         detector.close()
         inpainter.close()
+        lama.close()
+        segmenter.close()
         mangaOcr.close()
         paddleOcr.close()
         opusMt.close()
@@ -590,14 +657,14 @@ class PageTranslator(
                 }
                 chapter?.let { glossaries.learn(it.mangaId, names) }
                 chapter?.let { remember(it, settings, found) }
-                val translations = inBubbles(found, regions)
+                val translations = placeOnPage(found, bitmap, settings, regions)
                 if (!isIncomplete(translations, regions)) return translations
                 // Asked once more, keeping whichever answer covers more of the page
                 record("Gemini (page half translated, asked again)", IllegalStateException("${found.size} texts"))
                 val (again, moreNames) = gemini.translate(bitmap, settings, chapter?.id, glossary)
                 chapter?.let { glossaries.learn(it.mangaId, moreNames) }
                 chapter?.let { remember(it, settings, again) }
-                val second = inBubbles(again, regions)
+                val second = placeOnPage(again, bitmap, settings, regions)
                 if (covered(second, regions) > covered(translations, regions)) second else translations
             }
             TranslationEngine.OPENROUTER -> {
@@ -831,7 +898,8 @@ class PageTranslator(
     private fun TranslationSettings.paintingKey(): String {
         // Only added when on, so pages painted before are still found
         val soundEffectsKey = if (soundEffectsBeside) "-sfxlabel" else ""
-        return "$PAINTING-${letteringFont.name}-$uppercase$soundEffectsKey"
+        val lamaKey = if (lama) "-lama" else ""
+        return "$PAINTING-${letteringFont.name}-$uppercase$soundEffectsKey$lamaKey"
     }
 
     /**
@@ -911,12 +979,39 @@ class PageTranslator(
     }
 
     /**
+     * Where Gemini's [found] texts go on [bitmap]: on the lines read there, each in the bubble of [regions] it is in.
+     */
+    internal fun placeOnPage(
+        found: List<TranslatedText>,
+        bitmap: Bitmap,
+        settings: TranslationSettings,
+        regions: List<TextRegion> = regions(bitmap, settings),
+    ): List<TranslatedText> = inBubbles(onReadLines(found, readLines(bitmap, settings, regions)), regions)
+
+    /**
+     * The texts ML Kit reads on [bitmap], for their lines' boxes alone, or none when it can't read, such as before its
+     * model is downloaded.
+     */
+    private fun readLines(
+        bitmap: Bitmap,
+        settings: TranslationSettings,
+        regions: List<TextRegion>,
+    ): List<TranslatedText> {
+        return try {
+            mlKit.read(bitmap, settings.from, regions)
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "ML Kit failed, keeping Gemini's boxes" }
+            emptyList()
+        }
+    }
+
+    /**
      * [translations] each in the bubble of [regions] that holds it, as Gemini's boxes are only around the text, and
      * those of one bubble joined in reading order, as each lettered on its own would overlap the others.
      */
     private fun inBubbles(translations: List<TranslatedText>, regions: List<TextRegion>): List<TranslatedText> {
         val bubbles = regions.filter { it.isBubble }
-        val placed = translations.map { translation ->
+        val placed = translations.flatMap { acrossBubbles(it, bubbles.map(TextRegion::bounds)) }.map { translation ->
             if (translation.soundEffect) return@map translation
             // Text mostly out of a bubble, its middle too, is another bubble's beside it, often one not found
             val bubble = bubbles
@@ -971,7 +1066,7 @@ class PageTranslator(
         val SERVER_ERROR = Regex("^HTTP 5\\d\\d")
 
         /** Changed with how translations are painted, so pages painted before are painted again. */
-        const val PAINTING = "p16"
+        const val PAINTING = "p31"
         const val MAX_PAGES_AT_ONCE = 4
     }
 }

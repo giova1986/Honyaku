@@ -131,6 +131,7 @@ class ReaderSettingsViewModel(
         preferences.zoomStart,
         preferences.cropBorders,
         preferences.landscapeZoom,
+        preferences.guidedView,
         preferences.navigateToPan,
         preferences.navigationModePager,
         preferences.pagerNavInverted,
@@ -141,6 +142,7 @@ class ReaderSettingsViewModel(
                 zoomStart = ReaderPreferences.ZoomStartType.fromValue(zoomStart.get()),
                 cropBorders = cropBorders.get(),
                 landscapeZoom = landscapeZoom.get(),
+                guidedView = guidedView.get(),
             ),
             navigateToPan = navigateToPan.get(),
             navigation = NavigationSettings(
@@ -304,6 +306,7 @@ class ReaderSettingsViewModel(
         preferences.soundEffectsBeside,
         preferences.translationMemory,
         preferences.translationNnapi,
+        preferences.lamaCleaning,
     ) {
         translationSettings()
     }

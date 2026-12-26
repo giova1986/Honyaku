@@ -1,0 +1,50 @@
+name: Start an emulator
+description: Boots an API 34 emulator with animations off, for the tests and measurements run on a device
+
+runs:
+  using: composite
+  steps:
+    - name: Enable KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+          | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Start an emulator
+      env:
+        IMAGE: 'system-images;android-34;google_apis;x86_64'
+      shell: bash
+      run: |
+        tools=$ANDROID_HOME/cmdline-tools/latest/bin
+        yes | "$tools/sdkmanager" --licenses > /dev/null || true
+        "$tools/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null
+        export PATH="$ANDROID_HOME/platform-tools:$PATH"
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+        # Where both avdmanager and the emulator look, which they don't agree on by default
+        export ANDROID_AVD_HOME="$HOME/.android/avd"
+        echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+        mkdir -p "$ANDROID_AVD_HOME"
+        echo no | "$tools/avdmanager" create avd --force -n test -k "$IMAGE" -d pixel_6 -p "$ANDROID_AVD_HOME/test.avd"
+        "$ANDROID_HOME/emulator/emulator" -list-avds
+        nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+          -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+        emulator=$!
+        for _ in $(seq 180); do
+          if ! kill -0 "$emulator" 2> /dev/null; then
+            echo "::error::The emulator stopped"
+            cat emulator.log
+            exit 1
+          fi
+          [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+          sleep 5
+        done
+        if [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" != 1 ]; then
+          echo "::error::The emulator didn't start in 15 minutes"
+          tail -100 emulator.log
+          exit 1
+        fi
+        adb shell settings put global window_animation_scale 0
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0

@@ -114,6 +114,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.Action
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
+import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.readerBackgroundColor
 import eu.kanade.tachiyomi.util.system.toShareIntent
@@ -139,6 +140,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
+import java.io.File
 import kotlin.math.max
 
 class ReaderActivity : BaseActivity() {
@@ -364,11 +366,14 @@ class ReaderActivity : BaseActivity() {
                             )
                         }
                         is ReaderViewModel.Dialog.PageActions -> {
+                            val page = (state.dialog as ReaderViewModel.Dialog.PageActions).page
                             ReaderPageActionsDialog(
                                 onDismissRequest = onDismissRequest,
                                 onSetAsCover = viewModel::setAsCover,
                                 onShare = viewModel::shareImage,
                                 onSave = viewModel::saveImage,
+                                onReport = { reportPage(page) }
+                                    .takeIf { settingsViewModel.translation.value.enabled },
                             )
                         }
                         null -> {}
@@ -893,6 +898,39 @@ class ReaderActivity : BaseActivity() {
                 settingsViewModel.pageTranslator.bubbleAt(page.chapter.chapter.id, page.index, point.x, point.y)
             }
             if (bubble == null) viewModel.openPageDialog(page) else showBubble(bubble)
+        }
+    }
+
+    /** Shares what it takes to see why the translation of [page] came out wrong, as a zip. */
+    private fun reportPage(page: ReaderPage) {
+        val stream = page.stream ?: return
+        lifecycleScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                try {
+                    val file = File(cacheDir, "page_report/honyaku-page-${page.number}.zip")
+                    file.parentFile!!.deleteRecursively()
+                    file.parentFile!!.mkdirs()
+                    val written = file.outputStream().use { out ->
+                        settingsViewModel.pageTranslator.writePageReport(
+                            page.chapter.chapter.id,
+                            page.index,
+                            settingsViewModel.translation.value,
+                            stream().use { it.readBytes() },
+                            out,
+                        )
+                    }
+                    file.takeIf { written }
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Could not write the page report" }
+                    null
+                }
+            }
+            if (report == null) {
+                toast(MR.strings.page_report_unavailable)
+                return@launch
+            }
+            val uri = report.getUriCompat(this@ReaderActivity)
+            startActivity(uri.toShareIntent(this@ReaderActivity, "application/zip"))
         }
     }
 

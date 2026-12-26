@@ -261,7 +261,12 @@ class MlKitTextTranslator : Closeable {
             } else {
                 emptyList()
             }
-            grouped + outside.groupBy { it.blockId }.values.map { block ->
+            // A lone Latin letter out of any bubble is mostly a ring of the art read as an O, which would be painted out
+            val loose = outside.groupBy { it.blockId }.values.filter { block ->
+                val letters = block.joinToString("") { it.text }.filter(Char::isLetter)
+                letters.length >= MIN_LOOSE_LETTERS || letters.any { it.code > LATIN_END }
+            }
+            grouped + loose.map { block ->
                 val bounds = Rect(block.first().bounds).apply { block.forEach { union(it.bounds) } }
                 TranslatedText(
                     bounds = bounds,
@@ -299,6 +304,10 @@ class MlKitTextTranslator : Closeable {
         /** Past these, a page holds more empty bubbles than missed text, and reading each costs time. */
         const val MAX_SECOND_LOOKS = 12
         const val MIN_CROP_SIDE = 12
+        const val MIN_LOOSE_LETTERS = 2
+
+        /** The last of the Latin letters, past which a single one is a word, as a kanji is. */
+        const val LATIN_END = 0x24F
         const val SECOND_LOOK_SIDE = 160
         const val MAX_SECOND_LOOK_SCALE = 3f
         const val ONE_LINE_RATIO = 1.5f

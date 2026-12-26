@@ -42,6 +42,92 @@ internal fun overlap(inner: Rect, outer: Rect): Float {
 }
 
 /**
+ * [translations] on the lines of the texts [read] on the device, as Gemini's boxes are rough: they stop short of
+ * a line, such as a block's last, which then stays on the page, or sit beside the text, where the translation
+ * would be lettered over the art. Each line goes to the translation whose box covers most of it, and a line of a
+ * text none covers to the one that has that text's other lines next to it.
+ */
+internal fun onReadLines(translations: List<TranslatedText>, read: List<TranslatedText>): List<TranslatedText> {
+    val lines = read.flatMap { text -> text.lines.map { it to text } }
+    if (lines.isEmpty()) return translations
+    val dialogue = translations.indices.filter { !translations[it].soundEffect }
+    val owners = lines.map { (line, _) ->
+        dialogue.maxByOrNull { overlap(line, translations[it].bounds) }
+            ?.takeIf { overlap(line, translations[it].bounds) >= MIN_LINE_COVER }
+    }.toMutableList()
+    lines.forEachIndexed { index, (line, text) ->
+        if (owners[index] != null) return@forEachIndexed
+        val claimed = lines.indices.filter { lines[it].second === text && owners[it] != null }
+        val owner = claimed.map { owners[it] }.distinct().singleOrNull() ?: return@forEachIndexed
+        val reach = line.height() * MISSED_LINE_REACH
+        val near = claimed.any { other ->
+            val bounds = lines[other].first
+            line.top - bounds.bottom <= reach && bounds.top - line.bottom <= reach
+        }
+        if (near) owners[index] = owner
+    }
+    return translations.mapIndexed { index, translation ->
+        val own = lines.indices.filter { owners[it] == index }.map { lines[it].first }
+        if (own.isEmpty()) return@mapIndexed translation
+        translation.copy(bounds = Rect(own.first()).apply { own.forEach { union(it) } }, lines = own)
+    }
+}
+
+/**
+ * [translation] split into one for each of [bubbles] its lines are in, as Gemini gives a sentence running on into
+ * the next bubble as one text, which would be lettered in one of them with the other's original left. The
+ * translation is split where its sentences, or else its words, share out as the lines do.
+ */
+internal fun acrossBubbles(translation: TranslatedText, bubbles: List<Rect>): List<TranslatedText> {
+    if (translation.soundEffect || translation.lines.size < 2) return listOf(translation)
+    val byBubble = translation.lines.groupBy { line ->
+        bubbles.filter { it.contains(line.centerX(), line.centerY()) }.minByOrNull { it.width() * it.height() }
+    }
+    if (byBubble.keys.size < 2 || null in byBubble.keys) return listOf(translation)
+    val groups = byBubble.values.sortedBy { lines -> lines.minOf { it.top } }
+    val shares = groups.map { lines -> lines.sumOf { it.width() }.toFloat() }
+    val texts = splitText(translation.text, shares)
+    val originals = splitText(translation.original, shares)
+    return groups.mapIndexed { index, lines ->
+        translation.copy(
+            bounds = Rect(lines.first()).apply { lines.forEach { union(it) } },
+            text = texts[index],
+            original = originals[index],
+            lines = lines,
+            note = if (index == 0) translation.note else "",
+        )
+    }
+}
+
+/**
+ * [text] in as many parts as [shares], each about its share of the whole: split between sentences where there are
+ * enough, or else between words, and never empty while there are words to give.
+ */
+internal fun splitText(text: String, shares: List<Float>): List<String> {
+    val sentences = SENTENCE_END.findAll(text).map { it.range.last + 1 }.filter { it < text.length }.toList()
+    val words = Regex(" +").findAll(text).map { it.range.first }.toList()
+    val cuts = if (sentences.size >= shares.size - 1) sentences else words
+    val total = shares.sum()
+    val parts = mutableListOf<String>()
+    var start = 0
+    var share = 0f
+    var available = cuts
+    for (index in 0 until shares.size - 1) {
+        share += shares[index] / total
+        val wanted = text.length * share
+        // Room left after this cut for one per part still to come
+        val left = shares.size - 2 - index
+        val choices = available.filter { it > start }.dropLast(left)
+        val cut = choices.minByOrNull { abs(it - wanted) } ?: text.length
+        parts += text.substring(start, cut).trim()
+        start = cut
+        available = available.filter { it > cut }
+    }
+    parts += text.substring(start.coerceAtMost(text.length)).trim()
+    return parts
+}
+
+/**
  * A part of a page that [forEachTile] hands on, starting at [top] of the page. Parts cut where the strip has no gap
  * between panels overlap, so text on the cut is whole in one of them; each keeps only the text it [owns].
  */
@@ -134,3 +220,11 @@ private const val MIN_LAST_TILE_HEIGHT = 256
 private const val GAP_ROWS = 12
 private const val GAP_TOLERANCE = 36
 private const val GAP_STRAY_SHARE = 200
+
+private const val MIN_LINE_COVER = 0.3f
+
+/** How far, as a share of a line's height, the next line of the same text is. */
+private const val MISSED_LINE_REACH = 1.5f
+
+/** The end of a sentence, as where a text running across bubbles is split. */
+private val SENTENCE_END = Regex("[.!?…]+[\"»”’)]*(?= )")

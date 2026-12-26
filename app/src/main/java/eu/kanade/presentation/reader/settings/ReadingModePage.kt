@@ -115,6 +115,11 @@ private fun ColumnScope.PagerViewerSettings(viewModel: ReaderSettingsViewModel) 
         pref = viewModel.preferences.navigateToPan,
     )
 
+    SwitchItem(
+        label = stringResource(MR.strings.pref_guided_view),
+        pref = viewModel.preferences.guidedView,
+    )
+
     val dualPageView by viewModel.preferences.dualPageView.collectAsState()
     SettingsChipRow(MR.strings.pref_dual_page_view) {
         ReaderPreferences.DualPageView.entries.forEach {

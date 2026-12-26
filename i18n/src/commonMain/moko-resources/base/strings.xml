@@ -487,6 +487,11 @@
     <string name="scale_type_original_size">Original size</string>
     <string name="scale_type_smart_fit">Smart fit</string>
     <string name="pref_navigate_pan">Pan wide images</string>
+    <string name="pref_guided_view">Guided view</string>
+    <string name="pref_guided_view_summary">Tapping to turn the page zooms through its panels one at a time first, like a comic app. Pages with a single panel, two pages side by side and cropped borders are shown whole.</string>
+    <string name="shortcut_continue_reading">Continue %1$s</string>
+    <string name="continue_reading_widget_title">Continue reading</string>
+    <string name="continue_reading_widget_description">Pick up the series you read last, where you left off</string>
     <string name="pref_landscape_zoom">Automatically zoom into wide images</string>
     <string name="pref_zoom_start">Zoom start position</string>
     <string name="zoom_start_automatic">Automatic</string>
@@ -616,6 +621,12 @@
     <string name="downloaded_model_paddle_ocr">PaddleOCR (reading Korean and Chinese)</string>
     <string name="downloaded_model_manga_ocr">manga-ocr (reading Japanese)</string>
     <string name="downloaded_model_inpainter">MI-GAN (cleaning text off the art)</string>
+    <string name="downloaded_model_text_segmentation">Manga Text Segmentation (finding the letters to clean)</string>
+    <string name="downloaded_model_lama">LaMa (high quality cleaning of the art)</string>
+    <string name="pref_translate_lama">High quality cleaning</string>
+    <string name="pref_translate_lama_summary">LaMa draws the art under text, screentone and speed lines back better than the standard model. A one time download of about 200 MB, and slower on older phones.</string>
+    <string name="action_report_page">Report this page</string>
+    <string name="page_report_unavailable">This page hasn\'t been translated yet</string>
     <string name="downloaded_model_opus_mt">Offline+: %1$s to English</string>
     <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">DeepL API key</string>
@@ -693,7 +704,7 @@
     <string name="pref_dual_page_view">Dual page view</string>
     <string name="dual_page_view_never">Never</string>
     <string name="dual_page_view_always">Always</string>
-    <string name="dual_page_view_wide">When wide</string>
+    <string name="dual_page_view_wide">On wide screens</string>
     <string name="pref_continuous_minwidth">Min width</string>
     <string name="pref_continuous_gap">Gap</string>
     <string name="pref_image_filters">Image filters</string>
