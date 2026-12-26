@@ -188,6 +188,7 @@ class SyntheticPageScore {
             uppercase = false,
             soundEffectsBeside = false,
         )
+        cleaning.clear()
         val letteredPage = if (rough) {
             BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
                 .also { painter.paint(it, texts, DRAWN_PAGE_SETTINGS.to, lettering, null) }
@@ -195,6 +196,7 @@ class SyntheticPageScore {
             BitmapFactory.decodeByteArray(translated, 0, translated.size)
         }
         val cleaned = BitmapFactory.decodeByteArray(original, 0, original.size).copy(Bitmap.Config.ARGB_8888, true)
+        val letteringLog = cleaning.toList()
         cleaning.clear()
         if (texts.isEmpty()) {
             val error = translator.recentErrors.firstOrNull()?.lines()?.take(ERROR_LINES)?.joinToString(" ")
@@ -263,7 +265,7 @@ class SyntheticPageScore {
             insideDamaged = if (interior == 0) 0f else interiorChanged.toFloat() / interior,
             letteredOutside = letteredOutside,
             missed = missed,
-            cleaning = cleaning.toList(),
+            cleaning = cleaning.toList() + letteringLog,
             image = sideBySide(
                 BitmapFactory.decodeByteArray(original, 0, original.size),
                 cleaned,

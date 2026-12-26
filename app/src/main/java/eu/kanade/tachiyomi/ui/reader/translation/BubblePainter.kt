@@ -1355,6 +1355,10 @@ class BubblePainter(
         val layout = lettering.layout
         // Read before drawing, from what the letters go over once the original is gone
         val halo = onArt && needsHalo(bitmap, area, ink)
+        explain(
+            "lettered at ${paint.textSize.roundToInt()} px in ${area.width().roundToInt()}x" +
+                "${area.height().roundToInt()}, ${layout.lineCount} lines" + if (halo) ", halo" else "",
+        )
         canvas.save()
         if (shape.angle != 0f) canvas.rotate(shape.angle, area.centerX(), area.centerY())
         canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
