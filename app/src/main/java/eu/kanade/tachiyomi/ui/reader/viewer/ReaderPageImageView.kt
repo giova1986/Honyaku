@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
@@ -44,6 +45,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
 import okio.BufferedSource
+import kotlin.math.min
 
 /**
  * A wrapper view for showing page image.
@@ -96,6 +98,19 @@ open class ReaderPageImageView @JvmOverloads constructor(
     var onScaleChanged: ((newScale: Float) -> Unit)? = null
     var onViewClicked: (() -> Unit)? = null
 
+    private val bubbleTaps = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                zoomingToBubble = zoomToBubble(e.x, e.y)
+                return zoomingToBubble
+            }
+        },
+    )
+
+    /** Whether the double tap under way zooms to a bubble, so the page view mustn't zoom in on its own. */
+    private var zoomingToBubble = false
+
     /**
      * For automatic background. Will be set as background color when [onImageLoaded] is called.
      */
@@ -122,17 +137,62 @@ open class ReaderPageImageView @JvmOverloads constructor(
         onViewClicked?.invoke()
     }
 
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (config?.bubbles.isNullOrEmpty() || pageView !is SubsamplingScaleImageView) {
+            return super.dispatchTouchEvent(ev)
+        }
+        if (zoomingToBubble) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                zoomingToBubble = false
+            }
+            return true
+        }
+        bubbleTaps.onTouchEvent(ev)
+        if (!zoomingToBubble) return super.dispatchTouchEvent(ev)
+        // Ends the page view's own double tap, which would zoom on top and fire a click once its tap times out
+        val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        return true
+    }
+
+    /**
+     * Zooms the page fitted on screen so the translated bubble at the view point [x], [y] fills it, or returns false
+     * to leave the double tap to the page view.
+     */
+    private fun zoomToBubble(x: Float, y: Float): Boolean {
+        val view = pageView as? SubsamplingScaleImageView ?: return false
+        if (!view.isReady || view.scale > view.minScale * ZOOMED_OUT_SLACK) return false
+        val point = view.viewToSourceCoord(x - view.left, y - view.top) ?: return false
+        val bubble = config?.bubbles.orEmpty()
+            .filter { it.contains(point.x.toInt(), point.y.toInt()) }
+            .minByOrNull { it.width() * it.height() }
+            ?: return false
+        val target = min(
+            view.width / (bubble.width() * BUBBLE_MARGIN),
+            view.height / (bubble.height() * BUBBLE_MARGIN),
+        ).coerceAtMost(view.maxScale)
+        // A bubble that nearly fills the screen already zooms better the usual way
+        if (target <= view.scale * ZOOMED_OUT_SLACK) return false
+        view.animateScaleAndCenter(target, PointF(bubble.exactCenterX(), bubble.exactCenterY()))!!
+            .withDuration(config!!.zoomDuration.getSystemScaledDuration().toLong())
+            .withEasing(EASE_IN_OUT_QUAD)
+            .withInterruptible(true)
+            .start()
+        return true
+    }
+
     open fun onPageSelected(forward: Boolean) {
         with(pageView as? SubsamplingScaleImageView) {
             if (this == null) return
             if (isReady) {
-                landscapeZoom(forward)
+                startZoom(forward)
             } else {
                 setOnImageEventListener(
                     object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                         override fun onReady() {
                             setupZoom(config)
-                            landscapeZoom(forward)
+                            startZoom(forward)
                             this@ReaderPageImageView.onImageLoaded()
                         }
 
@@ -143,6 +203,54 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 )
             }
         }
+    }
+
+    /** Index of the panel shown in the guided view, or -1 when the page is shown whole. */
+    private var panelIndex = -1
+
+    /** Whether taps to turn the page go through its panels first, in the guided view. */
+    val hasPanels: Boolean
+        get() = config?.panels.orEmpty().isNotEmpty() && (pageView as? SubsamplingScaleImageView)?.isReady == true
+
+    /** Zooms to the next panel, or returns false after the last one so the page turns. */
+    fun nextPanel(): Boolean {
+        val panels = config?.panels.orEmpty()
+        if (panelIndex >= panels.lastIndex) return false
+        showPanel(++panelIndex)
+        return true
+    }
+
+    /** Zooms to the panel before, or returns false on the first one so the page turns back. */
+    fun previousPanel(): Boolean {
+        if (panelIndex <= 0) return false
+        showPanel(--panelIndex)
+        return true
+    }
+
+    private fun showPanel(index: Int) {
+        val view = pageView as? SubsamplingScaleImageView ?: return
+        val panel = config?.panels?.getOrNull(index) ?: return
+        val target = min(
+            view.width / (panel.width * PANEL_MARGIN),
+            view.height / (panel.height * PANEL_MARGIN),
+        ).coerceIn(view.minScale, view.maxScale)
+        val centre = PointF((panel.left + panel.right) / 2f, (panel.top + panel.bottom) / 2f)
+        view.animateScaleAndCenter(target, centre)!!
+            .withDuration(config!!.zoomDuration.getSystemScaledDuration().toLong())
+            .withEasing(EASE_IN_OUT_QUAD)
+            .withInterruptible(true)
+            .start()
+    }
+
+    /** Shows the first panel when reached [forward], else the last, or zooms as set for a page without panels. */
+    private fun SubsamplingScaleImageView.startZoom(forward: Boolean) {
+        val panels = config?.panels.orEmpty()
+        if (panels.isEmpty()) {
+            landscapeZoom(forward)
+            return
+        }
+        panelIndex = if (forward) 0 else panels.lastIndex
+        showPanel(panelIndex)
     }
 
     private fun SubsamplingScaleImageView.landscapeZoom(forward: Boolean) {
@@ -321,7 +429,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                 override fun onReady() {
                     setupZoom(config)
-                    if (isVisibleOnScreen()) landscapeZoom(true)
+                    if (isVisibleOnScreen()) startZoom(true)
                     this@ReaderPageImageView.onImageLoaded()
                 }
 
@@ -476,6 +584,10 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val cropBorders: Boolean = false,
         val zoomStartPosition: ZoomStartPosition = ZoomStartPosition.CENTER,
         val landscapeZoom: Boolean = false,
+        /** The translated bubbles in the image, which a double tap zooms to. */
+        val bubbles: List<Rect> = emptyList(),
+        /** The panels in reading order, which the guided view zooms through one at a time. */
+        val panels: List<Panel> = emptyList(),
     )
 
     enum class ZoomStartPosition {
@@ -486,3 +598,12 @@ open class ReaderPageImageView @JvmOverloads constructor(
 }
 
 private const val MAX_ZOOM_SCALE = 5F
+
+/** Room left around a panel zoomed to, as a share of its size. */
+private const val PANEL_MARGIN = 1.05F
+
+/** Room left around a bubble zoomed to, as a share of its size. */
+private const val BUBBLE_MARGIN = 1.25F
+
+/** How far over the fitted scale a page still counts as zoomed out. */
+private const val ZOOMED_OUT_SLACK = 1.1F

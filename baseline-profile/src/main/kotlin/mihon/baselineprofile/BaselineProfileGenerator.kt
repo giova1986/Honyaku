@@ -24,18 +24,21 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
 
-            device.waitAndClick(By.text("Updates"))
+            // The dock names only the open tab, so tabs are found by their description
+            device.waitAndClick(By.desc("Updates"))
             device.waitForIdle()
 
-            device.waitAndClick(By.text("History"))
+            device.waitAndClick(By.desc("History"))
             device.waitForIdle()
 
-            device.waitAndClick(By.text("Browse"))
+            device.waitAndClick(By.desc("Browse"))
             device.waitForIdle()
             device.waitAndClick(By.text("Extensions"))
             device.waitForIdle()
 
-            device.waitAndClick(By.text("More"))
+            device.waitAndClick(By.desc("More"))
+            device.waitForIdle()
+            device.waitAndClick(By.text("Settings"))
             device.waitForIdle()
         }
     }

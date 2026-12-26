@@ -23,7 +23,8 @@ class Inpainter(private val client: OkHttpClient, private val directory: File) :
     private var session: OrtSession? = null
 
     /**
-     * Fills the pixels of [region] of [bitmap] that [hole] marks, row by row, from the picture around them.
+     * Fills the pixels of [region] of [bitmap] that [hole] marks, row by row, from the picture around them, leaving
+     * the rest as it is.
      */
     @Synchronized
     fun inpaint(bitmap: Bitmap, region: Rect, hole: BooleanArray) {
@@ -52,7 +53,10 @@ class Inpainter(private val client: OkHttpClient, private val directory: File) :
             OnnxTensor.createTensor(environment, mask, maskShape, OnnxJavaType.UINT8).use { maskTensor ->
                 current.run(mapOf(IMAGE_INPUT to imageTensor, MASK_INPUT to maskTensor)).use { result ->
                     val painted = (result.get(0) as OnnxTensor).byteBuffer
+                    // The pipeline scales its crop to the model and back, which blurs fine art such as screentone
+                    // everywhere in it, so only the hole is taken from it
                     for (index in 0 until plane) {
+                        if (!hole[index]) continue
                         pixels[index] = Color.rgb(
                             painted.get(index).toInt() and 0xFF,
                             painted.get(plane + index).toInt() and 0xFF,

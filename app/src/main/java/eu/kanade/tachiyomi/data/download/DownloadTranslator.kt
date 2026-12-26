@@ -6,14 +6,17 @@ import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.translation.GeminiUsage
 import eu.kanade.tachiyomi.ui.reader.translation.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translation.SeriesGlossaries
 import eu.kanade.tachiyomi.ui.reader.translation.TranslationEngine
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationSettings
 import eu.kanade.tachiyomi.ui.reader.translation.forSourceLanguage
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
@@ -41,6 +44,7 @@ import mihon.core.archive.ZipWriter
 import mihon.core.archive.archiveReader
 import mihon.core.metro.AppCoroutineScope
 import okio.Buffer
+import okio.BufferedSource
 import okio.buffer
 import okio.sink
 import okio.source
@@ -209,9 +213,8 @@ class DownloadTranslator(
                 pages.deleteRecursively()
                 pages.mkdirs()
                 try {
-                    forEachPage(chapterFile) { index, total, open ->
+                    forEachImage(chapterFile, translator, settings, isStrip(manga)) { index, total, image ->
                         currentCoroutineContext().ensureActive()
-                        val image = Buffer().apply { open().source().use { writeAll(it) } }
                         val translated = translator.translatePage(image, settings, chapter)
                         val type = ImageUtil.findImageType { translated.peek().inputStream() }
                         val name = "%0${total.toString().length}d.${type?.extension ?: "jpg"}".format(index + 1)
@@ -275,12 +278,13 @@ class DownloadTranslator(
         // Asked for together, Gemini reads them in one request of the few a minute its free tier allows, in order
         // so it has the chapter so far as context
         val together = if (settings.engine == TranslationEngine.GEMINI) PAGES_TOGETHER else 1
-        val window = mutableListOf<Buffer>()
-        forEachPage(chapterFile) { index, count, open ->
+        val window = mutableListOf<BufferedSource>()
+        val strip = isStrip(manga)
+        forEachImage(chapterFile, translator, settings, strip) { index, count, image ->
             currentCoroutineContext().ensureActive()
             total = count
             running.update { it + (chapter.id to ChapterTranslation.Translating(index, count)) }
-            window += Buffer().apply { open().source().use { writeAll(it) } }
+            window += image
             if (window.size == together || index == count - 1) {
                 ready += coroutineScope {
                     val first = index - window.size + 1
@@ -296,16 +300,9 @@ class DownloadTranslator(
             readerPreferences.translationReview.get() && translator.review(chapter, total, settings)
         ) {
             // The pages whose lines changed are painted again from their saved texts, without asking Gemini
-            forEachPage(chapterFile) { index, _, open ->
+            forEachImage(chapterFile, translator, settings, strip) { index, _, image ->
                 currentCoroutineContext().ensureActive()
-                translator.translateAhead(
-                    Buffer().apply {
-                        open().source().use { writeAll(it) }
-                    },
-                    settings,
-                    chapter,
-                    index,
-                )
+                translator.translateAhead(image, settings, chapter, index)
             }
         }
 
@@ -317,6 +314,39 @@ class DownloadTranslator(
             readerPreferences.translatedChapters.getAndSet { it - id }
             running.update { it + (chapter.id to ChapterTranslation.Incomplete(ready, total)) }
         }
+    }
+
+    /** Whether [manga] is read as a strip without gaps between its images, as the reader then joins them. */
+    private fun isStrip(manga: Manga): Boolean {
+        val mode = ReadingMode.fromPreference(manga.readingMode.toInt()).takeUnless { it == ReadingMode.DEFAULT }
+            ?: ReadingMode.fromPreference(readerPreferences.defaultReadingMode.get())
+        return mode == ReadingMode.WEBTOON
+    }
+
+    /**
+     * [forEachPage] with each page's image, joined to the next by [PageTranslator.joinSeams] in a [strip] as the
+     * reader shows it, so the pages translated here are the ones it shows.
+     */
+    private suspend fun forEachImage(
+        chapterFile: UniFile,
+        translator: PageTranslator,
+        settings: TranslationSettings,
+        strip: Boolean,
+        action: suspend (index: Int, count: Int, image: BufferedSource) -> Unit,
+    ) {
+        var held: Buffer? = null
+        var total = 0
+        forEachPage(chapterFile) { index, count, open ->
+            total = count
+            val image = Buffer().apply { open().source().use { writeAll(it) } }
+            if (!strip) {
+                action(index, count, image)
+                return@forEachPage
+            }
+            held?.let { action(index - 1, count, translator.joinSeams(it, image, index - 1, settings)) }
+            held = image
+        }
+        held?.let { action(total - 1, total, translator.joinSeams(it, null, total - 1, settings)) }
     }
 
     private suspend fun forEachPage(

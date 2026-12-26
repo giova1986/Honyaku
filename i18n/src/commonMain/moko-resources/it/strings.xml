@@ -500,6 +500,12 @@
     <string name="downloaded_model_paddle_ocr">PaddleOCR (lettura di coreano e cinese)</string>
     <string name="downloaded_model_manga_ocr">manga-ocr (lettura del giapponese)</string>
     <string name="downloaded_model_inpainter">MI-GAN (pulizia del testo sui disegni)</string>
+    <string name="downloaded_model_text_segmentation">Manga Text Segmentation (trova le lettere da pulire)</string>
+    <string name="downloaded_model_lama">LaMa (pulizia di alta qualità dei disegni)</string>
+    <string name="pref_translate_lama">Pulizia di alta qualità</string>
+    <string name="pref_translate_lama_summary">LaMa ridisegna meglio del modello standard i disegni, i retini e le linee cinetiche sotto il testo. Si scarica una volta, circa 200 MB, ed è più lento sui telefoni meno recenti.</string>
+    <string name="action_report_page">Segnala questa pagina</string>
+    <string name="page_report_unavailable">Questa pagina non è ancora stata tradotta</string>
     <string name="downloaded_model_opus_mt">Offline+: da %1$s a inglese</string>
     <string name="downloaded_model_ml_kit">ML Kit: %1$s</string>
     <string name="pref_deepl_api_key">Chiave API di DeepL</string>
@@ -524,7 +530,7 @@
     <string name="pref_dual_page_view">Doppia pagina</string>
     <string name="dual_page_view_never">Mai</string>
     <string name="dual_page_view_always">Sempre</string>
-    <string name="dual_page_view_wide">In orizzontale</string>
+    <string name="dual_page_view_wide">Su schermi larghi</string>
     <string name="pref_keep_honorifics">Mantieni gli onorifici</string>
     <string name="pref_keep_honorifics_summary">Lascia -san, -kun, -nim e simili attaccati ai nomi, come negli scanlation.</string>
     <string name="pref_translate_sfx">Traduci gli effetti sonori</string>
@@ -702,6 +708,11 @@
     <string name="publishing_finished">Pubblicazione terminata</string>
     <string name="action_show_manga">Mostra voce</string>
     <string name="pref_navigate_pan">Scorri le immagini larghe</string>
+    <string name="pref_guided_view">Vista guidata per vignette</string>
+    <string name="pref_guided_view_summary">Toccando per girare pagina, ingrandisce prima le vignette una alla volta, come le app di fumetti. Le pagine con una sola vignetta, due pagine affiancate e i bordi ritagliati restano intere.</string>
+    <string name="shortcut_continue_reading">Continua %1$s</string>
+    <string name="continue_reading_widget_title">Continua a leggere</string>
+    <string name="continue_reading_widget_description">Riprendi le serie lette per ultime da dove eri rimasto</string>
     <string name="pref_landscape_zoom">Ingrandisci automaticamente le immagini larghe</string>
     <string name="action_display_cover_only_grid">Griglia con solo copertine</string>
     <string name="pref_update_only_started">Che non sono state iniziate</string>

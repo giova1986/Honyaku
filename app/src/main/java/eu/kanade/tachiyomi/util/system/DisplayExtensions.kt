@@ -11,8 +11,8 @@ import mihon.presentation.core.util.isTabletUi
 
 private const val TABLET_UI_REQUIRED_SCREEN_WIDTH_DP = 720
 
-// some tablets have screen width like 711dp = 1600px / 2.25
-private const val TABLET_UI_MIN_SCREEN_WIDTH_PORTRAIT_DP = 700
+// Material's medium window, which unfolded foldables (about 600-700dp wide) and small tablets fall in
+private const val TABLET_UI_MIN_SCREEN_WIDTH_PORTRAIT_DP = 600
 
 // make sure icons on the nav rail fit
 private const val TABLET_UI_MIN_SCREEN_WIDTH_LANDSCAPE_DP = 600

@@ -101,6 +101,8 @@ class ReaderPreferences(
 
     val navigateToPan: Preference<Boolean> = preferenceStore.getBoolean("navigate_pan", true)
 
+    val guidedView: Preference<Boolean> = preferenceStore.getBoolean("pref_reader_guided_view", false)
+
     val landscapeZoom: Preference<Boolean> = preferenceStore.getBoolean("landscape_zoom", true)
 
     val cropBordersWebtoon: Preference<Boolean> = preferenceStore.getBoolean("crop_borders_webtoon", false)
@@ -326,6 +328,9 @@ class ReaderPreferences(
     /** Off by default, as some phones run the models slower or wrongly on their accelerator. */
     val translationNnapi: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_nnapi", false)
 
+    /** Off by default, as its model is a download of about 200 MB. */
+    val lamaCleaning: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_lama", false)
+
     /** Whether chapters are translated once downloaded, so their pages are ready when read. */
     val translateDownloads: Preference<Boolean> = preferenceStore.getBoolean("pref_translate_downloads", true)
 
@@ -418,6 +423,7 @@ class ReaderPreferences(
         soundEffectsBeside = soundEffectsBeside.get(),
         memory = translationMemory.get(),
         nnapi = translationNnapi.get(),
+        lama = lamaCleaning.get(),
     )
 
     fun seriesEngineOf(mangaId: Long): TranslationEngine? {

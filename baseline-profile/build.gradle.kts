@@ -27,11 +27,14 @@ android {
     }
 }
 
-// This is the configuration block for the Baseline Profile plugin.
-// You can specify to run the generators on a managed devices or connected devices.
+// CI runs the generators on the emulator it starts; elsewhere they make a managed device
 baselineProfile {
-    managedDevices += "pixel6Api34"
-    useConnectedDevices = false
+    if (providers.gradleProperty("baselineProfileOnConnectedDevice").isPresent) {
+        useConnectedDevices = true
+    } else {
+        managedDevices += "pixel6Api34"
+        useConnectedDevices = false
+    }
 }
 
 dependencies {

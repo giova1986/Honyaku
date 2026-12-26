@@ -157,6 +157,9 @@ jobs:
   # held up, to catch a model that fails to download, load or run before the APK reaches a phone
   device-tests:
     name: Translate test pages on an emulator
+    # The test pages are cleaned with the text segmentation model, which the app downloads from its release
+    needs: text-segmentation-model
+    if: ${{ !cancelled() }}
     runs-on: 'ubuntu-26.04'
     timeout-minutes: 90
     permissions:
@@ -178,49 +181,9 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
       - name: Start an emulator
         id: emulator
-        env:
-          IMAGE: 'system-images;android-34;google_apis;x86_64'
-        run: |
-          tools=$ANDROID_HOME/cmdline-tools/latest/bin
-          yes | "$tools/sdkmanager" --licenses > /dev/null || true
-          "$tools/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          # Where both avdmanager and the emulator look, which they don't agree on by default
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$tools/avdmanager" create avd --force -n test -k "$IMAGE" -d pixel_6 -p "$ANDROID_AVD_HOME/test.avd"
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          emulator=$!
-          for _ in $(seq 180); do
-            if ! kill -0 "$emulator" 2> /dev/null; then
-              echo "::error::The emulator stopped"
-              cat emulator.log
-              exit 1
-            fi
-            [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
-            sleep 5
-          done
-          if [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" != 1 ]; then
-            echo "::error::The emulator didn't start in 15 minutes"
-            tail -100 emulator.log
-            exit 1
-          fi
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
+        uses: ./.github/actions/emulator
 
       - name: Translate the test pages
         run: ./gradlew connectedDebugAndroidTest
@@ -243,6 +206,70 @@ jobs:
             adb exec-out run-as app.honyaku.dev cat "files/gallery/$file" > "gallery/$file"
           done
           cp instrument.log gallery/
+
+      # How cleanly text comes off generated pages, as a score to compare between builds; the worst pages go with the
+      # gallery
+      - name: Score the synthetic pages
+        if: always() && steps.emulator.outcome == 'success'
+        timeout-minutes: 30
+        run: |
+          adb shell am instrument -w -e synthetic true \
+            -e class eu.kanade.tachiyomi.ui.reader.translation.SyntheticPageScore \
+            app.honyaku.dev.test/androidx.test.runner.AndroidJUnitRunner | tee synthetic.log
+          files=$(adb shell run-as app.honyaku.dev ls files/synthetic 2>&1 | tr -d '\r')
+          mkdir -p gallery/synthetic
+          for file in $files; do
+            adb exec-out run-as app.honyaku.dev cat "files/synthetic/$file" > "gallery/synthetic/$file"
+          done
+          cp synthetic.log gallery/synthetic/
+          if [ -f gallery/synthetic/score.md ]; then
+            summary=$(head -n 8 gallery/synthetic/score.md | sed ':a;N;$!ba;s/\n/%0A/g')
+          else
+            summary=$(tail -c 3000 synthetic.log | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')
+          fi
+          echo "::warning title=Synthetic pages score::$summary"
+
+      # The same with the optional LaMa cleaning, on fewer pages as it's slower
+      - name: Score the synthetic pages with LaMa
+        if: always() && steps.emulator.outcome == 'success'
+        timeout-minutes: 30
+        run: |
+          adb shell am instrument -w -e synthetic true -e lama true -e pages 60 \
+            -e class eu.kanade.tachiyomi.ui.reader.translation.SyntheticPageScore \
+            app.honyaku.dev.test/androidx.test.runner.AndroidJUnitRunner | tee synthetic-lama.log
+          files=$(adb shell run-as app.honyaku.dev ls files/synthetic-lama 2>&1 | tr -d '\r')
+          mkdir -p gallery/synthetic-lama
+          for file in $files; do
+            adb exec-out run-as app.honyaku.dev cat "files/synthetic-lama/$file" > "gallery/synthetic-lama/$file"
+          done
+          cp synthetic-lama.log gallery/synthetic-lama/
+          if [ -f gallery/synthetic-lama/score.md ]; then
+            summary=$(head -n 8 gallery/synthetic-lama/score.md | sed ':a;N;$!ba;s/\n/%0A/g')
+          else
+            summary=$(tail -c 3000 synthetic-lama.log | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')
+          fi
+          echo "::warning title=Synthetic pages score with LaMa::$summary"
+
+      # With boxes as rough as Gemini's, which no key is here to ask for
+      - name: Score the synthetic pages with rough boxes
+        if: always() && steps.emulator.outcome == 'success'
+        timeout-minutes: 30
+        run: |
+          adb shell am instrument -w -e synthetic true -e rough true -e pages 100 \
+            -e class eu.kanade.tachiyomi.ui.reader.translation.SyntheticPageScore \
+            app.honyaku.dev.test/androidx.test.runner.AndroidJUnitRunner | tee synthetic-rough.log
+          files=$(adb shell run-as app.honyaku.dev ls files/synthetic-rough 2>&1 | tr -d '\r')
+          mkdir -p gallery/synthetic-rough
+          for file in $files; do
+            adb exec-out run-as app.honyaku.dev cat "files/synthetic-rough/$file" > "gallery/synthetic-rough/$file"
+          done
+          cp synthetic-rough.log gallery/synthetic-rough/
+          if [ -f gallery/synthetic-rough/score.md ]; then
+            summary=$(head -n 8 gallery/synthetic-rough/score.md | sed ':a;N;$!ba;s/\n/%0A/g')
+          else
+            summary=$(tail -c 3000 synthetic-rough.log | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')
+          fi
+          echo "::warning title=Synthetic pages score with rough boxes::$summary"
 
       - name: Publish the gallery
         if: >-
@@ -267,3 +294,114 @@ jobs:
         with:
           name: device-test-report-${{ github.sha }}
           path: app/build/reports/androidTests/connected
+
+  # Records which code starting the app and opening its tabs runs, so release builds compile it ahead of time, and
+  # times a cold start with and without the profile committed. The new profile goes to its own branch, to be
+  # committed from there.
+  startup-profile:
+    name: Profile and time the app's start on an emulator
+    runs-on: 'ubuntu-26.04'
+    timeout-minutes: 90
+    permissions:
+      # To publish the profile to its branch
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Start an emulator
+        uses: ./.github/actions/emulator
+
+      # Only the release variant: the plugin's own task, merging into main, would build and profile every build type
+      - name: Generate the startup profile
+        run: |
+          ./gradlew :baseline-profile:connectedNonMinifiedReleaseAndroidTest -PbaselineProfileOnConnectedDevice \
+            -Pandroid.testInstrumentationRunnerArguments.class=mihon.baselineprofile.BaselineProfileGenerator,mihon.baselineprofile.StartupProfileGenerator
+          mkdir profile
+          find baseline-profile/build -name '*-prof.txt' -exec cp {} profile/ \;
+          ls -l profile
+
+      # An emulator's timings only compare runs on the same runner, so both are taken here, one after the other
+      - name: Time a cold start
+        run: |
+          ./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest -PbaselineProfileOnConnectedDevice \
+            -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
+            -Pandroid.testInstrumentationRunnerArguments.class=mihon.baselineprofile.ColdStartupBenchmark#startupCompilationNone,mihon.baselineprofile.ColdStartupBenchmark#startupCompilationBaselineProfiles
+          results=$(find baseline-profile/build -name '*benchmarkData.json' | head -n 1)
+          summary=$(jq -r '.benchmarks[] | "\(.name): \(.metrics.timeToInitialDisplayMs.median | floor) ms"' "$results")
+          echo "$summary"
+          echo "::warning title=Cold start (median of 10)::$(echo "$summary" | sed ':a;N;$!ba;s/\n/%0A/g')"
+
+      - name: Publish the profile
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cd profile
+          git init -q -b baseline-profile
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -q -m "Startup profile of $HEAD_SHA"
+          git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" baseline-profile
+
+  # The app downloads the text segmentation model from this release. It's converted here once, as the original is a
+  # 344 MB PyTorch pickle. A prerelease, so the app's updater, which asks for the latest release, never offers it.
+  text-segmentation-model:
+    name: Publish the text segmentation model
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: 'ubuntu-26.04'
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: text-segmentation-1
+      SOURCE: https://github.com/juvian/Manga-Text-Segmentation
+      SOURCE_COMMIT: de8f148c78978d70ad0e0ae3242566da6d70f3a5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Look for the release
+        id: release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Convert the model
+        if: steps.release.outputs.published != 'true'
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q numpy==2.5.5 onnx==1.24.0 onnxruntime==1.32.0 pillow==13.0.0
+          mkdir /tmp/model && cd /tmp/model
+          curl -sSfL -o model.pkl "$SOURCE/releases/download/v1.0/fold.0.-.final.refined.model.2.pkl"
+          raw="https://raw.githubusercontent.com/juvian/Manga-Text-Segmentation/$SOURCE_COMMIT/images"
+          curl -sSfL -o page.jpg "$raw/AisazuNihaIrarenai-009.jpg"
+          curl -sSfL -o prediction.png "$raw/AisazuNihaIrarenaipre-prediction-009.png"
+          /tmp/venv/bin/python "$GITHUB_WORKSPACE/scripts/text-segmentation/convert.py" model.pkl manga-text-segmentation.onnx
+          /tmp/venv/bin/python "$GITHUB_WORKSPACE/scripts/text-segmentation/check.py" manga-text-segmentation.onnx page.jpg prediction.png
+
+      - name: Publish the model
+        if: steps.release.outputs.published != 'true'
+        run: |
+          printf 'Text segmentation model of %s (MIT, Copyright (c) 2020 julian), converted to ONNX by scripts/text-segmentation.\n' "$SOURCE" > notes.md
+          gh release create "$TAG" /tmp/model/manga-text-segmentation.onnx --prerelease --latest=false \
+            --target "${{ github.event.pull_request.head.sha }}" --title "Text segmentation model" --notes-file notes.md

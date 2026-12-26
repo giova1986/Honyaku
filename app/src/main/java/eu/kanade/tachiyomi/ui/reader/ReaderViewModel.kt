@@ -17,6 +17,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.model.toSChapter
+import eu.kanade.domain.manga.AdultContent
 import eu.kanade.domain.manga.interactor.SetMangaViewerFlags
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.manga.model.readerOrientation
@@ -127,6 +128,7 @@ class ReaderViewModel(
     private val coverCache: CoverCache,
     private val chapterCache: ChapterCache,
     private val downloadCache: DownloadCache,
+    private val adultContent: AdultContent,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -749,6 +751,19 @@ class ReaderViewModel(
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
+            val series = manga ?: return@let
+            appScope.launch(Dispatchers.IO) {
+                // Only a shortcut: reading goes on without it
+                try {
+                    if (adultContent.isHidden(series)) {
+                        ContinueReadingShortcuts.remove(context, series.id)
+                    } else {
+                        ContinueReadingShortcuts.push(context, series, chapterId)
+                    }
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to update the continue reading shortcut" }
+                }
+            }
         }
     }
 

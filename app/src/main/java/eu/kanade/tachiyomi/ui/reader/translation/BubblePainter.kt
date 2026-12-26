@@ -31,11 +31,15 @@ import kotlin.math.sqrt
  *
  * @param inpaint fills the pixels of a region of the page that a mask marks, row by row, from the picture around
  * them, and returns whether it could.
+ * @param textMask the pixels of a region of the page that are lettering, row by row, or null when it can't tell.
+ * @param explain told how each text was taken off the page, for tests to see why a page came out as it did.
  */
 class BubblePainter(
     private val soundEffectTypeface: Typeface,
     private val captionTypeface: Typeface,
     private val inpaint: (bitmap: Bitmap, region: Rect, hole: BooleanArray) -> Boolean,
+    private val textMask: (bitmap: Bitmap, region: Rect) -> BooleanArray?,
+    private val explain: (String) -> Unit = {},
 ) {
 
     /**
@@ -80,7 +84,8 @@ class BubblePainter(
         val broken = translations.indices.map { fits(it, true) }
         // Letterers keep one size for a story's dialogue, so a bubble with little text doesn't look like a shout
         val dialogue = broken.filterIndexed { index, size -> size != null && tones[index].regular }.filterNotNull()
-        val pageSize = dialogue.takeIf { it.isNotEmpty() }?.median()?.div(bitmap.width)
+        // The lower middle, as with two bubbles the upper is the larger, which caps nothing
+        val pageSize = dialogue.takeIf { it.isNotEmpty() }?.sorted()?.let { it[(it.size - 1) / 2] }?.div(bitmap.width)
         val size = listOfNotNull(pageSize, chapterSize).minOrNull()
             ?.let { min(it * PAGE_SIZE_SLACK, MAX_TEXT_SIZE_TO_WIDTH) * bitmap.width }
             ?: Float.MAX_VALUE
@@ -199,7 +204,13 @@ class BubblePainter(
      * The pixels of [region] to paint out, row by row, and those of letters [touching] the outline, which need the
      * art drawn again.
      */
-    private class Glyphs(val region: Rect, val mask: BooleanArray, val touching: BooleanArray?)
+    private class Glyphs(
+        val region: Rect,
+        val mask: BooleanArray,
+        val touching: BooleanArray?,
+        val shaded: Boolean,
+        val how: String,
+    )
 
     /** The span a line of text has between [top] and [bottom], as its left and right, both in page coordinates. */
     private fun interface Silhouette {
@@ -224,8 +235,9 @@ class BubblePainter(
             return Shape(
                 background = background,
                 ink = inkOf(traced?.ink, background),
-                text = traced?.text ?: text,
-                silhouette = traced?.silhouette ?: ovalSilhouette(text),
+                text = traced?.text?.let { RectF(it).apply { if (!intersect(oval)) set(text) } } ?: text,
+                silhouette = traced?.silhouette?.let { within(it, oval, round = !isSquare(bitmap, oval, background)) }
+                    ?: ovalSilhouette(text),
                 glyphs = traced?.glyphs,
                 cover = oval,
                 oval = oval,
@@ -409,17 +421,32 @@ class BubblePainter(
         var interior: BooleanArray? = null
         var spared: BooleanArray? = null
         var art: BooleanArray? = null
+        var closed = false
         if (!bubble) {
             val flat = similar.count { it }
             if (flat < (pixels.size - letterCount) * MIN_FLAT_SHARE) return null
         } else {
             val exactSizes = exactLines.map { min(it.width(), it.height()).toFloat() }
             val lineSize = exactSizes.ifEmpty { lines.map { min(it.width(), it.height()) } }.median()
-            val found = bubbleInside(letters, similar, width, height, lineSize)
+            val onLines = BooleanArray(pixels.size)
+            exactLines.forEach { line ->
+                val left = (line.left - region.left).coerceIn(0, width)
+                val right = (line.right - region.left).coerceIn(0, width)
+                for (y in (line.top - region.top).coerceIn(0, height) until
+                    (line.bottom - region.top).coerceIn(0, height)) {
+                    onLines.fill(true, y * width + left, y * width + right)
+                }
+            }
+            val found =
+                bubbleInside(letters, similar, width, height, lineSize, onLines.takeIf { exactLines.isNotEmpty() })
+            // Screentone is no flat colour to paint the letters out with, and its dots would be taken for letters.
+            // Nor is a bubble whose marks all turned out to be its wall, where no letters are left to take off
+            if (found.textured || letters.none { it }) return null
             walls = BooleanArray(pixels.size) { outside[it] || found.wall[it] }
             art = found.art
             val exterior = found.exterior
             if (exterior != null) {
+                closed = true
                 interior = found.interior
                 // The outline's own stroke, as far in from the outside as it is thick, which drawing again would blur
                 val stroke = exterior.copyOf()
@@ -454,18 +481,30 @@ class BubblePainter(
         repeat(GLYPH_GROWTH) { grow(mask, walls, width, height, null) }
         val faint = BooleanArray(pixels.size) { colorDistance(pixels[it], background) >= FAINT_DISTANCE }
         repeat(FAINT_GROWTH) { grow(mask, walls, width, height, faint) }
+        // A shade or a gradient behind the text is within the colour distance of the letters' halo, so it is drawn
+        // again from its own run rather than painted out in one colour
+        // Within a closed bubble, its own fill, rather than the page around it
+        val around = if (bubble) BooleanArray(pixels.size) { similar[it] && !outside[it] } else similar
+        val shaded = isShaded(pixels, around, inLines, width, background)
         // Letters blurred by upscaling leave a halo wider than the growth reaches, which shows as a grey ghost
-        for (index in mask.indices) {
-            if (faint[index] && inLines[index] && !walls[index]) mask[index] = true
+        if (!shaded) {
+            for (index in mask.indices) {
+                if (faint[index] && inLines[index] && !walls[index]) mask[index] = true
+            }
         }
         // The whole inside of a closed bubble is painted flat, as faint ghosts of the original stay anywhere in it,
         // all but next to the outline, whose soft edge it keeps
-        interior?.let { inner ->
+        interior?.takeIf { !shaded }?.let { inner ->
             val nearWall = walls.copyOf()
             repeat(WALL_MARGIN) { grow(nearWall, BooleanArray(pixels.size), width, height, null) }
             for (index in mask.indices) if (inner[index] && !nearWall[index]) mask[index] = true
         }
-        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, walls, spared))
+        val how = when {
+            !bubble -> "loose"
+            closed -> "closed bubble"
+            else -> "open bubble"
+        } + if (shaded) ", shaded" else ""
+        val glyphs = Glyphs(Rect(region), mask, touching(exactLines, region, similar, walls, spared), shaded, how)
         if (!bubble) return Traced(glyphs, ink, null, null)
 
         val inside = BooleanArray(pixels.size) { !outside[it] }
@@ -478,6 +517,31 @@ class BubblePainter(
     }
 
     /**
+     * Whether the colour [around] the text, outside [inLines], varies more than a flat [background] under JPEG noise
+     * does, as a shade, a gradient or light screentone. Pixels next to a mark, as the soft edge of an outline, don't
+     * count.
+     */
+    private fun isShaded(
+        pixels: IntArray,
+        around: BooleanArray,
+        inLines: BooleanArray,
+        width: Int,
+        background: Int,
+    ): Boolean {
+        var counted = 0
+        var off = 0
+        for (index in pixels.indices) {
+            if (!around[index] || inLines[index]) continue
+            var clear = true
+            forEachNeighbour(index, width, pixels.size / width) { if (!around[it] && !inLines[it]) clear = false }
+            if (!clear) continue
+            counted++
+            if (colorDistance(pixels[index], background) > SHADE_DISTANCE) off++
+        }
+        return counted >= MIN_SHADE_SAMPLES && off >= counted * MIN_SHADED_SHARE
+    }
+
+    /**
      * The [wall] of a bubble, its outline and what joins it, the [interior] of its colour around the letters, and
      * the [exterior] of that colour outside it when the outline closes the bubble in.
      */
@@ -486,6 +550,7 @@ class BubblePainter(
         val art: BooleanArray,
         val interior: BooleanArray,
         val exterior: BooleanArray?,
+        val textured: Boolean,
     )
 
     /**
@@ -501,6 +566,7 @@ class BubblePainter(
         width: Int,
         height: Int,
         lineSize: Float,
+        onLines: BooleanArray?,
     ): BubbleInside {
         val exterior = floodFromEdges(BooleanArray(similar.size) { !similar[it] }, width, height)
         var outward = 0
@@ -512,12 +578,17 @@ class BubblePainter(
             }
         }
         val closed = outward < inward
+        val oval = RectF(0f, 0f, width.toFloat(), height.toFloat()).apply {
+            inset(width * OUTLINE_INSET * 2, height * OUTLINE_INSET * 2)
+        }
         // Read before the letters change, as where the bubble's colour starts around them
         val seeds = letters.copyOf()
         val wall = BooleanArray(similar.size)
         val art = BooleanArray(similar.size)
         val seen = BooleanArray(similar.size)
         val queue = IntArray(similar.size)
+        // Marks far smaller than a letter away from the lines, which screentone is made of
+        var specks = 0
         for (start in similar.indices) {
             if (similar[start] || seen[start]) continue
             seen[start] = true
@@ -548,9 +619,19 @@ class BubblePainter(
                 }
             }
             val large = bottom - top + 1 > lineSize * MAX_MARK_TO_LINE || right - left + 1 > lineSize * MAX_MARK_WIDTH
+            // In a bubble the region cuts into nothing is enclosed, so its marks count within the oval of its box
+            val within = enclosed || (!closed && inOval(oval, (left + right) / 2f, (top + bottom) / 2f))
+            // Off the lines read, rather than off the letters, as the dots within the lines' reach are taken for them
+            val away = onLines ?: seeds
+            if (within && bottom - top + 1 < lineSize * MAX_SPECK_TO_LINE && (0 until tail).none { away[queue[it]] }) {
+                specks++
+            }
             if (large) for (i in 0 until tail) art[queue[i]] = true
+            // Where the region cuts into the bubble, screentone or art past its outline within the lines' reach would
+            // otherwise be painted out with the letters
+            val offLines = !closed && onLines != null && (0 until tail).none { onLines[queue[it]] }
             when {
-                large || (closed && !enclosed) -> for (i in 0 until tail) {
+                large || (closed && !enclosed) || offLines -> for (i in 0 until tail) {
                     wall[queue[i]] = true
                     letters[queue[i]] = false
                 }
@@ -558,7 +639,13 @@ class BubblePainter(
             }
         }
         if (closed) {
-            return BubbleInside(wall, art, BooleanArray(similar.size) { similar[it] && !exterior[it] }, exterior)
+            return BubbleInside(
+                wall,
+                art,
+                BooleanArray(similar.size) { similar[it] && !exterior[it] },
+                exterior,
+                specks > MAX_SPECKS,
+            )
         }
         // The bubble's colour reached from around the letters
         val interior = BooleanArray(similar.size)
@@ -581,7 +668,7 @@ class BubblePainter(
                 }
             }
         }
-        return BubbleInside(wall, art, interior, null)
+        return BubbleInside(wall, art, interior, null, specks > MAX_SPECKS)
     }
 
     private inline fun forEachNeighbour(index: Int, width: Int, height: Int, action: (Int) -> Unit) {
@@ -826,6 +913,19 @@ class BubblePainter(
         return min(turns(lefts), turns(rights)) >= MIN_SPIKE_TURNS
     }
 
+    /**
+     * [silhouette] kept within [bounds], or the oval in them when [round]: where a bubble's inside runs on out of its
+     * box, or out between a cloud's puffs, the translation would be lettered past its outline.
+     */
+    private fun within(silhouette: Silhouette, bounds: RectF, round: Boolean): Silhouette {
+        val oval = ovalSilhouette(bounds)
+        return Silhouette { top, bottom ->
+            val (from, to) = silhouette.span(top, bottom)
+            val (left, right) = if (round) oval.span(top, bottom) else bounds.left to bounds.right
+            max(from, left) to min(to, right)
+        }
+    }
+
     private fun ovalSilhouette(oval: RectF) = Silhouette { top, bottom ->
         // The edge of the line further from the middle is the one the oval narrows
         val halfHeight = oval.height() / 2
@@ -916,18 +1016,37 @@ class BubblePainter(
             val region = glyphs.region
             val pixels = IntArray(region.width() * region.height())
             bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
-            val background = shape.background or OPAQUE
-            glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
-            bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
-            glyphs.touching?.let { inpaint(bitmap, region, it) }
+            if (!glyphs.shaded || !redrawArt(bitmap, region, glyphs.mask)) {
+                val background = shape.background or OPAQUE
+                glyphs.mask.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
+                bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            }
+            glyphs.touching?.let { redrawArt(bitmap, region, it) }
+            explain("traced ${glyphs.how}" + if (glyphs.touching != null) ", touching redrawn" else "")
             return false
+        }
+        val outline = outlineIn(bitmap, shape)
+        eraseLettering(bitmap, shape)?.let { overArt ->
+            // Loose text takes off the letters alone, which the art crossing the halo around them would bring back
+            if (shape.oval != null) outline?.restore(bitmap)
+            return overArt
         }
         // The model makes up what it doesn't see, such as a face, in a hole as large as a bubble's lines, so a
         // bubble is covered with its own colour instead
         if (shape.oval == null && redraw(bitmap, shape)) return true
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shape.background }
+        explain(
+            if (shape.oval ==
+                null
+            ) {
+                "covered"
+            } else if (shape.square) {
+                "covered, square bubble"
+            } else {
+                "covered, round bubble"
+            },
+        )
         if (shape.oval != null) {
-            val outline = outlineIn(bitmap, shape)
             // Only in a box: the oval of a bubble that isn't one, such as two joined, crosses its outline
             if (shape.square) canvas.drawOval(shape.oval, fill)
             // Text that reaches into the corners of a square caption is outside the oval, while in a round bubble
@@ -943,12 +1062,137 @@ class BubblePainter(
             outline?.restore(bitmap)
         } else {
             // Text by a panel's border or an outline would otherwise take a piece of it under the cover
-            val lines = outlineIn(bitmap, shape)
             val radius = min(shape.cover.width(), shape.cover.height()) * CORNER_RATIO
             canvas.drawRoundRect(shape.cover, radius, radius, fill)
-            lines?.restore(bitmap)
+            outline?.restore(bitmap)
         }
         return false
+    }
+
+    /**
+     * Takes off the letters [textMask] finds within the lines of [shape], where tracing couldn't tell them from what
+     * is around them, and returns whether the translation now goes over the art, or null when none were found. The
+     * art is drawn again under the letters alone, a hole too thin for the inpainter to make anything up in, or they
+     * are painted the background's colour where that is all around them.
+     */
+    private fun eraseLettering(bitmap: Bitmap, shape: Shape): Boolean? {
+        if (shape.lines.isEmpty()) return null
+        val bounds = RectF(shape.lines.first())
+        shape.lines.forEach { bounds.union(it) }
+        val margin = max(bounds.width(), bounds.height()) * INPAINT_CONTEXT
+        val region = Rect(
+            floor(bounds.left - margin).toInt(),
+            floor(bounds.top - margin).toInt(),
+            ceil(bounds.right + margin).toInt(),
+            ceil(bounds.bottom + margin).toInt(),
+        )
+        if (!region.intersect(0, 0, bitmap.width, bitmap.height)) return null
+        if (region.width().toLong() * region.height() > MAX_REGION_PIXELS) return null
+        val found = textMask(bitmap, region) ?: return null.also { explain("no text mask") }
+        val width = region.width()
+        val height = region.height()
+        // Kept off a round bubble's outline, which the model may take for a stroke of a letter
+        val roundClip = shape.oval.takeIf { !shape.square }
+        val lineHeight = shape.lines.map { min(it.width(), it.height()) }.median()
+        // A line the reader missed beside those it read is lettering too, which would stay under the translation
+        val block = RectF(bounds).apply { inset(-lineHeight * MISSED_LINE_REACH, -lineHeight * MISSED_LINE_REACH) }
+        val inLines = BooleanArray(width * height) { index ->
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            block.contains(x, y) && (roundClip == null || inOval(roundClip, x, y))
+        }
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, region.left, region.top, width, height)
+        // The model misses letters with a halo, or over busy art, that are plain to see in the ink's colour. Only on
+        // the lines read, as bits of the art in that colour are as small as letters
+        val reach = lineHeight * GLYPH_REACH_TO_LINE
+        val readLines = shape.lines.map { RectF(it).apply { inset(-reach, -reach) } }
+        val onLines = BooleanArray(width * height) { index ->
+            val x = region.left + index % width + 0.5f
+            val y = region.top + index / width + 0.5f
+            inLines[index] && readLines.any { it.contains(x, y) }
+        }
+        val maxSide = (lineHeight * MAX_GLYPH_TO_LINE).roundToInt()
+        val minSide = (lineHeight * MIN_GLYPH_TO_LINE).roundToInt()
+        val drawn = inkLetters(pixels, width, onLines, shape.ink, maxSide, minSide)
+        // Past the lines read, where only a missed line is, the model also takes curved strokes of the art and the
+        // points of a spiky outline for letters, which run on out of the block or aren't in the ink
+        val missed = inkLetters(pixels, width, inLines, shape.ink, maxSide, minSide)
+        val letters = BooleanArray(inLines.size) {
+            inLines[it] && (drawn[it] || (found[it] && (onLines[it] || missed[it])))
+        }
+        val lineArea = inLines.count { it }
+        if (lineArea == 0 || letters.count { it } < lineArea * MIN_LETTERING_SHARE) {
+            explain("too few letters found")
+            return null
+        }
+        // The model's edge falls inside the letters' soft rims, which would be left as grey ghosts
+        val radius = max(LETTERING_GROWTH, (lineHeight * LETTERING_GROWTH_TO_LINE).roundToInt())
+        val hole = dilate(letters, width, height, radius)
+        for (index in hole.indices) hole[index] = hole[index] && inLines[index]
+        val outside = BooleanArray(inLines.size) { !inLines[it] }
+        // The outline letterers draw around text over the art would stay as a ghost of it
+        // Loose text is told from the page past it, as the halo can take most of its lines
+        val page = if (shape.oval == null) colorAround(pixels, width, inLines) else null
+        haloColor(pixels, width, letters, inLines, page ?: shape.background)?.let { halo ->
+            val inHalo = BooleanArray(pixels.size) { colorDistance(pixels[it], halo) < SAME_COLOR_DISTANCE }
+            repeat(max(LETTERING_GROWTH, (lineHeight * HALO_GROWTH_TO_LINE).roundToInt())) {
+                grow(hole, outside, width, height, inHalo)
+            }
+            explain("halo")
+        }
+        // What is around the hole, rather than within the lines, where a halo can take most of them
+        val background = (colorAround(pixels, width, hole) ?: shape.background) or OPAQUE
+        if (!isFlatAround(bitmap, region, hole, background) && redrawArt(bitmap, region, hole)) {
+            explain("letters found, redrawn")
+            return shape.oval == null
+        }
+        explain("letters found, painted flat")
+        hole.forEachIndexed { index, letter -> if (letter) pixels[index] = background }
+        bitmap.setPixels(pixels, 0, width, region.left, region.top, width, height)
+        return false
+    }
+
+    /**
+     * Draws the art again in [hole] of [region]: from the pattern around it where one repeats, as screentone or a
+     * shade does exactly, or else by the inpainting model, which blurs and smudges such patterns. Returns whether
+     * either could.
+     */
+    private fun redrawArt(bitmap: Bitmap, region: Rect, hole: BooleanArray): Boolean {
+        val pixels = IntArray(region.width() * region.height())
+        bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+        if (fillFromPattern(pixels, region.width(), hole)) {
+            bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            explain("pattern")
+            return true
+        }
+        explain("model")
+        if (!inpaint(bitmap, region, hole)) return false
+        // The models paint in colour, which on a black and white page shows as made up yellow or orange shapes
+        if (isGrey(pixels, hole)) {
+            bitmap.getPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+            hole.forEachIndexed { index, inHole ->
+                if (inHole) {
+                    val grey = (
+                        Color.red(pixels[index]) * 299 + Color.green(pixels[index]) * 587 +
+                            Color.blue(pixels[index]) * 114
+                        ) / 1000
+                    pixels[index] = Color.rgb(grey, grey, grey)
+                }
+            }
+            bitmap.setPixels(pixels, 0, region.width(), region.left, region.top, region.width(), region.height())
+        }
+        return true
+    }
+
+    /** Whether what is around [hole] in [pixels] is all shades of grey, as on a black and white page. */
+    private fun isGrey(pixels: IntArray, hole: BooleanArray): Boolean = pixels.indices.all { index ->
+        hole[index] || pixels[index].let { pixel ->
+            val red = Color.red(pixel)
+            val green = Color.green(pixel)
+            val blue = Color.blue(pixel)
+            max(red, max(green, blue)) - min(red, min(green, blue)) <= GREY_SPREAD
+        }
     }
 
     /** The [pixels] of [region] that are a bubble's [outline], to be put back after the bubble is covered. */
@@ -1051,7 +1295,8 @@ class BubblePainter(
         }
         if (hole.none { it }) return false
         if (isFlatAround(bitmap, region, hole, shape.background)) return false
-        return inpaint(bitmap, region, hole)
+        explain("lines redrawn")
+        return redrawArt(bitmap, region, hole)
     }
 
     /**
@@ -1116,6 +1361,10 @@ class BubblePainter(
         val layout = lettering.layout
         // Read before drawing, from what the letters go over once the original is gone
         val halo = onArt && needsHalo(bitmap, area, ink)
+        explain(
+            "lettered at ${paint.textSize.roundToInt()} px in ${area.width().roundToInt()}x" +
+                "${area.height().roundToInt()}, ${layout.lineCount} lines" + if (halo) ", halo" else "",
+        )
         canvas.save()
         if (shape.angle != 0f) canvas.rotate(shape.angle, area.centerX(), area.centerY())
         canvas.translate(area.left, area.top + (area.height() - layout.height) / 2)
@@ -1373,6 +1622,11 @@ class BubblePainter(
         const val MAX_MARK_TO_LINE = 1.6f
         const val WALL_MARGIN = 2
         const val MAX_MARK_WIDTH = 10f
+        const val MAX_SPECK_TO_LINE = 0.3f
+        const val MAX_SPECKS = 20
+        const val MIN_SHADE_SAMPLES = 50
+        const val MIN_SHADED_SHARE = 0.03f
+        const val SHADE_DISTANCE = 24
         const val GUARD_MARGIN = 2
         const val MIN_STROKE = 3
         const val STROKE_TO_LINE = 0.2f
@@ -1418,6 +1672,16 @@ class BubblePainter(
         const val PAGE_SIZE_SLACK = 1.15f
         const val MAX_TEXT_SIZE_TO_WIDTH = 0.045f
         const val INPAINT_CONTEXT = 0.25f
+        const val MIN_LETTERING_SHARE = 0.03f
+        const val LETTERING_GROWTH = 2
+        const val LETTERING_GROWTH_TO_LINE = 0.04f
+        const val HALO_GROWTH_TO_LINE = 0.2f
+        const val MAX_GLYPH_TO_LINE = 1.3f
+        const val MIN_GLYPH_TO_LINE = 0.2f
+        const val GLYPH_REACH_TO_LINE = 0.25f
+
+        /** How far apart a JPEG leaves the channels of a grey. */
+        const val GREY_SPREAD = 24
         const val HALO = 0.15f
         const val LINE_SPACING = 0.9f
         const val MIN_TOUCHING = 0.01f

@@ -93,15 +93,20 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         )
 
     /**
-     * Whether pages are shown two at a time, side by side. The reader is recreated when the screen turns.
+     * Whether pages are shown two at a time, side by side. The reader is recreated when the screen turns, folds or
+     * unfolds.
      */
     val pairsPages: Boolean
         get() = this !is VerticalPagerViewer && when (simplePaged.dualPageView) {
             ReaderPreferences.DualPageView.NEVER -> false
             ReaderPreferences.DualPageView.ALWAYS -> true
-            ReaderPreferences.DualPageView.WIDE ->
-                activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            ReaderPreferences.DualPageView.WIDE -> activity.resources.configuration.isWide()
         }
+
+    /** Turned sideways, or an unfolded foldable or a tablet whose screen is nearly square, with room for two pages. */
+    private fun Configuration.isWide(): Boolean =
+        orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            (screenWidthDp >= WIDE_MIN_WIDTH_DP && screenWidthDp >= screenHeightDp * WIDE_MIN_ASPECT)
 
     private val pagerItems = PagerItems(isReversed = this is R2LPagerViewer)
 
@@ -302,9 +307,31 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      */
     protected open val isReversed = false
 
-    override fun moveForward() = if (isReversed) moveLeft() else moveRight()
+    override fun moveForward() {
+        val holder = currentHolder()
+        when {
+            holder?.hasPanels != true -> if (isReversed) moveLeft() else moveRight()
+            holder.nextPanel() -> Unit
+            // Zoomed in on the last panel, which panning would otherwise move across
+            else -> turnPage(forward = true)
+        }
+    }
 
-    override fun moveBackward() = if (isReversed) moveRight() else moveLeft()
+    override fun moveBackward() {
+        val holder = currentHolder()
+        when {
+            holder?.hasPanels != true -> if (isReversed) moveRight() else moveLeft()
+            holder.previousPanel() -> Unit
+            else -> turnPage(forward = false)
+        }
+    }
+
+    private fun currentHolder() = (tracker.currentPage as? ReaderPage)?.let(::getPageHolder)
+
+    private fun turnPage(forward: Boolean) {
+        val target = pager.currentItem + if (forward != isReversed) 1 else -1
+        if (target in 0..<adapter.count) pager.setCurrentItem(target, general.usePageTransitions)
+    }
 
     /**
      * Moves to the page at the right.
@@ -367,3 +394,5 @@ private class DisallowInterceptBarrier(context: Context) : FrameLayout(context) 
 }
 
 private const val TRANSLATED_PAGES_AHEAD = 3
+private const val WIDE_MIN_WIDTH_DP = 600
+private const val WIDE_MIN_ASPECT = 0.8f

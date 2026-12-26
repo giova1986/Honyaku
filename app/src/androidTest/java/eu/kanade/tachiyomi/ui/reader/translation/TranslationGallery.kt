@@ -5,10 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Typeface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -89,8 +86,9 @@ class TranslationGallery {
                 }
             }
             val drawn = Chapter.create().copy(id = chapterId, mangaId = 1)
-            DRAWN_PAGES.forEachIndexed { page, (name, draw) ->
-                val bytes = drawnPage(draw)
+            DrawnPage.PAGES.forEachIndexed { page, drawnPage ->
+                val name = drawnPage.name
+                val bytes = drawnPage.jpeg()
                 val translated = translator.translatePage(
                     Buffer().write(bytes),
                     settings(TranslationSource.ENGLISH),
@@ -183,13 +181,6 @@ class TranslationGallery {
 
     private fun String.oneLine() = replace('\n', ' ')
 
-    /** A page [draw] draws, as a JPEG like a source serves. */
-    private fun drawnPage(draw: (Canvas) -> Unit): ByteArray {
-        val bitmap = Bitmap.createBitmap(DRAWN_WIDTH, DRAWN_HEIGHT, Bitmap.Config.ARGB_8888)
-        draw(Canvas(bitmap))
-        return Buffer().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it.outputStream()) }.readByteArray()
-    }
-
     private fun settings(from: TranslationSource) = TranslationSettings(
         enabled = true,
         engine = TranslationEngine.ML_KIT,
@@ -216,76 +207,6 @@ class TranslationGallery {
     )
 
     private companion object {
-        const val DRAWN_WIDTH = 800
-        const val DRAWN_HEIGHT = 1200
-
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            style = Paint.Style.STROKE
-            strokeWidth = 4f
-        }
-        private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-
-        private fun Canvas.bubble(path: Path) {
-            drawPath(path, fill)
-            drawPath(path, ink)
-        }
-
-        private fun Canvas.lines(x: Float, y: Float, vararg lines: String) {
-            lines.forEachIndexed { index, line -> drawText(line, x, y + index * 36f, letters) }
-        }
-
-        private fun oval(left: Float, top: Float, right: Float, bottom: Float) =
-            Path().apply { addOval(RectF(left, top, right, bottom), Path.Direction.CW) }
-
-        private fun cloud(centreX: Float, centreY: Float, width: Float, height: Float): Path {
-            val path = oval(centreX - width / 2, centreY - height / 2, centreX + width / 2, centreY + height / 2)
-            val puffs = 14
-            val radius = min(width, height) / 6
-            for (i in 0 until puffs) {
-                val angle = 2 * Math.PI * i / puffs
-                val x = centreX + (width / 2 - radius / 2) * kotlin.math.cos(angle).toFloat()
-                val y = centreY + (height / 2 - radius / 2) * kotlin.math.sin(angle).toFloat()
-                path.op(Path().apply { addCircle(x, y, radius, Path.Direction.CW) }, Path.Op.UNION)
-            }
-            return path
-        }
-
-        /** Pages drawn like those readers sent where bubbles were painted badly, as no free page has them. */
-        val DRAWN_PAGES: List<Pair<String, (Canvas) -> Unit>> = listOf(
-            "joined" to { canvas ->
-                canvas.drawColor(Color.rgb(58, 58, 66))
-                val joined = oval(430f, 30f, 790f, 300f).apply { op(oval(300f, 230f, 700f, 560f), Path.Op.UNION) }
-                canvas.bubble(joined)
-                canvas.lines(610f, 130f, "WHERE IS THE SINK?", "AND THE SOAP?")
-                canvas.lines(500f, 360f, "HOW DO THEY", "EXPECT US TO WASH", "OUR HANDS?")
-            },
-            "round" to { canvas ->
-                canvas.drawColor(Color.WHITE)
-                canvas.bubble(oval(40f, -120f, 700f, 520f))
-                canvas.lines(370f, 180f, "WAIT, THAT'S NOT THE", "PART THAT REALLY", "MATTERS HERE, IS IT?")
-                canvas.drawRect(0f, 600f, 800f, 1200f, Paint().apply { color = Color.rgb(214, 186, 140) })
-                canvas.drawRect(0f, 600f, 800f, 1200f, ink)
-                canvas.bubble(oval(180f, 760f, 740f, 1180f))
-                canvas.lines(460f, 900f, "WHY DID IT CHANGE?", "IS IT BECAUSE I", "OPENED THE DOOR", "JUST NOW?")
-            },
-            "clouds" to { canvas ->
-                canvas.drawColor(Color.WHITE)
-                canvas.drawRect(0f, 520f, 800f, 1200f, Paint().apply { color = Color.rgb(240, 222, 170) })
-                canvas.drawRect(0f, 520f, 800f, 1200f, ink)
-                canvas.bubble(cloud(330f, 400f, 560f, 280f))
-                canvas.bubble(cloud(470f, 200f, 440f, 260f))
-                canvas.lines(470f, 160f, "IT'S BIGGER! WHY", "WOULD THEY MAKE", "THE BUGS BIGGER?")
-                canvas.lines(300f, 420f, "THAT'S GROSS.", "THAT'S SO GROSS.")
-            },
-        )
-
         const val SITE = "https://www.peppercarrot.com/0_sources"
         const val MAX_WIDTH = 1200
         const val OUTPUT_WIDTH = 2000
